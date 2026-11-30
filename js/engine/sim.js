@@ -207,6 +207,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.stateShare0 = L.SS.statePayments / net;
     s.routes = all;
     all.forEach(function (r) { s.slotCap[r.id] = slotCeiling(r); });
+    ensureSlotGroups(s);
 
     // fleet
     D.fleet.forEach(function (pool) {
@@ -325,6 +326,25 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return { freight: freight, comm: (r.hosts.COMM || 0) >= C.freightTrigger, amtk: (r.hosts.AMTK || 0) >= 0.5 };
   }
   // round trips a route can run without a new capacity agreement
+  // the ceiling a route draws on: its own, or its slot group's
+  function slotGroupOf(r) { var id = typeof r === 'string' ? r : r.id; return Object.keys(D.slotGroups).filter(function (g) { return D.slotGroups[g].routes.indexOf(id) >= 0; })[0] || null; }
+  function capKey(r) { return slotGroupOf(r) || r.id; }
+  function capName(s, key) { return D.slotGroups[key] ? D.slotGroups[key].name : routeOf(s, key).name; }
+  function capDealRoute(s, key) { return routeOf(s, D.slotGroups[key] ? D.slotGroups[key].dealRoute : key); }
+  function routeOf(s, id) { return s.routes.filter(function (x) { return x.id === id; })[0]; }
+  // round trips scheduled against a ceiling (all routes in a group count)
+  function capUsed(s, key, lv) {
+    var ids = D.slotGroups[key] ? D.slotGroups[key].routes : [key];
+    return sum(ids, function (id) { var r = routeOf(s, id); return r && r.active ? +(lv ? lv.routes[id].rt : r.rt) : 0; });
+  }
+  // older saves kept a ceiling per route; fold grouped routes into one shared ceiling
+  function ensureSlotGroups(s) {
+    Object.keys(D.slotGroups).forEach(function (g) {
+      if (s.slotCap[g] !== undefined) return;
+      s.slotCap[g] = sum(D.slotGroups[g].routes, function (id) { return s.slotCap[id] || 0; });
+      D.slotGroups[g].routes.forEach(function (id) { delete s.slotCap[id]; delete s.capRetry[id]; });
+    });
+  }
   function slotCeiling(r) {
     var o = restrictiveOwners(r), C = D.capacity;
     if (o.freight.length || r.rt < 1) return r.rt;
@@ -424,6 +444,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // ---------- validation of levers ----------
   function validateLevers(s, lv) {
+    ensureSlotGroups(s);
     var errs = [];
     var used = lv.initiatives.length;
     if (used > P().initiativeSlots) errs.push('Only ' + P().initiativeSlots + ' initiatives a quarter.');
@@ -440,7 +461,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       }
       if (x.extra && (!D.corridorOptions[r.id] || D.corridorOptions[r.id].indexOf(x.extraType) < 0)) errs.push(r.name + ': those Amtrak cars cannot run on this route.');
       if (x.extra && (x.extra < 0 || x.extra > D.corridorEquip.max)) errs.push(r.name + ': add 0 to ' + D.corridorEquip.max + ' Amtrak cars.');
-      if (+x.rt > s.slotCap[r.id] + 1e-6) errs.push(r.name + ': ' + x.rt + ' round trips is above the ' + fmtRt(s.slotCap[r.id]) + ' the track owners have agreed to. Negotiate more capacity on the Initiatives tab.');
+      var ck = capKey(r);
+      if (ck === r.id && +x.rt > s.slotCap[ck] + 1e-6) errs.push(r.name + ': ' + x.rt + ' round trips is above the ' + fmtRt(s.slotCap[ck]) + ' the track owners have agreed to. Negotiate more capacity on the Initiatives tab.');
+      if (ck !== r.id && D.slotGroups[ck].routes[0] === r.id && capUsed(s, ck, lv) > s.slotCap[ck] + 1e-6) errs.push(D.slotGroups[ck].name + ': ' + fmtRt(capUsed(s, ck, lv)) + ' round trips in all is above the ' + fmtRt(s.slotCap[ck]) + ' the corridor\'s owners have agreed to. Move trips between the services or negotiate more capacity on the Initiatives tab.');
       if (r.line === 'LD') {
         if (r.suspended && +x.rt > 0 && !s.ldRestore[r.id]) errs.push(r.name + ' is suspended. Restore it on the Initiatives tab first.');
         if (!r.suspended && +x.rt < r.rt - 1e-6 && !s.ldCuts[r.id]) errs.push(r.name + ': cutting long-distance service needs 180 days\' notice. Use "Cut or suspend a long-distance route" on the Initiatives tab.');
@@ -461,6 +484,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // does not reshuffle incidents, demand luck or next quarter's events
     function stream(tag) { if (!s.forecastMode) s.rng = hashSeed(s.seed + '|' + tag + '|' + s.turn); }
     stream('levers');
+    ensureSlotGroups(s);
     var info = turnInfo(s.turn);
     var fq = info.fq;
     var R = { info: info, pushes: {}, notes: [], events: [] };
@@ -539,16 +563,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // capacity negotiations that conclude this quarter
     s.negotiations = s.negotiations.filter(function (n) {
       if (s.turn < n.resolveTurn) return true;
-      var r = s.routes.filter(function (x) { return x.id === n.route; })[0];
+      var key = n.route, nm = capName(s, key);
+      if (D.slotGroups[n.route] === undefined && slotGroupOf(n.route)) key = slotGroupOf(n.route);
       if (rand(s) < n.chance) {
-        s.slotCap[r.id] = Math.round((s.slotCap[r.id] + n.add) * 100) / 100;
+        s.slotCap[key] = Math.round((s.slotCap[key] + n.add) * 100) / 100;
         chargeCapital(s, n.amtrakCost);
-        R.notes.push('Capacity deal for the ' + r.name + ': ' + n.who.join(' and ') + ' agreed to ' + fmtRt(n.add) + ' more round trips for ' + fmtM(n.amtrakCost) + (n.stateShare ? ' (the state paid ' + Math.round(n.stateShare * 100) + '%)' : '') + '. The ceiling is now ' + fmtRt(s.slotCap[r.id]) + '.');
+        R.notes.push('Capacity deal for the ' + nm + ': ' + n.who.join(' and ') + ' agreed to ' + fmtRt(n.add) + ' more round trips for ' + fmtM(n.amtrakCost) + (n.stateShare ? ' (the state paid ' + Math.round(n.stateShare * 100) + '%)' : '') + '. The ceiling is now ' + fmtRt(s.slotCap[key]) + '.');
         n.who.forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] + 2, 0, 100); });
       } else {
-        s.capRetry[r.id] = s.turn + D.capacity.retryWaitQ;
+        s.capRetry[key] = s.turn + D.capacity.retryWaitQ;
         n.who.forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] + D.capacity.failMeter, 0, 100); });
-        R.notes.push('Capacity talks for the ' + r.name + ' failed. You can try again from ' + turnInfo(s.capRetry[r.id]).label + '.');
+        R.notes.push('Capacity talks for the ' + nm + ' failed. You can try again from ' + turnInfo(s.capRetry[key]).label + '.');
       }
       return false;
     });
@@ -1260,7 +1285,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
-    execDef: execDef, execOn: execOn, laborChance: laborChance
+    execDef: execDef, execOn: execOn, laborChance: laborChance,
+    capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
   };
 })(RW);
 

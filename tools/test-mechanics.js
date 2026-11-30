@@ -66,7 +66,7 @@ check('Switch quarter cancels some trains', route(swh.s, 'floridian').q.delivere
 var c1 = run(1, function (s, lv) { lv.routes['lincoln'].rt = 5; });
 check('Lincoln Service (UP) cannot add a train without a deal', c1.errs.length > 0, c1.errs[0]);
 var c2 = run(1, function (s, lv) { lv.routes['ner'].rt = 26; });
-check('Northeast Regional can add 2 round trips on Amtrak track', c2.errs.length === 0, 'ceiling ' + s0.slotCap.ner);
+check('Northeast Regional can add 2 round trips on Amtrak track', c2.errs.length === 0, 'NEC ceiling ' + s0.slotCap.nec);
 var d1 = E.capacityDeal(s0, route(s0, 'lincoln'), 1), d2 = E.capacityDeal(s0, route(s0, 'empire-builder'), 1), d3 = E.capacityDeal(s0, route(s0, 'acela'), 2), d4 = E.capacityDeal(s0, route(s0, 'mardi-gras'), 2);
 [['Lincoln +1', d1], ['Empire Builder +1', d2], ['Acela +2', d3], ['Mardi Gras +2', d4]].forEach(function (x) {
   console.log('     ' + x[0] + ': chance ' + (100 * x[1].chance).toFixed(0) + '%, cost $' + Math.round(x[1].cost) + 'M (Amtrak $' + Math.round(x[1].amtrakCost) + 'M), ' + x[1].lag + ' quarters, with ' + x[1].who.join(', '));
@@ -193,7 +193,20 @@ var b2 = run(2);
 check('Cars the pool cannot supply are not billed', route(over.s, 'ner').q.cost < route(b2.s, 'ner').q.cost * 1.05,
   'Amfleet I ratio ' + over.s.pools.amfleet1.ratio.toFixed(2) + '; NER cost $' + route(b2.s, 'ner').q.cost.toFixed(1) + 'M -> $' + route(over.s, 'ner').q.cost.toFixed(1) + 'M');
 
-// 17. full games still run
+// 17. Acela and the Northeast Regional share one NEC ceiling
+var g0 = E.newGame('mech'); g0.inbox.forEach(function (e) { e.choice = 0; });
+var lvS = E.defaultLevers(g0); lvS.routes.acela.rt += 3; lvS.routes.ner.rt -= 3;
+var lvO = E.defaultLevers(g0); lvO.routes.acela.rt += 4; lvO.routes.ner.rt += 4;
+check('Trips can move between Acela and the Regional within the shared NEC ceiling', E.validateLevers(g0, lvS).length === 0 && E.validateLevers(g0, lvO).length > 0,
+  'ceiling ' + g0.slotCap.nec + ', in use ' + E.capUsed(g0, 'nec') + '; Acela +4 with Regional +4 refused: ' + (E.validateLevers(g0, lvO)[0] || 'not refused'));
+var necDeal = 0;
+for (var k2 = 0; k2 < 12 && !necDeal; k2++) {
+  var gd = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'capacity', route: 'acela', add: 2 }); }, 'nec' + k2);
+  if (gd.s.slotCap.nec > g0.slotCap.nec) necDeal = gd.s.slotCap.nec;
+}
+check('An Acela capacity deal raises the shared NEC ceiling', necDeal === g0.slotCap.nec + 2, g0.slotCap.nec + ' -> ' + necDeal);
+
+// 18. full games still run
 var full = run(20, null, 'full');
 check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.reason);
 

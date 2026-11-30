@@ -478,12 +478,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.initiatives.capacity = { name: 'Negotiate track capacity for more trains', pc: RW.data.capacity.pc, group: 'Track capacity',
     describe: 'Ask the track owners on one route to allow more round trips than today\'s ceiling. Freight railroads want sidings and signals paid for up front and may refuse; Amtrak\'s own NEC is the easiest. The payment is due only if the deal is signed; states pay half on their routes when relations are 45 or better.',
     apply: function (s, it, R) {
-      var r = s.routes.filter(function (x) { return x.id === it.route; })[0];
-      if (!r || s.negotiations.some(function (n) { return n.route === r.id; })) return;
+      // it.route is a route id or a slot group id; a grouped route is negotiated as its group
+      var key = RW.data.slotGroups[it.route] ? it.route : (E().slotGroupOf(it.route) || it.route);
+      var r = E().capDealRoute(s, key);
+      if (!r || s.negotiations.some(function (n) { return n.route === key; })) return;
       var d = E().capacityDeal(s, r, +it.add);
-      s.negotiations.push({ route: r.id, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who });
+      s.negotiations.push({ route: key, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who });
       s.eventOpCost = (s.eventOpCost || 0) + RW.data.capacity.studyCost;
-      R.notes.push('Opened capacity talks for the ' + r.name + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
+      R.notes.push('Opened capacity talks for the ' + E().capName(s, key) + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
     } };
   // stopgap equipment: it = { type: 'stopgap', pool, kind, cars }
   RW.initiatives.stopgap = { name: 'Add stopgap corridor cars', pc: RW.data.stopgap.pc, group: 'Equipment',

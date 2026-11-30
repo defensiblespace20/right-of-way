@@ -69,6 +69,10 @@ RW.data.service = {
 };
 
 // ---------- slot ceilings and track capacity deals ----------
+// Routes that run on the same track share one ceiling: slots can go to any of them, and one deal raises it for all.
+RW.data.slotGroups = {
+  "nec": {"name": "Northeast Corridor (Acela and Northeast Regional)", "short": "NEC", "routes": ["acela", "ner"], "dealRoute": "acela"}
+};
 RW.data.capacity = {
   "ceiling": {"AMTK": 0.25, "COMM": 0.15},   // extra round trips allowed without a deal, as a share of today's (at least 1); freight hosts allow none
   "freightTrigger": 0.2,                     // a freight owner of this share of route-miles or more must agree

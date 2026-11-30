@@ -114,5 +114,6 @@ RW.data.tips = {
   "partners": "Host railroads control most long-distance and state-route OTP. Incentive payments and STB complaints are your tools; states pay for their own routes.",
   "initiatives": "Initiatives are one-off moves: five slots a quarter, some needing political capital. Some take quarters to pay off or may fail.",
   "history": "Every quarter's results, and the decisions you have made.",
-  "about": "Where the numbers come from, and what the model leaves out."
+  "about": "Where the numbers come from, and what the model leaves out.",
+  "guide": "A short overview, a guided tour of your first quarter, and answers to common questions."
 };

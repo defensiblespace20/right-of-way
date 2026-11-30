@@ -21,6 +21,7 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `js/data/operations.js` | Long-distance cuts, corridor equipment swaps, new orders, life extension, executives, labor bargaining, the disruption playbook and first-game tips |
 | `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
 | `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
+| `js/data/guide.js` | The How to play tab: quick start, the guided tour's steps and the FAQ |
 | `js/data/descriptions.js` | Route and equipment descriptions shown when you hover over a name |
 | `js/ui/app.js` | The interface |
 | `js/ui/art.js` | Schematic side-view drawings of each equipment type (inline SVG) |
@@ -32,7 +33,7 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 
 ## What this build includes
 
-45 routes, 13 fleet pools (long-distance cars split into coaches, sleepers and diners, by equipment type), 4 crafts, the NEC repair index and 6 megaprojects, 6 colors of money, 15 stakeholder meters, 27 levers (fares, coaches, sleepers, sleeper fares, equipment type and on-board service are set by route; plus the disruption playbook, the wage offer and work rules), 21 initiatives (track capacity deals, stopgap corridor cars, long-distance cuts and restorations, new equipment orders, fleet life extension, executive hires, and 11 marketing, partnership and technology programs among them), labor bargaining from Q1 FY28, incidents drawn inside each quarter, track-owner ceilings on round trips, a next-quarter demand forecast by route with planning error, 10 scheduled events plus the yearly board review and appropriations, 17 random event cards, 6 crises with clearing thresholds, board confidence, and four endings with a legacy report card. First-game tips appear at the top of each tab until dismissed.
+45 routes, 13 fleet pools (long-distance cars split into coaches, sleepers and diners, by equipment type), 4 crafts, the NEC repair index and 6 megaprojects, 6 colors of money, 15 stakeholder meters, 27 levers (fares, coaches, sleepers, sleeper fares, equipment type and on-board service are set by route; plus the disruption playbook, the wage offer and work rules), 21 initiatives (track capacity deals, stopgap corridor cars, long-distance cuts and restorations, new equipment orders, fleet life extension, executive hires, and 11 marketing, partnership and technology programs among them), labor bargaining from Q1 FY28, incidents drawn inside each quarter, track-owner ceilings on round trips, a next-quarter demand forecast by route with planning error, 10 scheduled events plus the yearly board review and appropriations, 17 random event cards, 6 crises with clearing thresholds, board confidence, and four endings with a legacy report card. First-game tips appear at the top of each tab until dismissed; the How to play tab has a guided tour of the first quarter and a FAQ.
 
 
 ## License

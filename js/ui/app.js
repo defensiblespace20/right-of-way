@@ -57,13 +57,45 @@
   }
   RW.resetTips = function () { tipsSeen = {}; saveTips(); render(); };
 
+  // ---------- guided tour ----------
+  var tourStep = -1;
+  function tourTarget(t) {
+    if (t.indexOf('h2:') === 0) { var txt = t.slice(3); return Array.prototype.filter.call(document.querySelectorAll('#main h2'), function (h) { return h.textContent.indexOf(txt) === 0; })[0] || null; }
+    return document.querySelector(t);
+  }
+  function showTour(nav) {
+    document.querySelectorAll('.tour-hl').forEach(function (el) { el.classList.remove('tour-hl'); });
+    var box = $('#tour');
+    if (tourStep < 0) { box.hidden = true; return; }
+    var st = D.tour[tourStep], n = D.tour.length;
+    if (tab !== st.tab && nav) { tab = st.tab; render(); return; }
+    var el = tab === st.tab ? tourTarget(st.target) : null;
+    if (el) { el.classList.add('tour-hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    box.innerHTML = '<div class="small muted">Guided tour, step ' + (tourStep + 1) + ' of ' + n + '</div><h3>' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p><div class="tourbtns"><button id="tour-end" class="ghost">End tour</button>' +
+      (tourStep > 0 ? ' <button id="tour-back">Back</button>' : '') + ' <button id="tour-next" class="primary">' + (tourStep === n - 1 ? 'Finish' : 'Next') + '</button></div>';
+    box.hidden = false;
+    $('#tour-end').onclick = function () { tourStep = -1; showTour(); };
+    $('#tour-next').onclick = function () { tourStep = tourStep === n - 1 ? -1 : tourStep + 1; showTour(true); };
+    if ($('#tour-back')) $('#tour-back').onclick = function () { tourStep -= 1; showTour(true); };
+  }
+  function startTour() { tourStep = 0; showTour(true); }
+
+
   // ---------- tabs ----------
   var VIEWS = {};
+  VIEWS.guide = function () {
+    var out = '<h2>How to play</h2>' + D.quickStart.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Twelve short steps through the tabs. You can leave it at any point.</span></p>';
+    out += '<h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div>';
+    return out;
+  };
   function render() {
     renderTop();
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
     $('#main').innerHTML = tipBanner() + (state.over && tab === 'briefing' ? viewEnd() : VIEWS[tab]());
     bind();
+    document.querySelectorAll('[data-tour-start]').forEach(function (b) { b.addEventListener('click', startTour); });
+    if (tourStep >= 0) setTimeout(function () { showTour(false); }, 0);
     var tb = $('#tip-close'), ta = $('#tip-all');
     if (tb) tb.addEventListener('click', function () { tipsSeen[tab] = 1; saveTips(); render(); });
     if (ta) ta.addEventListener('click', function () { tipsSeen.all = 1; saveTips(); render(); });
@@ -94,6 +126,7 @@
       out += '<h2>Your first quarter</h2><p>FY26 closed with a record 37.1 million trips and an adjusted operating loss of $492.7 million. The board\'s FY27 plan asks for ' + (s.plan.riders / 1e6).toFixed(1) + 'M riders, a result of ' + M(s.plan.result) + ' and ' + s.plan.otp + '% customer OTP.</p>';
       out += '<p>Federal money: $' + s.grants.nec + 'M a year for the NEC and $' + s.grants.nn + 'M for the National Network under the continuing resolution. IIJA\'s $4.4 billion a year of advance capital money ended with FY26; about ' + M(s.money.iija) + ' of it is left. Capital spending was $5.5 billion in FY25.</p>';
       out += '<p>Set your levers in the tabs above, decide the inbox, then end the quarter. Every result will show what pushed it.</p>';
+      out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Twelve short steps through the tabs. The How to play tab has the tour and answers to common questions.</span></p>';
     } else {
       out += '<h2>' + h.label + ' results <span class="muted small">' + h.months + '</span></h2>';
       out += '<div class="card"><table><tr><th>Measure</th><th>Result</th><th>Plan</th><th>Gap</th></tr>';
@@ -138,7 +171,7 @@
     var fc = E.forecast(s, lv);
     var PB = D.playbook;
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
-    out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
+    out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
     out += '<div class="card"><table><tr><th>Route</th><th>Round trips</th><th>Max</th><th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th><th class="fc">Forecast riders</th><th class="fc">Season</th><th class="fc">Load</th><th class="fc">Turned away</th><th>Riders (last qtr)</th><th>OTP</th><th>Result</th></tr>';
     ['NEC', 'SS', 'LD'].forEach(function (line) {
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="20" data-linefare="' + line + '" placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
@@ -154,8 +187,11 @@
         var cutP = s.ldCuts[r.id], restP = s.ldRestore[r.id];
         if (r.suspended || cutP || restP) out += '<td class="small warn">' + (r.suspended ? (restP ? 'returns ' + E.turnInfo(restP).label : 'suspended') : (cutP.target === 0 ? 'suspends ' : '3/week from ') + E.turnInfo(cutP.effTurn).label) + '</td>';
         else out += '<td><input type="number" step="' + (r.rt < 1 ? '0.14' : '1') + '" min="0" max="40" data-rt="' + r.id + '" value="' + x.rt + '"></td>';
-        var neg = s.negotiations.filter(function (n) { return n.route === r.id; })[0];
-        out += '<td class="small' + (x.rt > s.slotCap[r.id] ? ' bad' : '') + '" title="' + (neg ? 'Talks under way, answer in ' + E.turnInfo(neg.resolveTurn).label : '') + '">' + E.fmtRt(s.slotCap[r.id]) + (neg ? ' …' : '') + '</td>';
+        var ck = E.capKey(r), grp = D.slotGroups[ck], neg = s.negotiations.filter(function (n) { return n.route === ck; })[0];
+        var capTip = grp ? 'Shared with ' + grp.routes.filter(function (id) { return id !== r.id; }).map(function (id) { return routeById(id).name; }).join(' and ') + ': ' + E.fmtRt(E.capUsed(s, ck, lv)) + ' of ' + E.fmtRt(s.slotCap[ck]) + ' round trips in use. Move trips between them freely.' : '';
+        if (neg) capTip += (capTip ? ' ' : '') + 'Talks under way, answer in ' + E.turnInfo(neg.resolveTurn).label + '.';
+        var over = grp ? E.capUsed(s, ck, lv) > s.slotCap[ck] + 1e-6 : x.rt > s.slotCap[ck];
+        out += '<td class="small' + (over ? ' bad' : '') + '" title="' + esc(capTip) + '">' + (grp ? E.fmtRt(E.capUsed(s, ck, lv)) + '/' + E.fmtRt(s.slotCap[ck]) + ' <span class="muted">' + esc(grp.short) + '</span>' : E.fmtRt(s.slotCap[ck])) + (neg ? ' …' : '') + '</td>';
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '';
         if (CO) {
@@ -372,11 +408,14 @@
       extra = '<select id="stb-host">' + Object.keys(s.hosts).filter(function (h) { return !(s.hosts[h].stb && !s.hosts[h].stb.done); }).map(function (h) { return '<option>' + h + '</option>'; }).join('') + '</select> ';
     }
     if (k === 'capacity') {
-      var cand = s.routes.filter(function (r) { return r.active && !s.negotiations.some(function (n) { return n.route === r.id; }) && !(s.capRetry[r.id] > s.turn) && !lv.initiatives.some(function (i) { return i.type === 'capacity' && i.route === r.id; }); });
-      var sel = capSel.route && cand.some(function (r) { return r.id === capSel.route; }) ? capSel.route : (cand[0] && cand[0].id);
-      var r = routeById(sel), adds = r && s.slotCap[r.id] < 1 ? [[1 - s.slotCap[r.id], 'to daily service']] : [[1, '+1 round trip'], [2, '+2 round trips'], [4, '+4 round trips']];
+      // one entry per ceiling: grouped routes appear once, as their group
+      var keys = [];
+      s.routes.forEach(function (r) { if (!r.active) return; var ck = E.capKey(r); if (keys.indexOf(ck) < 0) keys.push(ck); });
+      var cand = keys.filter(function (ck) { return !s.negotiations.some(function (n) { return n.route === ck; }) && !(s.capRetry[ck] > s.turn) && !lv.initiatives.some(function (i) { return i.type === 'capacity' && i.route === ck; }); });
+      var sel = capSel.route && cand.indexOf(capSel.route) >= 0 ? capSel.route : cand[0];
+      var r = sel ? E.capDealRoute(s, sel) : null, adds = sel && s.slotCap[sel] < 1 ? [[1 - s.slotCap[sel], 'to daily service']] : [[1, '+1 round trip'], [2, '+2 round trips'], [4, '+4 round trips']];
       var add = adds.some(function (a) { return a[0] === capSel.add; }) ? capSel.add : adds[0][0];
-      extra = '<select id="cap-route" data-capsel="route">' + cand.map(function (r) { return '<option value="' + r.id + '"' + (r.id === sel ? ' selected' : '') + '>' + esc(r.name) + ' (max ' + E.fmtRt(s.slotCap[r.id]) + ')</option>'; }).join('') + '</select> ';
+      extra = '<select id="cap-route" data-capsel="route">' + cand.map(function (ck) { return '<option value="' + ck + '"' + (ck === sel ? ' selected' : '') + '>' + esc(E.capName(s, ck)) + ' (max ' + E.fmtRt(s.slotCap[ck]) + (D.slotGroups[ck] ? ', shared' : '') + ')</option>'; }).join('') + '</select> ';
       extra += '<select id="cap-add" data-capsel="add">' + adds.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === add ? ' selected' : '') + '>' + a[1] + '</option>'; }).join('') + '</select> ';
       if (r) { var dl = E.capacityDeal(s, r, add); extra += '<p class="small">With ' + esc(dl.who.join(', ')) + ': about ' + pct(dl.chance) + ' chance, answer in ' + dl.lag + ' quarter' + (dl.lag > 1 ? 's' : '') + ', ' + M(dl.amtrakCost) + ' to Amtrak if signed' + (dl.stateShare ? ' (state pays ' + pct(dl.stateShare) + ')' : '') + '. Studies cost ' + M(D.capacity.studyCost) + ' either way; a refusal sours the owner and you must wait ' + D.capacity.retryWaitQ + ' quarters.</p>'; }
       capSel.route = sel; capSel.add = add;
