@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Right of Way</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><strong>Right of Way</strong><span id="when"></span></div>
+  <div id="vitals"></div>
+  <div class="actions">
+    <button id="btn-new" class="ghost">New game</button>
+    <button id="btn-end" class="primary">End quarter</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-tab="briefing" class="on">Briefing</button>
+  <button data-tab="network">Timetable and fares</button>
+  <button data-tab="fleet">Fleet and crews</button>
+  <button data-tab="capital">Infrastructure and capital</button>
+  <button data-tab="partners">Hosts and partners</button>
+  <button data-tab="initiatives">Initiatives</button>
+  <button data-tab="history">History</button>
+  <button data-tab="about">About the model</button>
+</nav>
+<main id="main"></main>
+<div id="errors" hidden></div>
+<div id="tip" hidden></div>
+<dialog id="newgame">
+  <form method="dialog">
+    <h2>New game</h2>
+    <p>You are Amtrak's new permanent President and CEO. The board hired you in January 2027, IIJA's advance money has run out, and Amtrak is running on a continuing resolution. You have 20 quarters.</p>
+    <label>Seed <input id="seed" type="text" value=""></label>
+    <p class="muted">The same seed replays the same events and noise, so games can be shared and compared.</p>
+    <menu><button value="cancel" class="ghost">Cancel</button><button value="ok" class="primary">Start</button></menu>
+  </form>
+</dialog>
+<script src="js/data/sources.js"></script>
+<script src="js/data/routes.js"></script>
+<script src="js/data/baseline.js"></script>
+<script src="js/data/params.js"></script>
+<script src="js/data/commercial.js"></script>
+<script src="js/data/descriptions.js"></script>
+<script src="js/data/operations.js"></script>
+<script src="js/engine/sim.js"></script>
+<script src="js/engine/events.js"></script>
+<script src="js/ui/art.js"></script>
+<script src="js/ui/app.js"></script>
+</body>
+</html>

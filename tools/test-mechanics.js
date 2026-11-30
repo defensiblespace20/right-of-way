@@ -1,0 +1,201 @@
+// Checks the operations mechanics one at a time against the same seed with default levers.
+// Usage: node tools/test-mechanics.js
+var vm = require('vm'), fs = require('fs'), path = require('path');
+var root = path.join(__dirname, '..');
+var ctx = { console: console, Math: Math, JSON: JSON };
+vm.createContext(ctx);
+['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js'].forEach(function (f) {
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+});
+var RW = ctx.RW, E = RW.engine;
+var fails = 0;
+function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name + (detail ? '  ' + detail : '')); if (!ok) fails++; }
+
+// play n quarters; tweak(s, lv, turn) edits levers before each quarter
+function run(n, tweak, seed) {
+  var s = E.newGame(seed || 'mech');
+  for (var t = 0; t < n && !s.over; t++) {
+    var lv = E.clone(s.levers);
+    s.inbox.forEach(function (e) { e.choice = 0; });
+    if (tweak) tweak(s, lv, t);
+    var errs = E.validateLevers(s, lv);
+    if (errs.length) return { s: s, errs: errs };
+    s = E.resolveTurn(s, lv);
+  }
+  return { s: s, errs: [] };
+}
+function route(s, id) { return s.routes.filter(function (r) { return r.id === id; })[0]; }
+function sumH(s, f) { return s.history.reduce(function (a, h) { return a + f(h); }, 0); }
+
+var base = run(4);
+var s0 = E.newGame('mech');
+
+// 1. sleeper calibration
+var ld = s0.routes.filter(function (r) { return r.line === 'LD' && r.active; });
+var slR = ld.reduce(function (a, r) { return a + r.B0 * (r.segs[1] ? r.segs[1].share : 0); }, 0), allR = ld.reduce(function (a, r) { return a + r.B0; }, 0);
+var slRev = ld.reduce(function (a, r) { return a + r.B0 * (r.segs[1] ? r.segs[1].share * r.segs[1].y0 : 0); }, 0), allRev = ld.reduce(function (a, r) { return a + r.B0 * r.y0; }, 0);
+check('LD sleeper share of riders is 15%', Math.abs(slR / allR - 0.15) < 0.005, (100 * slR / allR).toFixed(1) + '%');
+check('LD sleeper share of revenue is 38%', Math.abs(slRev / allRev - 0.38) < 0.01, (100 * slRev / allRev).toFixed(1) + '%');
+var eb = route(base.s, 'empire-builder');
+console.log('     Empire Builder last quarter: coach', Math.round(eb.q.seg.coach.riders), 'of', Math.round(eb.q.seg.coach.demand), '| sleeper', Math.round(eb.q.seg.sleeper.riders), 'of', Math.round(eb.q.seg.sleeper.demand));
+
+// 2. sleeper fare: +20% on all LD sleepers raises sleeper revenue per rider, cuts sleeper riders
+var hi = run(4, function (s, lv) { ld.forEach(function (r) { if (lv.routes[r.id].sleepers > 0) lv.routes[r.id].slFare = 20; }); });
+var slRid = function (x) { return x.s.routes.filter(function (r) { return r.q && r.q.seg.sleeper; }).reduce(function (a, r) { return a + r.q.seg.sleeper.riders; }, 0); };
+var slRv = function (x) { return x.s.routes.filter(function (r) { return r.q && r.q.seg.sleeper; }).reduce(function (a, r) { return a + r.q.seg.sleeper.rev; }, 0); };
+check('Sleeper fare +20% cuts sleeper riders', slRid(hi) < slRid(base), Math.round(slRid(base)) + ' -> ' + Math.round(slRid(hi)));
+console.log('     sleeper revenue last quarter $' + slRv(base).toFixed(1) + 'M -> $' + slRv(hi).toFixed(1) + 'M');
+
+// 3. an extra sleeper on the Empire Builder in summer carries more sleeper riders; pool coverage falls
+var more = run(3, function (s, lv) { lv.routes['empire-builder'].sleepers = 5; });
+var b3 = run(3);
+check('Extra Empire Builder sleeper carries more sleeper riders', route(more.s, 'empire-builder').q.seg.sleeper.riders > route(b3.s, 'empire-builder').q.seg.sleeper.riders,
+  Math.round(route(b3.s, 'empire-builder').q.seg.sleeper.riders) + ' -> ' + Math.round(route(more.s, 'empire-builder').q.seg.sleeper.riders));
+check('Superliner sleeper pool coverage falls', more.s.pools.slSleeper.ratio < b3.s.pools.slSleeper.ratio, b3.s.pools.slSleeper.ratio.toFixed(3) + ' -> ' + more.s.pools.slSleeper.ratio.toFixed(3));
+
+// 4. compatibility
+var bad = run(1, function (s, lv) { lv.routes['lake-shore'].family = 'bilevel'; });
+check('Superliners refused on the Lake Shore Limited', bad.errs.length > 0, bad.errs[0]);
+var sw = run(2, function (s, lv, t) { if (t === 0) lv.routes['floridian'].family = 'bilevel'; });
+var fl = route(sw.s, 'floridian');
+check('Floridian switches to Superliners', fl.family === 'bilevel' && fl.pools.indexOf('slCoach') >= 0, fl.pools.join(','));
+var swh = run(1, function (s, lv) { lv.routes['floridian'].family = 'bilevel'; });
+check('Switch quarter cancels some trains', route(swh.s, 'floridian').q.delivered < route(run(1).s, 'floridian').q.delivered, route(swh.s, 'floridian').q.delivered.toFixed(3));
+
+// 5. slot ceilings
+var c1 = run(1, function (s, lv) { lv.routes['lincoln'].rt = 5; });
+check('Lincoln Service (UP) cannot add a train without a deal', c1.errs.length > 0, c1.errs[0]);
+var c2 = run(1, function (s, lv) { lv.routes['ner'].rt = 26; });
+check('Northeast Regional can add 2 round trips on Amtrak track', c2.errs.length === 0, 'ceiling ' + s0.slotCap.ner);
+var d1 = E.capacityDeal(s0, route(s0, 'lincoln'), 1), d2 = E.capacityDeal(s0, route(s0, 'empire-builder'), 1), d3 = E.capacityDeal(s0, route(s0, 'acela'), 2), d4 = E.capacityDeal(s0, route(s0, 'mardi-gras'), 2);
+[['Lincoln +1', d1], ['Empire Builder +1', d2], ['Acela +2', d3], ['Mardi Gras +2', d4]].forEach(function (x) {
+  console.log('     ' + x[0] + ': chance ' + (100 * x[1].chance).toFixed(0) + '%, cost $' + Math.round(x[1].cost) + 'M (Amtrak $' + Math.round(x[1].amtrakCost) + 'M), ' + x[1].lag + ' quarters, with ' + x[1].who.join(', '));
+});
+check('NEC deal is likelier and cheaper than a freight deal', d3.chance > d2.chance && d3.cost < d2.cost);
+var wins = 0, tries = 0;
+for (var k = 0; k < 30; k++) {
+  var g = run(6, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'capacity', route: 'lincoln', add: 1 }); }, 'cap' + k);
+  tries++; if (g.s.slotCap.lincoln > 4) wins++;
+}
+check('Lincoln talks succeed sometimes but not always', wins > 0 && wins < tries, wins + ' of ' + tries);
+
+// 6. stopgap cars
+var sg = run(4, function (s, lv, t) {
+  if (t === 0) lv.initiatives.push({ type: 'stopgap', pool: 'amfleet1', kind: 'lease', cars: 40 });
+  if (t >= 1) ['ner', 'downeaster', 'keystone'].forEach(function (id) { lv.routes[id].cars += 1; });
+});
+var sgShare = sg.s.pools.amfleet1.sgShare;
+check('Leased cars join the Amfleet pool', sgShare > 0, (100 * sgShare).toFixed(1) + '% of pool supply');
+check('Lease costs show up', sg.s.last.leaseCost > 0, '$' + sg.s.last.leaseCost.toFixed(1) + 'M a quarter');
+check('Stopgap cars cut yield on corridor routes', route(sg.s, 'ner').q.stopgapPenalty > 0, (100 * route(sg.s, 'ner').q.stopgapPenalty).toFixed(2) + '%');
+check('Riders meter lower with stopgap cars', sg.s.meters.riders < base.s.meters.riders, base.s.meters.riders.toFixed(1) + ' -> ' + sg.s.meters.riders.toFixed(1));
+var nerB = route(base.s, 'ner').q, nerS = route(sg.s, 'ner').q;
+console.log('     NER last quarter riders', Math.round(nerB.riders), '->', Math.round(nerS.riders), '; revenue $' + nerB.rev.toFixed(1) + 'M -> $' + nerS.rev.toFixed(1) + 'M');
+
+// 7. on-board service
+var up = run(4, function (s, lv) { Object.keys(lv.routes).forEach(function (id) { if (route(s, id).line === 'LD') lv.routes[id].svc = 1; }); });
+var dn = run(4, function (s, lv) { Object.keys(lv.routes).forEach(function (id) { if (route(s, id).line === 'LD') lv.routes[id].svc = -1; }); });
+var LDr = function (x) { return x.s.last.lines.LD; };
+check('Enhanced LD service: more riders, more cost', LDr(up).riders > LDr(base).riders && LDr(up).cost > LDr(base).cost,
+  'riders ' + Math.round(LDr(base).riders) + ' -> ' + Math.round(LDr(up).riders) + ', cost $' + LDr(base).cost.toFixed(0) + 'M -> $' + LDr(up).cost.toFixed(0) + 'M');
+check('Reduced LD service: fewer riders, less cost', LDr(dn).riders < LDr(base).riders && LDr(dn).cost < LDr(base).cost,
+  'riders -> ' + Math.round(LDr(dn).riders) + ', cost -> $' + LDr(dn).cost.toFixed(0) + 'M');
+check('Appropriators dislike enhancement, like reduction', up.s.meters.approps < base.s.meters.approps && dn.s.meters.approps > base.s.meters.approps,
+  up.s.meters.approps.toFixed(1) + ' / ' + base.s.meters.approps.toFixed(1) + ' / ' + dn.s.meters.approps.toFixed(1));
+check('Riders meter likes enhancement', up.s.meters.riders > base.s.meters.riders);
+console.log('     LD result last quarter: enhanced $' + LDr(up).result.toFixed(1) + 'M, standard $' + LDr(base).result.toFixed(1) + 'M, reduced $' + LDr(dn).result.toFixed(1) + 'M');
+
+// 8. marketing programs
+var ad = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'prog_adLeisure' }); });
+var adQ = ad.s.history.map(function (h) { return h.lines.LD.riders; }), bQ = base.s.history.map(function (h) { return h.lines.LD.riders; });
+check('Leisure campaign lifts LD riders, then fades', adQ[0] > bQ[0] && (adQ[3] / bQ[3]) < (adQ[0] / bQ[0]),
+  adQ.map(function (x, i) { return '+' + (100 * (x / bQ[i] - 1)).toFixed(1) + '%'; }).join(' '));
+check('Campaign cost charged', ad.s.history[0].programCost === 15);
+var rm = run(8, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'prog_rmSystem' }); });
+var b8 = run(8);
+check('Revenue management system lifts revenue after it is built', rm.s.history[1].lines.NEC.rev === b8.s.history[1].lines.NEC.rev && rm.s.history[6].lines.NEC.rev > b8.s.history[6].lines.NEC.rev,
+  'NEC revenue Q7 $' + b8.s.history[6].lines.NEC.rev.toFixed(1) + 'M -> $' + rm.s.history[6].lines.NEC.rev.toFixed(1) + 'M');
+var uw = 0; for (var j = 0; j < 30; j++) { var u = run(1, function (s, lv) { lv.initiatives.push({ type: 'prog_unitedEwr' }); }, 'ua' + j); if (u.s.programs.length) uw++; }
+check('United codeshare is not guaranteed', uw > 5 && uw < 28, uw + ' of 30 signed');
+
+// 9. forecasts: close but not exact
+var errs = [], g = E.newGame('fc');
+for (var t = 0; t < 8; t++) {
+  var lvf = E.clone(g.levers); g.inbox.forEach(function (e) { e.choice = 0; });
+  var f = E.forecast(g, lvf);
+  g = E.resolveTurn(g, lvf);
+  g.routes.forEach(function (r) { if (r.q && f[r.id] && r.q.riders > 20000) errs.push(f[r.id].riders / r.q.riders - 1); });
+}
+var mae = errs.reduce(function (a, x) { return a + Math.abs(x); }, 0) / errs.length;
+var bias = errs.reduce(function (a, x) { return a + x; }, 0) / errs.length;
+check('Route forecasts miss by a few percent on average', mae > 0.015 && mae < 0.08, 'mean absolute error ' + (100 * mae).toFixed(1) + '%, bias ' + (100 * bias).toFixed(1) + '%');
+var fz = E.newGame('fz'), lz = E.clone(fz.levers);
+var f1 = E.forecast(fz, lz); lz.routes.acela.fare = 10; var f2 = E.forecast(fz, lz);
+check('Forecast responds to a route fare change', f2.acela.demand < f1.acela.demand && f2.ner.demand === f1.ner.demand, Math.round(f1.acela.demand) + ' -> ' + Math.round(f2.acela.demand));
+check('Forecast is stable while levers are unchanged', E.forecast(fz, fz.levers).acela.demand === E.forecast(fz, fz.levers).acela.demand);
+
+// 10. long-distance cuts
+var cut1 = run(1, function (s, lv) { lv.routes.cardinal.rt = 0; });
+check('Cutting a long-distance train directly is refused', cut1.errs.length > 0, cut1.errs[0]);
+var cutS = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'ldCut', route: 'cardinal', option: 'suspend' }); });
+var card = route(cutS.s, 'cardinal');
+check('Suspension takes effect after notice', card.suspended && cutS.s.history[1].lines.LD.riders > 0 && card.q.riders === 0, 'Cardinal riders last quarter ' + card.q.riders);
+check('Suspension saves money and costs goodwill', card.q.cost < route(base.s, 'cardinal').q.cost && cutS.s.meters.authorizers < base.s.meters.authorizers,
+  'cost $' + route(base.s, 'cardinal').q.cost.toFixed(1) + 'M -> $' + card.q.cost.toFixed(1) + 'M; authorizers ' + base.s.meters.authorizers.toFixed(0) + ' -> ' + cutS.s.meters.authorizers.toFixed(0));
+
+// 11. extra Amtrak cars on a state corridor
+var ce = run(2, function (s, lv, t) { if (t === 0) { lv.routes.lincoln.extra = 2; lv.routes.lincoln.extraType = 'amfleet'; } });
+var lb = route(run(2).s, 'lincoln'), lc = route(ce.s, 'lincoln');
+check('Lincoln Service keeps its state cars and adds 2 Amfleet I cars', lc.pools[0] === 'state' && lc.pools.indexOf('amfleet1') >= 0 && ce.s.pools.amfleet1.ratio < run(2).s.pools.amfleet1.ratio, lc.pools.join(','));
+check('Added cars raise Lincoln Service seats', lc.q.cap > lb.q.cap * 1.2, Math.round(lb.q.cap / 1000) + 'k -> ' + Math.round(lc.q.cap / 1000) + 'k seats');
+
+// 12. orders and life extension
+var od = run(9, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'airoOption' }); });
+var opt = od.s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoOpt'; })[0];
+check('Airo option sets arrive after six quarters', opt && opt.units > 0 && od.s.history[5] && od.s.orders.length === 1, opt ? opt.units + ' sets by quarter 9' : 'none');
+var le = run(5, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'lifeExt', pool: 'slSleeper' }); });
+var b5 = run(5);
+check('Life extension raises Superliner sleeper condition', le.s.pools.slSleeper.condition > b5.s.pools.slSleeper.condition, b5.s.pools.slSleeper.condition.toFixed(3) + ' -> ' + le.s.pools.slSleeper.condition.toFixed(3));
+
+// 13. executives
+var otpC = 0, otpB = 0;
+for (var q = 0; q < 40; q++) {
+  var a = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'hire', role: 'coo' }); }, 'ex' + q), b = run(4, null, 'ex' + q);
+  otpC += a.s.last.lines.NEC.otp; otpB += b.s.last.lines.NEC.otp;
+}
+check('A Chief Operating Officer lifts NEC OTP', otpC > otpB, 'average NEC OTP ' + (otpB / 40).toFixed(1) + ' -> ' + (otpC / 40).toFixed(1));
+
+// 14. labor bargaining
+function settleTurn(offer, seed) { var g = run(12, function (s, lv) { lv.wageOffer = offer; }, seed); return g.s.labor.status === 'settled' ? g.s.labor.settledTurn : 99; }
+var hiT = 0, loT = 0; for (var k2 = 0; k2 < 15; k2++) { hiT += settleTurn(0.05, 'lb' + k2); loT += settleTurn(0.02, 'lb' + k2); }
+check('A higher wage offer settles sooner', hiT < loT, 'average settlement quarter ' + (loT / 15).toFixed(1) + ' at 2% vs ' + (hiT / 15).toFixed(1) + ' at 5%');
+
+// 15. disruption playbook
+var oH = 0, oC = 0, cB = 0;
+for (var k3 = 0; k3 < 15; k3++) {
+  var h = run(4, function (s, lv) { lv.playbook = 'hold'; }, 'pb' + k3), c = run(4, function (s, lv) { lv.playbook = 'cancel'; }, 'pb' + k3), bb = run(4, function (s, lv) { lv.playbook = 'bridge'; }, 'pb' + k3);
+  oH += sumH(h.s, function (x) { return x.otp; }); oC += sumH(c.s, function (x) { return x.otp; }); cB += sumH(bb.s, function (x) { return x.incidentCost; });
+}
+check('Cancelling early gives better OTP than holding', oC > oH, 'average OTP ' + (oH / 60).toFixed(2) + ' -> ' + (oC / 60).toFixed(2));
+check('Bus bridges cost money', cB > 0, '$' + (cB / 60).toFixed(1) + 'M a quarter');
+
+// 16. balance: random streams, program stacking, car billing
+var sA = run(4), sB = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'hire', role: 'cso' }); });
+check('An extra random draw does not reshuffle later incidents or events',
+  JSON.stringify(sA.s.incidents) === JSON.stringify(sB.s.incidents) && sA.s.inbox.map(function (e) { return e.id; }).join() === sB.s.inbox.map(function (e) { return e.id; }).join(),
+  sA.s.inbox.map(function (e) { return e.id; }).join(',') || 'empty inbox');
+var adOnce = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'prog_corporate' }); });
+var adEach = run(4, function (s, lv, t) { lv.initiatives.push({ type: 'prog_corporate' }); });
+var aO = route(adOnce.s, 'acela').q.riders, aE = route(adEach.s, 'acela').q.riders;
+check('Buying a program every quarter does not stack past full strength', aE < aO * 1.03, 'Acela riders once ' + Math.round(aO / 1000) + 'k, every quarter ' + Math.round(aE / 1000) + 'k');
+var over = run(2, function (s, lv, t) { ['ner', 'keystone', 'va-norfolk', 'va-roanoke', 'pennsylvanian'].forEach(function (id) { lv.routes[id].cars += 3; }); });
+var b2 = run(2);
+check('Cars the pool cannot supply are not billed', route(over.s, 'ner').q.cost < route(b2.s, 'ner').q.cost * 1.05,
+  'Amfleet I ratio ' + over.s.pools.amfleet1.ratio.toFixed(2) + '; NER cost $' + route(b2.s, 'ner').q.cost.toFixed(1) + 'M -> $' + route(over.s, 'ner').q.cost.toFixed(1) + 'M');
+
+// 17. full games still run
+var full = run(20, null, 'full');
+check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.reason);
+
+console.log(fails ? fails + ' checks failed' : 'all checks passed');
+if (fails) process.exitCode = 1;

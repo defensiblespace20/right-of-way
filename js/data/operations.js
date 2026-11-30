@@ -1,0 +1,118 @@
+// Right of Way: second-wave operating decisions. Long-distance cuts, corridor equipment choices,
+// equipment orders, life extension, executives, labor bargaining, the disruption playbook and the
+// first-game tips. Dollar figures are $M. "est" marks a game estimate.
+var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
+
+// ---------- long-distance frequency cuts and suspensions ----------
+RW.data.ldCut = {
+  "noticeQ": 2,              // 49 U.S.C. 24706: 180 days' notice before discontinuing service
+  "pc": 8, "restorePc": 4, "restoreQ": 2,
+  "strandedShare": 0.25,     // share of a suspended route's fixed cost that stays (stations, overhead) the first year
+  "options": {
+    "triweekly": {"name": "Cut to three days a week", "rt": 0.43,
+                  "meters": {"authorizers": -6, "approps": -3, "riders": -6, "labor": -3}},
+    "suspend":   {"name": "Suspend the route", "rt": 0,
+                  "meters": {"authorizers": -15, "approps": -6, "riders": -12, "labor": -6, "states": -3}}
+  },
+  "src": {"noticeQ": ["est", "49 U.S.C. 24706 requires advance notice of a discontinuance; the game uses two quarters. Meter hits reflect Congress's repeated protection of long-distance service in appropriations language"]}
+};
+
+// ---------- extra Amtrak cars on state-owned corridor trains ----------
+// State-owned cars always run. A route can add up to "max" Amtrak-owned cars behind them when demand outgrows the state fleet.
+RW.data.corridorEquip = {
+  "max": 4,
+  "amfleet":    {"name": "Amfleet I", "pool": "amfleet1"},
+  "superliner": {"name": "Superliner coaches", "pool": "slCoach"}
+};
+RW.data.corridorOptions = {
+  "wolverine": ["amfleet"], "blue-water": ["amfleet"], "pere-marquette": ["amfleet"],
+  "hiawatha": ["amfleet"], "lincoln": ["amfleet", "superliner"], "illini-saluki": ["amfleet", "superliner"],
+  "il-zephyr": ["amfleet", "superliner"], "missouri": ["amfleet", "superliner"], "borealis": ["amfleet", "superliner"],
+  "surfliner": ["amfleet"], "capitol-corridor": ["amfleet"], "gold-runner": ["amfleet"],
+  "carolinian-piedmont": ["amfleet"]
+};
+RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches have been added to Midwest, California and North Carolina state trains when state cars were short or demand peaked; Superliners stay off routes that touch the NEC. The added cars come from Amtrak's own pools, so they shorten trains elsewhere"]};
+
+// ---------- new equipment orders ----------
+RW.data.orders = {
+  "airoOption":  {"name": "Exercise Airo options: 10 more corridor trainsets", "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
+                  "describe": "Options on the Siemens contract, built on the existing Sacramento line. Each set retires six Amfleet I cars."},
+  "alc42Option": {"name": "Exercise ALC-42 options: 25 more Chargers", "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
+                  "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet."},
+  "acelaOption": {"name": "Order 5 more NextGen Acela sets", "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
+                  "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
+  "ldFleet":     {"name": "Order new long-distance cars (single-level, 60 coaches and 30 sleepers)", "multi": [
+                    {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6},
+                    {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3}],
+                  "costPer": 5, "firstQ": 14, "perQ": 6,
+                  "describe": "A new design to replace Superliner and Amfleet II cars. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."}
+};
+RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2}};
+RW.data.ordersSrc = {"all": ["est", "Unit prices are estimates from published contract totals that include spares and maintenance (Airo, about $7.3B for 83 sets; NextGen Acela, $2.45B for 28 sets with facilities; ALC-42). Lead times follow those programs' order-to-delivery gaps"]};
+
+// ---------- fleet life extension ----------
+RW.data.lifeExt = {"costPerUnit": 0.25, "shopQ": 2, "shopAvailCut": 0.08, "conditionGain": 0.12, "lastsQ": 12, "decayFactor": 0.5, "pc": 2,
+  "exclude": ["acela2", "airo", "state"],
+  "src": ["est", "A heavy overhaul program: cars rotate through the shops for two quarters, then wear more slowly for three years"]};
+
+// ---------- executive hires ----------
+RW.data.executives = [
+  {"id": "coo", "title": "Chief Operating Officer", "effect": "Amtrak-caused delay 8% lower on every route", "amtrakDelay": 0.92},
+  {"id": "cco", "title": "Chief Commercial Officer", "effect": "Fare yield 1% higher on every route", "yield": 0.01},
+  {"id": "cmo", "title": "Chief Mechanical Officer", "effect": "Overhauls restore 30% more condition", "overhaul": 1.3},
+  {"id": "cfo", "title": "Chief Financial Officer", "effect": "Operating costs fall 0.25% a quarter for 4 quarters; appropriators +3", "costCutQ": 0.0025, "costQuarters": 4, "meters": {"approps": 3}},
+  {"id": "gov", "title": "Executive Vice President, Government Affairs", "effect": "2 more political capital a quarter", "pcQ": 2},
+  {"id": "cso", "title": "Chief Safety Officer", "effect": "Safety index +0.8 a quarter", "safetyQ": 0.8}
+];
+RW.data.execRules = {"searchCost": 1.2, "salaryQ": 0.6, "pc": 3, "rampQ": 1, "poachChanceQ": 0.02, "board": 2,
+  "first": ["Dana", "Marcus", "Priya", "Elena", "Tomás", "Grace", "Wen", "Olu", "Rachel", "Sam", "Ines", "Gordon"],
+  "last": ["Okafor", "Lindqvist", "Ramirez", "Chen", "Whitfield", "Haddad", "Novak", "Brennan", "Iyer", "Castellano", "Moreau", "Sato"],
+  "src": ["est", "Effects are game estimates. Names are fictional and drawn at random"]};
+
+// ---------- labor bargaining ----------
+RW.data.labor = {
+  "openTurn": 3,                 // the round opens in Q1 FY28
+  "unionAsk": 0.045,             // annual wage increase the unions open with
+  "baseWage": 0.03,              // wage growth already inside the 3% cost inflation
+  "offers": [0.02, 0.03, 0.035, 0.04, 0.045, 0.05],
+  "workRules": {
+    "none":   {"name": "No work-rule changes", "crewCut": 0, "chance": 0, "meter": 0},
+    "modest": {"name": "Modest: flexible assignments and extra-board rules", "crewCut": 0.02, "chance": -0.12, "meter": -2},
+    "major":  {"name": "Major: crew-consist and overtime rules", "crewCut": 0.05, "chance": -0.30, "meter": -5}
+  },
+  "baseChance": 0.35, "gapSlope": 12, "meterSlope": 0.005,
+  "impasseMeterQ": -1.5,         // labor standing lost each quarter without a deal
+  "pebAfterQ": 4,                // quarters before a Presidential Emergency Board imposes terms
+  "contractQ": 20,
+  "attrPerPoint": 0.12,          // attrition change per point of wage growth above or below baseWage
+  "src": {"all": ["est", "Railway Labor Act process (mediation, then a Presidential Emergency Board) simplified to one round; the opening ask and odds are game estimates"]}
+};
+
+// ---------- disruption playbook ----------
+RW.data.playbook = {
+  "options": {
+    "hold":   {"name": "Hold and run late", "describe": "Keep every train and wait out the problem. Few cancellations, but long delays. This is how FY26 OTP was produced, so it is the neutral setting.", "otp": -1.5, "cancel": 0, "riders": -0.004, "costPer": 0, "meter": -0.2},
+    "cancel": {"name": "Cancel early", "describe": "Cancel trains before they strand passengers and protect the rest of the schedule. Better OTP, more lost trips, annoyed riders.", "otp": -0.4, "cancel": 0.008, "riders": -0.003, "costPer": 0, "meter": -0.4},
+    "bridge": {"name": "Bus bridges and rescue crews", "describe": "Charter buses around blockages and stage rescue locomotives and crews. Costs money; riders notice the effort.", "otp": -0.8, "cancel": 0.001, "riders": -0.001, "costPer": 0.4, "meter": 0.3}
+  },
+  "routeFactorTrips": 8,          // a route with few trains feels each incident more: factor = min(3, 8 / daily trains)
+  "incidentsPerQ": 3, "lineWeights": {"NEC": 0.35, "SS": 0.35, "LD": 0.30},
+  "types": {
+    "NEC": ["Overhead wire failure", "Signal outage", "Stuck movable bridge", "Trespasser strike", "Heat restrictions on old catenary"],
+    "SS":  ["Freight derailment on a host line", "Grade-crossing collision", "Signal outage", "Flooding on the right-of-way", "Locomotive failure"],
+    "LD":  ["Freight derailment on a host line", "Washout", "Blizzard", "Wildfire closure", "Locomotive failure en route"]
+  },
+  "src": ["est", "Incident rates rise with the season's delay factor and as NEC repair falls; effects per incident are game estimates"]
+};
+
+// ---------- first-game tips ----------
+RW.data.tips = {
+  "briefing": "Start here each quarter. The inbox holds decisions that must be made before the quarter can end; the right column explains last quarter's results and what pushed them.",
+  "network": "Set round trips, cars, service level and fares by route. The shaded forecast columns update as you change levers; a load above about 80% means some trains will sell out. Hover over a route name for a description.",
+  "fleet": "Fleet pools are shared by every route that uses them, so lengthening trains in one place can shorten them elsewhere. Hire crews early: engineers take three quarters to qualify. Hover over a pool for a drawing.",
+  "capital": "Money comes in colors that cannot be mixed. Bridges, tunnels and NEC repair can only use NEC money and the IIJA carryover, which runs out.",
+  "partners": "Host railroads control most long-distance and state-route OTP. Incentive payments and STB complaints are your tools; states pay for their own routes.",
+  "initiatives": "Initiatives are one-off moves: five slots a quarter, some needing political capital. Some take quarters to pay off or may fail.",
+  "history": "Every quarter's results, and the decisions you have made.",
+  "about": "Where the numbers come from, and what the model leaves out."
+};

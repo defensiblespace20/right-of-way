@@ -1,0 +1,70 @@
+// Right of Way: model coefficients. Every value here is an assumption (A) from transport
+// literature or chosen for balance. Change them here; the engine reads nothing hard-coded.
+var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
+
+RW.data.params = {
+  "seasonRiders": [0.259, 0.224, 0.257, 0.260],  // systemwide FY Q1..Q4 share of annual riders, FRA FY25 Q1-Q4 reports (8.93, 7.73, 8.85, 8.95M); used for board plans. Routes use their own profiles in routes.js
+  "seasonDelay":  [0.95, 1.05, 1.00, 1.15],      // third-party delay multiplier by FY quarter (winter, summer heat)
+  "planResultSeason": [-11, 25, 6, -20],         // $M added to each quarter's share of the board's result plan so its seasonal shape matches the model's (costs do not follow riders through the year); sums to zero. Game balance, measured from default play
+  "startLagYears": 0.83,                         // FY26 midpoint (April 2026) to the middle of the first quarter played (February 2027)
+  "trendGrowthAnnual": 0.035,                    // underlying demand growth
+  "costInflationAnnual": 0.03,                   // labor and materials
+  "fareIndexAnnual": 0.025,                      // baseline fare path; the fare lever is relative to this
+  "fixedCostShare": 0.35,                        // route cost that does not vary with train-miles
+  "carCostShare": 0.3,                           // share of train-mile cost that scales with consist length (sleepers count 1.5 cars)
+  "elasticity": {
+    "freq": {"NEC": 0.6, "SS": 0.6, "LD": 0.9},
+    "fare": {"acela": -0.4, "NEC": -0.6, "SS": -0.8, "LD": -0.7},
+    "otpPerPoint": 0.004,
+    "tripTime": {"NEC": 0.8, "SS": 0.8, "LD": 0.3}
+  },
+  "capacityHeadroom": {"acela": 1.06, "NEC": 1.08, "SS": 1.3, "LD": 1.12},   // seats in the peak quarter over that quarter's average demand at FY26 levels
+  "demandCv": {"NEC": 0.3, "SS": 0.25, "LD": 0.3},                         // day-to-day and train-to-train variation in demand; drives sell-outs
+  "scarcityYieldMax": 0.06,
+  "fareMin": -20, "fareMax": 20,                  // route fare lever, percent against the baseline fare path
+  "demandNoiseSd": {"NEC": 0.03, "SS": 0.04, "LD": 0.05, "sleeper": 0.06},       // quarter-to-quarter luck in demand by route
+  "forecastErrorSd": {"NEC": 0.03, "SS": 0.04, "LD": 0.05, "sleeper": 0.07},     // planning department's error on next quarter's demand
+  "delayMix": {                                   // share of lateness by cause when the route has freight hosts
+    "NEC": {"host": 0.15, "amtrak": 0.55, "third": 0.30},
+    "SS":  {"host": 0.55, "amtrak": 0.25, "third": 0.20},
+    "LD":  {"host": 0.60, "amtrak": 0.25, "third": 0.15}
+  },
+  "paddingOtpPerPoint": 1.2,                      // OTP points gained per 1% of schedule padding added
+  "paddingMax": 10,
+  "otpNoiseSd": 2.5,
+  "hostIncentiveMaxCut": 0.25,                    // max share of host delay removed by incentive payments
+  "hostIncentiveScale": 6,                        // $M a quarter per host for ~63% of the max effect
+  "stbWinCut": 0.30,
+  "stbQuarters": [5, 9],                          // a complaint takes this many quarters to resolve
+  "stbWinChance": 0.6,
+  "sogrDecayQ": 0.5,
+  "sogrPerMillion": 0.0015,
+  "outageEfficiency": {"light": 0.5, "standard": 1.0, "heavy": 1.5},
+  "outageNecDelay": {"light": 0.0, "standard": 0.06, "heavy": 0.18},
+  "sogrNecDelayPerPoint": 0.012,
+  "megaprojectDeferralPenaltyQ": 0.02,
+  "fleet": {
+    "conditionDecayOld": 0.006,                  // per quarter for pools over 35 years
+    "conditionDecayNew": 0.002,
+    "overhaul": {"low": 0.0, "normal": 0.006, "high": 0.012},
+    "overhaulCostPerUnitQ": {"low": 0.0, "normal": 0.05, "high": 0.11},   // $M per unit per quarter, capital
+    "cannibalAvail": 0.03, "cannibalDecay": 0.008,
+    "spareRatio": 1.05,
+    "lostAvailDelay": 1.5,
+    "acela1": {"keepCostQ": 2.5, "conditionDecay": 0.012, "retireAt": 20, "delayPerShare": 1.0},
+    "teething": {"rush": 0.10, "standard": 0.04, "careful": 0.0},
+    "pace": {"rush": 1.34, "standard": 1.0, "careful": 0.67}
+  },
+  "workforce": {
+    "attritionQ": 0.02, "otAttritionPer5": 0.01, "graduateRate": 0.85,
+    "traineeCostQ": 20, "otPremium": 0.5, "laborShareOfCost": 0.5
+  },
+  "stateShareSwing": {"full": 0.08, "phase": 0.03, "absorb": 0.0},
+  "politicalCapitalPerQ": 6,
+  "politicalCapitalMax": 60,
+  "initiativeSlots": 5,
+  "boardReversionTo": 55,
+  "meterReversion": 0.1,
+  "deliveryCapQ": 1500,
+  "safetyStart": 70
+};

@@ -1,0 +1,40 @@
+# Right of Way
+
+> **Unofficial fan simulation.** Right of Way is not affiliated with, endorsed by or sponsored by Amtrak (the National Railroad Passenger Corporation) or any other organization it names. Amtrak and its service names are trademarks of their owners and are used only to describe the real railroad the game models. Figures marked "est" are game estimates, not official data.
+
+A turn-based simulation of running Amtrak, one fiscal quarter at a time, from January 2027 (Q2 FY27) to March 2032. You are the new permanent President and CEO, hired into the end of IIJA's advance funding.
+
+## Play it
+
+Play online at https://defensiblespace20.github.io/right-of-way/, or download this repository and open `index.html` in a browser. There is no build step and no server; everything runs from the files on disk. The game saves to the browser's local storage after every change, so closing the tab keeps your place. "New game" starts over with a seed; the same seed replays the same events.
+
+If your browser blocks local files, run `python3 -m http.server` in this folder and open http://localhost:8000.
+
+## Folder layout
+
+| Path | What it holds |
+| --- | --- |
+| `index.html`, `css/` | The page, styled after Amtrak's Phase VII livery colors |
+| `js/data/` | Every starting number, with a source key or an "est" note (`sources.js` lists the sources) |
+| `js/data/params.js` | Every model coefficient the game assumes |
+| `js/data/commercial.js` | Equipment families and where they can run, sleepers, on-board service, track capacity deals, stopgap cars, marketing programs |
+| `js/data/operations.js` | Long-distance cuts, corridor equipment swaps, new orders, life extension, executives, labor bargaining, the disruption playbook and first-game tips |
+| `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
+| `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
+| `js/data/descriptions.js` | Route and equipment descriptions shown when you hover over a name |
+| `js/ui/app.js` | The interface |
+| `js/ui/art.js` | Schematic side-view drawings of each equipment type (inline SVG) |
+| `tools/run-sim.js` | Headless test: `node tools/run-sim.js 20 default` plays 20 seeds to the end |
+| `tools/balance.js` | Balance harness: plays many seeds with six play styles (`node tools/balance.js 60 all`) and prints how often each is renewed |
+| `tools/test-mechanics.js` | Checks each operations mechanic against a default run: `node tools/test-mechanics.js` |
+| `tools/dump-data.js`, `tools/build_workbook.py` | Rebuild `docs/right-of-way-data-workbook.xlsx` (needs Node and Python with openpyxl) |
+| `docs/` | The data workbook for review |
+
+## What this build includes
+
+45 routes, 13 fleet pools (long-distance cars split into coaches, sleepers and diners, by equipment type), 4 crafts, the NEC repair index and 6 megaprojects, 6 colors of money, 15 stakeholder meters, 27 levers (fares, coaches, sleepers, sleeper fares, equipment type and on-board service are set by route; plus the disruption playbook, the wage offer and work rules), 21 initiatives (track capacity deals, stopgap corridor cars, long-distance cuts and restorations, new equipment orders, fleet life extension, executive hires, and 11 marketing, partnership and technology programs among them), labor bargaining from Q1 FY28, incidents drawn inside each quarter, track-owner ceilings on round trips, a next-quarter demand forecast by route with planning error, 10 scheduled events plus the yearly board review and appropriations, 17 random event cards, 6 crises with clearing thresholds, board confidence, and four endings with a legacy report card. First-game tips appear at the top of each tab until dismissed.
+
+
+## License
+
+GNU General Public License v3.0; see `LICENSE`.
