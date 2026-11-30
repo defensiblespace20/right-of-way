@@ -117,3 +117,9 @@ body.atstart #topbar, body.atstart #tabs, body.atstart #main, body.atstart #erro
 #start .seedrow input.need { outline: 2px solid var(--amred); }
 #start h2 { color: #fff; border-left-color: var(--amred); }
 #start .faq details { color: #1d2a3a; }
+
+#poolwarn { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); width: 480px; max-width: calc(100vw - 40px); background: #fff; border-top: 5px solid var(--amred); box-shadow: 0 10px 40px rgba(19,35,63,.35); padding: 14px 18px; z-index: 70; font-size: 14px; }
+#poolwarn h3 { margin: 4px 0 6px; color: var(--amred); }
+#poolwarn p { margin: 0 0 8px; line-height: 1.45; }
+#poolwarn .tourbtns { text-align: right; margin-top: 6px; }
+.poolbar { background: #fdf1f1; border-left: 4px solid var(--amred); padding: 8px 12px; margin: 0 0 12px; font-size: 13px; }

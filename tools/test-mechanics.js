@@ -206,7 +206,12 @@ for (var k2 = 0; k2 < 12 && !necDeal; k2++) {
 }
 check('An Acela capacity deal raises the shared NEC ceiling', necDeal === g0.slotCap.nec + 2, g0.slotCap.nec + ' -> ' + necDeal);
 
-// 18. full games still run
+// 18. the pool check behind the car warning
+var pcS = E.newGame('mech'), pcL = E.defaultLevers(pcS);
+var pc0 = E.poolCheck(pcS, pcL).amfleet1.cover; pcL.routes.ner.cars += 1; var pc1 = E.poolCheck(pcS, pcL).amfleet1.cover;
+check('One more Northeast Regional car overdraws the Amfleet I pool, and the check sees it', pc0 >= 1 && pc1 < 1, 'cover ' + pc0.toFixed(3) + ' -> ' + pc1.toFixed(3));
+
+// 19. full games still run
 var full = run(20, null, 'full');
 check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.reason);
 

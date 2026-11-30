@@ -202,7 +202,8 @@
     var fc = E.forecast(s, lv);
     var PB = D.playbook;
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
-    out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
+    out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
+    out += poolBanner();
     out += '<div class="card"><table><tr><th>Route</th><th>Round trips</th><th>Max</th><th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th><th class="fc">Forecast riders</th><th class="fc">Season</th><th class="fc">Load</th><th class="fc">Turned away</th><th>Riders (last qtr)</th><th>OTP</th><th>Result</th></tr>';
     ['NEC', 'SS', 'LD'].forEach(function (line) {
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="20" data-linefare="' + line + '" placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
@@ -253,6 +254,7 @@
   function viewLdEquipment() {
     var s = state, out = '';
     out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
+    out += poolBanner();
     out += '<div class="card"><table><tr><th>Route</th><th>Equipment</th><th>Coaches</th><th>Sleepers</th><th>Other cars</th><th>Sleeper fare %</th><th class="fc">Forecast coach load</th><th class="fc">Forecast sleeper load</th><th class="fc">Sleeper riders turned away</th><th>Sleeper riders (last qtr)</th></tr>';
     var fc = E.forecast(s, lv);
     s.routes.filter(function (r) { return r.line === 'LD' && (r.active || (s.restoreAt !== null && r.restorable)); }).forEach(function (r) {
@@ -546,6 +548,39 @@
   function hideTip() { $('#tip').hidden = true; }
 
   // ---------- binding ----------
+  // ---------- shared fleet pool warning ----------
+  // Run a lever change; if it leaves a fleet pool asking for more cars than it has, say which routes lose
+  // seats and offer to undo it.
+  function poolChange(fn) {
+    var before = E.poolCheck(state, lv), snap = E.clone(lv);
+    fn();
+    var after = E.poolCheck(state, lv);
+    var hit = Object.keys(after).filter(function (id) { return after[id].cover < 0.999 && after[id].cover < before[id].cover - 1e-6; }).map(function (id) { return after[id]; });
+    save(); render();
+    if (hit.length) showPoolWarn(hit, snap);
+  }
+  function showPoolWarn(hit, snap) {
+    var box = $('#poolwarn'), out = '';
+    hit.forEach(function (pc) {
+      var short = Math.round((1 - pc.cover) * 100) || 1, loco = /loco/i.test(pc.id);
+      var others = pc.routes.slice().sort(function (a, b) { return b.rt * b.cars - a.rt * a.cars; }).map(function (r) { return r.name; });
+      out += '<h3>Not enough ' + esc(pc.name) + '</h3><p>This change asks for more ' + (loco ? 'locomotives' : 'cars') + ' from the ' + esc(pc.name) + ' pool than are in service this quarter, about ' + short + '% more. ' +
+        (loco ? 'Trains on the routes that share it would be cancelled or delayed for want of power.' : 'Every train that draws on the pool would run about ' + short + '% shorter, so the extra seats come out of the other routes.') + '</p>' +
+        '<p class="small">' + pc.routes.length + ' route' + (pc.routes.length === 1 ? '' : 's') + ' share it: ' + esc(others.slice(0, 8).join(', ')) + (others.length > 8 ? ' and ' + (others.length - 8) + ' more' : '') + '.</p>';
+    });
+    out += '<p class="small muted">To make room, shorten trains on another route that uses the pool, or add cars with stopgap cars, an order or life extension (Initiatives tab).</p>';
+    out += '<div class="tourbtns"><button id="pw-keep" class="ghost">Keep the change</button> <button id="pw-undo" class="primary">Undo it</button></div>';
+    box.innerHTML = out; box.hidden = false;
+    $('#pw-keep').onclick = function () { box.hidden = true; };
+    $('#pw-undo').onclick = function () { lv = snap; box.hidden = true; save(); render(); };
+  }
+  function poolBanner() {
+    var pc = E.poolCheck(state, lv), short = Object.keys(pc).filter(function (id) { return pc[id].cover < 0.999; }).map(function (id) { return pc[id]; });
+    var tight = Object.keys(pc).filter(function (id) { return pc[id].cover >= 0.999 && pc[id].cover < 1.02; }).map(function (id) { return pc[id]; });
+    if (!short.length && !tight.length) return '';
+    return '<div class="poolbar">' + short.map(function (x) { return '<strong>' + esc(x.name) + '</strong> is about ' + (Math.round((1 - x.cover) * 100) || 1) + '% short: trains on its ' + x.routes.length + ' routes run shorter.'; }).join(' ') +
+      (tight.length ? ' <span class="muted">No spare ' + tight.map(function (x) { return esc(x.name); }).join(', ') + ': one more car there takes seats from another route.</span>' : '') + ' <span class="muted">See the Fleet tab.</span></div>';
+  }
   function num(el) { var v = parseFloat(el.value); return isNaN(v) ? 0 : v; }
   function bind() {
     var main = $('#main');
@@ -555,9 +590,9 @@
     main.querySelectorAll('[data-ev]').forEach(function (el) { el.addEventListener('change', function () { state.inbox[+el.dataset.ev].choice = +el.value; save(); render(); }); });
     main.querySelectorAll('[data-rfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.rfare].fare = E.clamp(num(el), -20, 20); save(); render(); }); });
     main.querySelectorAll('[data-linefare]').forEach(function (el) { el.addEventListener('change', function () { if (el.value === '') return; var v = E.clamp(num(el), -20, 20); state.routes.forEach(function (r) { if (r.line === el.dataset.linefare && lv.routes[r.id]) lv.routes[r.id].fare = v; }); save(); render(); }); });
-    main.querySelectorAll('[data-rt]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.rt].rt = E.clamp(num(el), 0, 40); save(); render(); }); });
+    main.querySelectorAll('[data-rt]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.rt].rt = E.clamp(num(el), 0, 40); }); }); });
     main.querySelectorAll('[data-pad]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.pad].pad = E.clamp(num(el), -5, 10); save(); render(); }); });
-    main.querySelectorAll('[data-cars]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.cars].cars = E.clamp(Math.round(num(el)), 2, 20); save(); render(); }); });
+    main.querySelectorAll('[data-cars]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.cars].cars = E.clamp(Math.round(num(el)), 2, 20); }); }); });
     main.querySelectorAll('[data-oh]').forEach(function (el) { el.addEventListener('change', function () { lv.overhaul[el.dataset.oh] = el.value; save(); }); });
     main.querySelectorAll('[data-can]').forEach(function (el) { el.addEventListener('change', function () { lv.cannibal[el.dataset.can] = el.checked; save(); }); });
     main.querySelectorAll('[data-keep]').forEach(function (el) { el.addEventListener('change', function () { lv.acela1Keep = E.clamp(Math.round(num(el)), 0, 5); save(); }); });
@@ -585,14 +620,14 @@
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; save(); render(); }); });
-    main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.fam].family = el.value; save(); render(); }); });
-    main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); save(); render(); }); });
-    main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); save(); render(); }); });
+    main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.fam].family = el.value; }); }); });
+    main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); }); }); });
+    main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); }); }); });
     main.querySelectorAll('[data-slfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.slfare].slFare = E.clamp(num(el), D.sleeper.fareMin, D.sleeper.fareMax); save(); render(); }); });
     var tr = $('#tips-reset'); if (tr) tr.addEventListener('click', function () { RW.resetTips(); });
     main.querySelectorAll('[data-playbook]').forEach(function (el) { el.addEventListener('change', function () { lv.playbook = el.value; save(); render(); }); });
-    main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.extra].extra = +el.value; save(); render(); }); });
-    main.querySelectorAll('[data-extratype]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.extratype].extraType = el.value; save(); render(); }); });
+    main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extra].extra = +el.value; }); }); });
+    main.querySelectorAll('[data-extratype]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extratype].extraType = el.value; }); }); });
     main.querySelectorAll('[data-wage]').forEach(function (el) { el.addEventListener('change', function () { lv.wageOffer = +el.value; save(); render(); }); });
     main.querySelectorAll('[data-rules]').forEach(function (el) { el.addEventListener('change', function () { lv.workRules = el.value; save(); render(); }); });
     main.querySelectorAll('[data-unqueue]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.splice(+el.dataset.unqueue, 1); save(); render(); }); });

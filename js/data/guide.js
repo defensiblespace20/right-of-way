@@ -44,7 +44,7 @@ RW.data.faq = [
   { q: 'Why did the plan get harder?',
     a: 'Each October the board reviews the fiscal year and sets the next plan from what you actually delivered: riders 3% higher, a result $50M better, and OTP one point higher (at least 76%). A great year raises the bar.' },
   { q: 'I added cars and lost money. Why?',
-    a: 'Routes that share a fleet pool draw on the same cars. If the timetable asks for more cars than the pool has, every train on that pool runs shorter, so high-fare routes such as the Northeast Regional lose seats to lower-fare ones. Check the pool\'s ratio on the Fleet tab before lengthening trains.' },
+    a: 'Routes that share a fleet pool draw on the same cars. If the timetable asks for more cars than the pool has, every train on that pool runs shorter, so high-fare routes such as the Northeast Regional lose seats to lower-fare ones. The game warns you with a pop-up when a change would do that, names the routes that share the pool, and lets you undo it.' },
   { q: 'Why can\'t I add more trains?',
     a: 'Track owners cap the round trips they will host; that is the "Max" column. Going past it takes a capacity deal on the Initiatives tab. Freight railroads allow no extra trains without one, want sidings and signals paid for, and may refuse. Amtrak\'s own NEC is the easiest, and Acela and the Northeast Regional share one ceiling there.' },
   { q: 'Can I cut a state-supported route?',

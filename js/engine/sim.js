@@ -290,6 +290,28 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // stopgap cars in a pool are extra supply; they add no demand
     return d;
   }
+  // How full each fleet pool would be under a set of levers, at this quarter's availability. Used by the
+  // interface to warn before a longer train takes cars from other routes. cover < 1 means the timetable asks
+  // for more cars than the pool can supply, so every train drawing on the pool runs about (1 - cover) shorter.
+  function poolCheck(s, lv) {
+    var rs = s.routes.filter(function (r) { return r.active && !r.suspended; }).map(function (r) {
+      var x = lv.routes[r.id] || {}, q = { id: r.id, name: r.name, line: r.line, miles: r.miles, rt: +x.rt, cars: +x.cars || r.cars,
+        support: r.support, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
+      if (r.line === 'LD') { q.coaches = +x.coaches; q.sleepers = +x.sleepers; q.cars = q.coaches + q.sleepers + q.support; q.pools = routePools(q); }
+      else { q.pools = r.ownPools ? r.ownPools.slice() : r.pools.slice(); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); }
+      return q;
+    });
+    var out = {};
+    Object.keys(s.pools).forEach(function (id) {
+      var pl = s.pools[id];
+      if (pl.group || !pl.demand0) return;
+      var users = rs.filter(function (q) { return q.pools.indexOf(id) >= 0 && q.rt > 0; });
+      var d = sum(users, function (q) { return q.rt * q.miles * carsFrom(q, id); });
+      var cover = d > 0 ? ((pl.seats || pl.seats0) / pl.seats0) / (d / pl.demand0) * P().fleet.spareRatio : 9;
+      out[id] = { id: id, name: pl.name, cover: cover, routes: users.map(function (q) { return { id: q.id, name: q.name, cars: carsFrom(q, id), rt: q.rt }; }) };
+    });
+    return out;
+  }
   // cars (or sets, or locomotives) a route's train takes from one pool
   function carsFrom(r, poolId) {
     if (poolId === 'acela' || poolId === 'airo') return 1;
@@ -1286,7 +1308,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
+    poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
   };
 })(RW);
 
