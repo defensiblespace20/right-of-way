@@ -100,3 +100,20 @@ td.warn { color: var(--amred); }
 .faq details { background: #fff; border: 1px solid #dde3ea; border-radius: 4px; margin: 0 0 8px; padding: 8px 12px; }
 .faq summary { cursor: pointer; font-weight: 600; color: var(--midnight); }
 .faq details p { margin: 8px 0 2px; line-height: 1.5; }
+
+body.atstart #topbar, body.atstart #tabs, body.atstart #main, body.atstart #errors { display: none; }
+#start { min-height: 100vh; background: var(--midnight); color: #fff; padding: 48px 20px; box-sizing: border-box; position: relative; }
+#start::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: linear-gradient(90deg, var(--amred) 0 30%, var(--amblue) 30% 100%); }
+#start .startwrap { max-width: 760px; margin: 0 auto; }
+#start h1 { font-size: 40px; margin: 0 0 4px; letter-spacing: .5px; }
+#start .lede { font-size: 18px; color: #c9d6ea; margin: 0 0 18px; }
+#start p { line-height: 1.5; }
+#start .startopts { margin: 28px 0; display: grid; gap: 12px; }
+#start .startopt { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 6px; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+#start .startopt button { min-width: 200px; }
+#start .startopt .muted, #start .cite { color: #b5c3da; }
+#start .seedrow { display: flex; gap: 8px; }
+#start .seedrow input { width: 170px; padding: 6px 8px; border-radius: 4px; border: 1px solid #8fa3c4; }
+#start .seedrow input.need { outline: 2px solid var(--amred); }
+#start h2 { color: #fff; border-left-color: var(--amred); }
+#start .faq details { color: #1d2a3a; }

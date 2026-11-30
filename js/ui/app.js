@@ -19,13 +19,44 @@
   // ---------- save and load ----------
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
   function load() {
-    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; return true; } } catch (e) { }
+    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; E.ensureSlotGroups(state); return true; } } catch (e) { }
     return false;
   }
+  function randomSeed() { return String(Math.floor(Math.random() * 900000) + 100000); }
   function newGame(seed) {
-    state = E.newGame(seed || String(Date.now() % 1000000));
+    state = E.newGame(seed || randomSeed());
     lv = E.clone(state.levers);
-    tab = 'briefing'; save(); render();
+    tab = 'briefing'; showStart(false); save(); render();
+  }
+
+  // ---------- start page ----------
+  function showStart(on) {
+    document.body.classList.toggle('atstart', !!on);
+    $('#start').hidden = !on;
+    if (on) { tourStep = -1; showTour(); renderStart(); window.scrollTo(0, 0); }
+  }
+  function renderStart() {
+    var has = !!state, out = '<div class="startwrap"><h1>Right of Way</h1><p class="lede">Run Amtrak, one quarter at a time.</p>';
+    out += '<p>You are Amtrak\'s new permanent President and CEO. The board hired you in January 2027, the federal infrastructure law\'s advance money has run out, and Amtrak is running on a continuing resolution. You have 20 quarters to win the board\'s confidence.</p>';
+    out += '<div class="startopts">';
+    if (has) {
+      var g = state.over ? 'Your last game has ended (' + esc({ fired: 'fired', takeover: 'federal takeover', renewed: 'contract renewed', notRenewed: 'not renewed' }[state.over.reason] || 'over') + '). See how it went.'
+        : state.info.label + ', quarter ' + (state.turn + 1) + ' of 20 · board confidence ' + state.bc.toFixed(0) + ' · seed ' + esc(state.seed);
+      out += '<div class="startopt"><button class="primary" id="st-resume">' + (state.over ? 'View the last game' : 'Resume your game') + '</button><span class="small muted">' + g + '</span></div>';
+    }
+    out += '<div class="startopt"><button' + (has ? '' : ' class="primary"') + ' id="st-random">New game</button><span class="small muted">A random seed.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
+    out += '<div class="startopt"><span class="seedrow"><input id="st-seed" type="text" placeholder="Seed, e.g. 482913" aria-label="Seed"> <button id="st-seeded">New game with this seed</button></span><span class="small muted">The same seed replays the same events and luck, so games can be shared and compared.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
+    out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Twelve short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
+    out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
+    out += '</div><div id="st-faqbox" hidden><h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div></div>';
+    out += '<p class="cite">Unofficial fan simulation; not affiliated with or endorsed by Amtrak.</p></div>';
+    $('#start').innerHTML = out;
+    if ($('#st-resume')) $('#st-resume').onclick = function () { tab = 'briefing'; showStart(false); render(); };
+    $('#st-random').onclick = function () { newGame(randomSeed()); };
+    $('#st-seeded').onclick = function () { var v = $('#st-seed').value.trim(); if (!v) { $('#st-seed').focus(); $('#st-seed').classList.add('need'); return; } newGame(v); };
+    $('#st-seed').onkeydown = function (e) { if (e.key === 'Enter') $('#st-seeded').click(); };
+    $('#st-tour').onclick = function () { if (!state) newGame(randomSeed()); else { showStart(false); render(); } startTour(); };
+    $('#st-faq').onclick = function () { var b = $('#st-faqbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
   }
 
   // ---------- top bar ----------
@@ -589,18 +620,12 @@
     tab = 'briefing'; save(); render(); window.scrollTo(0, 0);
   }
 
-  function openNew() {
-    $('#seed').value = String(Math.floor(Math.random() * 900000) + 100000);
-    var d = $('#newgame');
-    if (d.showModal) d.showModal(); else if (confirmFallback()) newGame($('#seed').value);
-  }
-  function confirmFallback() { return true; }
 
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; render(); }); });
     $('#btn-end').addEventListener('click', endQuarter);
-    $('#btn-new').addEventListener('click', openNew);
-    $('#newgame').addEventListener('close', function () { if ($('#newgame').returnValue === 'ok') newGame($('#seed').value.trim()); });
-    if (!load()) newGame(String(Math.floor(Math.random() * 900000) + 100000)); else render();
+    $('#btn-new').addEventListener('click', function () { showStart(true); });
+    if (load()) render();
+    showStart(true);
   });
 })();

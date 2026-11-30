@@ -6,7 +6,7 @@ A turn-based simulation of running Amtrak, one fiscal quarter at a time, from Ja
 
 ## Play it
 
-Play online at https://defensiblespace20.github.io/right-of-way/, or download this repository and open `index.html` in a browser. There is no build step and no server; everything runs from the files on disk. The game saves to the browser's local storage after every change, so closing the tab keeps your place. "New game" starts over with a seed; the same seed replays the same events.
+Play online at https://defensiblespace20.github.io/right-of-way/, or download this repository and open `index.html` in a browser. There is no build step and no server; everything runs from the files on disk. The game saves to the browser's local storage after every change, so closing the tab keeps your place. The start page offers a new game with a random or chosen seed, resuming a saved game, the guided tour and the FAQ; "Main menu" returns to it. The same seed replays the same events.
 
 If your browser blocks local files, run `python3 -m http.server` in this folder and open http://localhost:8000.
 

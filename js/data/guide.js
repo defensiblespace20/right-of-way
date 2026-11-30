@@ -64,7 +64,7 @@ RW.data.faq = [
   { q: 'Does the same seed always play the same way?',
     a: 'Yes. The seed fixes the events, incidents and demand luck, and each kind has its own random stream, so a different decision in one place does not reshuffle everything else. Share a seed to compare strategies with a friend.' },
   { q: 'Is my game saved?',
-    a: 'The game saves in your browser after every change, so you can close the tab and come back. New game starts over. Saves stay in the browser you played in.' },
+    a: 'The game saves in your browser after every change, so you can close the tab and come back and pick Resume on the start page. Main menu, top right, returns to the start page, where a new game replaces the saved one. Saves stay in the browser you played in.' },
   { q: 'Where do the numbers come from?',
     a: 'Starting figures come from Amtrak, FRA and other public sources, listed on the About tab and in the data workbook in the repository. Figures marked "est" are game estimates.' },
   { q: 'Is this an official Amtrak game?',
