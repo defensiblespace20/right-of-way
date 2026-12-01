@@ -8,6 +8,8 @@ A turn-based simulation of running Amtrak, one fiscal quarter at a time, from Ja
 
 Play online at https://defensiblespace20.github.io/right-of-way/, or download this repository and open `index.html` in a browser. There is no build step and no server; everything runs from the files on disk. The game saves to the browser's local storage after every change, so closing the tab keeps your place. The start page offers a new game with a random or chosen seed, resuming a saved game, the guided tour and the FAQ; "Main menu" returns to it. The same seed replays the same events.
 
+The start page also sets the difficulty (Relaxed, Standard or Hard) and optional assists for players who want a simpler game: auto yield management (fares), auto inventory management (cars per train), auto crew hiring and auto maintenance. Assists can be switched on or off during a game on the Timetable and Fleet tabs, and the end-of-game report lists the ones you used.
+
 If your browser blocks local files, run `python3 -m http.server` in this folder and open http://localhost:8000.
 
 ## Folder layout
@@ -21,19 +23,20 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `js/data/operations.js` | Long-distance cuts, corridor equipment swaps, new orders, life extension, executives, labor bargaining, the disruption playbook and first-game tips |
 | `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
 | `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
+| `js/engine/assists.js` | The optional assists: fares, cars per train, crew hiring and overhauls set from the forecast |
 | `js/data/guide.js` | The How to play tab: quick start, the guided tour's steps and the FAQ |
 | `js/data/descriptions.js` | Route and equipment descriptions shown when you hover over a name |
 | `js/ui/app.js` | The interface |
 | `js/ui/art.js` | Schematic side-view drawings of each equipment type (inline SVG) |
 | `tools/run-sim.js` | Headless test: `node tools/run-sim.js 20 default` plays 20 seeds to the end |
-| `tools/balance.js` | Balance harness: plays many seeds with six play styles (`node tools/balance.js 60 all`) and prints how often each is renewed |
+| `tools/balance.js` | Balance harness: plays many seeds with seven play styles, including one that uses every assist (`node tools/balance.js 60 all`; `DIFF=relaxed` or `DIFF=hard` sets the difficulty) and prints how often each is renewed |
 | `tools/test-mechanics.js` | Checks each operations mechanic against a default run: `node tools/test-mechanics.js` |
 | `tools/dump-data.js`, `tools/build_workbook.py` | Rebuild `docs/right-of-way-data-workbook.xlsx` (needs Node and Python with openpyxl) |
 | `docs/` | The data workbook for review |
 
 ## What this build includes
 
-45 routes, 13 fleet pools (long-distance cars split into coaches, sleepers and diners, by equipment type), 4 crafts, the NEC repair index and 6 megaprojects, 6 colors of money, 15 stakeholder meters, 27 levers (fares, coaches, sleepers, sleeper fares, equipment type and on-board service are set by route; plus the disruption playbook, the wage offer and work rules), 21 initiatives (track capacity deals, stopgap corridor cars, long-distance cuts and restorations, new equipment orders, fleet life extension, executive hires, and 11 marketing, partnership and technology programs among them), labor bargaining from Q1 FY28, incidents drawn inside each quarter, track-owner ceilings on round trips, a next-quarter demand forecast by route with planning error, 10 scheduled events plus the yearly board review and appropriations, 17 random event cards, 6 crises with clearing thresholds, board confidence, and four endings with a legacy report card. First-game tips appear at the top of each tab until dismissed; the How to play tab has a guided tour of the first quarter and a FAQ.
+45 routes, 13 fleet pools (long-distance cars split into coaches, sleepers and diners, by equipment type), 4 crafts, the NEC repair index and 6 megaprojects, 6 colors of money, 15 stakeholder meters, 27 levers (fares, coaches, sleepers, sleeper fares, equipment type and on-board service are set by route; plus the disruption playbook, the wage offer and work rules), 21 initiatives (track capacity deals, stopgap corridor cars, long-distance cuts and restorations, new equipment orders, fleet life extension, executive hires, and 11 marketing, partnership and technology programs among them), labor bargaining from Q1 FY28, incidents drawn inside each quarter, track-owner ceilings on round trips, a next-quarter demand forecast by route with planning error, 10 scheduled events plus the yearly board review and appropriations, 17 random event cards, 6 crises with clearing thresholds, board confidence, four endings with a legacy report card, three difficulty levels and four optional assists. First-game tips appear at the top of each tab until dismissed; the How to play tab has a guided tour of the first quarter and a FAQ.
 
 
 ## License

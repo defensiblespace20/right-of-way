@@ -1,8 +1,8 @@
 // Right of Way: browser interface. Reads and writes only the game state; all rules live in the engine.
 (function () {
   'use strict';
-  var E = RW.engine, D = RW.data;
-  var SAVE_KEY = 'rightOfWay.save.v5';
+  var E = RW.engine, D = RW.data, A = RW.assists;
+  var SAVE_KEY = 'rightOfWay.save.v5', PREFS_KEY = 'rightOfWay.prefs';
   var state = null, lv = null, tab = 'briefing';
 
   // ---------- formatting ----------
@@ -17,15 +17,21 @@
   var LINE = { NEC: 'Northeast Corridor', SS: 'State-supported', LD: 'Long distance' };
 
   // ---------- save and load ----------
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
+  // assists rewrite their levers from the start-of-quarter levers and the forecast, so running them again is harmless
+  function assistRun(full) { if (state && !state.over && A.any(state)) A.apply(state, lv, { light: !full }); }
+  function prefs() { try { var x = JSON.parse(localStorage.getItem(PREFS_KEY)); if (x) return { difficulty: x.difficulty || 'standard', assists: x.assists || {} }; } catch (e) { } return { difficulty: 'standard', assists: {} }; }
+  function savePrefs(x) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(x)); } catch (e) { } }
+  function save() { assistRun(); try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
   function load() {
-    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; E.ensureSlotGroups(state); return true; } } catch (e) { }
+    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; E.ensureSlotGroups(state); state.assists = state.assists || {}; state.assistsUsed = state.assistsUsed || {}; return true; } } catch (e) { }
     return false;
   }
   function randomSeed() { return String(Math.floor(Math.random() * 900000) + 100000); }
   function newGame(seed) {
-    state = E.newGame(seed || randomSeed());
+    var pf = prefs();
+    state = E.newGame(seed || randomSeed(), { difficulty: pf.difficulty, assists: pf.assists });
     lv = E.clone(state.levers);
+    assistRun(true);
     tab = 'briefing'; showStart(false); save(); render();
   }
 
@@ -41,12 +47,17 @@
     out += '<div class="startopts">';
     if (has) {
       var g = state.over ? 'Your last game has ended (' + esc({ fired: 'fired', takeover: 'federal takeover', renewed: 'contract renewed', notRenewed: 'not renewed' }[state.over.reason] || 'over') + '). See how it went.'
-        : state.info.label + ', quarter ' + (state.turn + 1) + ' of 20 · board confidence ' + state.bc.toFixed(0) + ' · seed ' + esc(state.seed);
+        : state.info.label + ', quarter ' + (state.turn + 1) + ' of 20 · board confidence ' + state.bc.toFixed(0) + ' · ' + E.difficultyOf(state).name + ' · seed ' + esc(state.seed);
       out += '<div class="startopt"><button class="primary" id="st-resume">' + (state.over ? 'View the last game' : 'Resume your game') + '</button><span class="small muted">' + g + '</span></div>';
     }
     out += '<div class="startopt"><button' + (has ? '' : ' class="primary"') + ' id="st-random">New game</button><span class="small muted">A random seed.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
     out += '<div class="startopt"><span class="seedrow"><input id="st-seed" type="text" placeholder="Seed, e.g. 482913" aria-label="Seed"> <button id="st-seeded">New game with this seed</button></span><span class="small muted">The same seed replays the same events and luck, so games can be shared and compared.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
-    out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Twelve short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
+    var pf = prefs();
+    out += '<div class="startopt gameopts"><div><strong>Options for a new game</strong> <span class="small muted">Saved for next time. Assists can also be switched on or off during a game, on the Timetable and Fleet tabs.</span></div>';
+    out += '<div class="optrow"><span>Difficulty</span>' + Object.keys(D.difficulty).map(function (k) { return '<label title="' + esc(D.difficulty[k].describe) + '"><input type="radio" name="st-diff" value="' + k + '"' + (pf.difficulty === k ? ' checked' : '') + '> ' + D.difficulty[k].name + '</label>'; }).join('') + '</div>';
+    out += '<div class="small muted" id="st-diffdesc">' + esc((D.difficulty[pf.difficulty] || D.difficulty.standard).describe) + '</div>';
+    out += '<div class="optrow"><span>Assists</span>' + A.list.map(function (a) { return '<label title="' + esc(a.describe) + '"><input type="checkbox" data-stassist="' + a.id + '"' + (pf.assists[a.id] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div></div>';
+    out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Thirteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
     out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
     out += '</div><div id="st-faqbox" hidden><h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div></div>';
     out += '<p class="cite">Unofficial fan simulation; not affiliated with or endorsed by Amtrak.</p></div>';
@@ -56,6 +67,8 @@
     $('#st-seeded').onclick = function () { var v = $('#st-seed').value.trim(); if (!v) { $('#st-seed').focus(); $('#st-seed').classList.add('need'); return; } newGame(v); };
     $('#st-seed').onkeydown = function (e) { if (e.key === 'Enter') $('#st-seeded').click(); };
     $('#st-tour').onclick = function () { if (!state) newGame(randomSeed()); else { showStart(false); render(); } startTour(); };
+    document.querySelectorAll('[name="st-diff"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.difficulty = el.value; savePrefs(x); $('#st-diffdesc').textContent = D.difficulty[el.value].describe; }; });
+    document.querySelectorAll('[data-stassist]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.assists[el.dataset.stassist] = el.checked ? 1 : 0; savePrefs(x); }; });
     $('#st-faq').onclick = function () { var b = $('#st-faqbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
   }
 
@@ -66,7 +79,7 @@
     var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
     var v = [
-      ['Board confidence', s.bc.toFixed(0), s.bc < 30 ? 'bad' : s.bc >= 60 ? 'good' : ''],
+      ['Board confidence', s.bc.toFixed(0), s.bc < 30 ? 'bad' : s.bc >= E.difficultyOf(s).renew ? 'good' : ''],
       ['Political capital', Math.floor(pcLeft), ''],
       ['Initiative slots', slots + ' of ' + RW.data.params.initiativeSlots, ''],
       ['Last quarter result', h ? M(h.result) : '—', h ? cls(h.result - h.plan.result) : ''],
@@ -116,7 +129,7 @@
   var VIEWS = {};
   VIEWS.guide = function () {
     var out = '<h2>How to play</h2>' + D.quickStart.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Twelve short steps through the tabs. You can leave it at any point.</span></p>';
+    out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Thirteen short steps through the tabs. You can leave it at any point.</span></p>';
     out += '<h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div>';
     return out;
   };
@@ -157,7 +170,7 @@
       out += '<h2>Your first quarter</h2><p>FY26 closed with a record 37.1 million trips and an adjusted operating loss of $492.7 million. The board\'s FY27 plan asks for ' + (s.plan.riders / 1e6).toFixed(1) + 'M riders, a result of ' + M(s.plan.result) + ' and ' + s.plan.otp + '% customer OTP.</p>';
       out += '<p>Federal money: $' + s.grants.nec + 'M a year for the NEC and $' + s.grants.nn + 'M for the National Network under the continuing resolution. IIJA\'s $4.4 billion a year of advance capital money ended with FY26; about ' + M(s.money.iija) + ' of it is left. Capital spending was $5.5 billion in FY25.</p>';
       out += '<p>Set your levers in the tabs above, decide the inbox, then end the quarter. Every result will show what pushed it.</p>';
-      out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Twelve short steps through the tabs. The How to play tab has the tour and answers to common questions.</span></p>';
+      out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Thirteen short steps through the tabs. The How to play tab has the tour and answers to common questions.</span></p>';
     } else {
       out += '<h2>' + h.label + ' results <span class="muted small">' + h.months + '</span></h2>';
       out += '<div class="card"><table><tr><th>Measure</th><th>Result</th><th>Plan</th><th>Gap</th></tr>';
@@ -197,8 +210,23 @@
     return arr.map(function (x) { return '<div class="push"><span>' + x[0] + '</span><span class="' + cls(x[1]) + '">' + sgn(x[1]) + unit + '</span></div>'; }).join('');
   }
 
+  // ---------- assists ----------
+  function lock(id) {
+    if (!A.on(state, id)) return '';
+    var a = A.list.filter(function (x) { return x.id === id; })[0];
+    return ' disabled class="auto" title="Set by ' + esc(a.name) + '. Switch it off under Assists to set this by hand."';
+  }
+  function assistPanel() {
+    var s = state, onList = A.list.filter(function (a) { return A.on(s, a.id); });
+    var out = '<details class="assists"' + (assistOpen ? ' open' : '') + '><summary><strong>Assists</strong> <span class="small muted">' + (onList.length ? onList.map(function (a) { return a.short; }).join(', ') + ' on' : 'all off') + ' · difficulty ' + E.difficultyOf(s).name + '</span></summary>';
+    out += '<p class="small muted">Each assist sets its levers at the start of the quarter from the forecast, and again whenever you change something it depends on, such as round trips. Greyed-out inputs are being set for you. Switching an assist off leaves its last settings in place. The end-of-game report lists the assists you used.</p>';
+    out += A.list.map(function (a) { return '<label class="assistopt"><input type="checkbox" data-assist="' + a.id + '"' + (A.on(s, a.id) ? ' checked' : '') + '> <strong>' + esc(a.name) + '</strong> <span class="small muted">' + esc(a.describe) + '</span></label>'; }).join('');
+    return out + '</details>';
+  }
+  var assistOpen = false;
+
   VIEWS.network = function () {
-    var s = state, out = '';
+    var s = state, out = assistPanel();
     var fc = E.forecast(s, lv);
     var PB = D.playbook;
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
@@ -206,7 +234,7 @@
     out += poolBanner();
     out += '<div class="card"><table><tr><th>Route</th><th>Round trips</th><th>Max</th><th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th><th class="fc">Forecast riders</th><th class="fc">Season</th><th class="fc">Load</th><th class="fc">Turned away</th><th>Riders (last qtr)</th><th>OTP</th><th>Result</th></tr>';
     ['NEC', 'SS', 'LD'].forEach(function (line) {
-      out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="20" data-linefare="' + line + '" placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
+      out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="20" data-linefare="' + line + '"' + lock('yield') + ' placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
       s.routes.filter(function (r) { return r.line === line && (r.active || (s.restoreAt !== null && r.restorable)); }).forEach(function (r) {
         var x = lv.routes[r.id], q = r.q;
         var hosts = Object.keys(r.hosts).filter(function (h) { return r.hosts[h] >= 0.1; }).map(function (h) { return h === 'AMTK' ? 'Amtrak' : h === 'COMM' ? 'commuter' : h === 'SHORT' ? 'regional' : h; }).join(', ');
@@ -227,13 +255,13 @@
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '';
         if (CO) {
-          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '">' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
+          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + lock('inventory') + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
           eqSel += CO.length > 1 ? '<select data-extratype="' + r.id + '">' + CO.map(function (k) { return '<option value="' + k + '"' + (x.extraType === k ? ' selected' : '') + '>' + D.corridorEquip[k].name + '</option>'; }).join('') + '</select>' : D.corridorEquip[CO[0]].name;
           eqSel += '</div>';
         }
-        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '" value="' + x.cars + '">') + eqSel + '</td>';
+        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + lock('inventory') + ' value="' + x.cars + '">') + eqSel + '</td>';
         out += '<td><select data-svc="' + r.id + '">' + [[-1, 'reduced'], [0, 'standard'], [1, 'enhanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.svc || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>';
-        out += '<td><input type="number" step="1" min="-20" max="20" data-rfare="' + r.id + '" value="' + (x.fare || 0) + '"></td>';
+        out += '<td><input type="number" step="1" min="-20" max="20" data-rfare="' + r.id + '"' + lock('yield') + ' value="' + (x.fare || 0) + '"></td>';
         var f = fc[r.id];
         if (f) {
           var load = f.demand / Math.max(1, f.cap), away = f.demand - f.riders;
@@ -261,9 +289,9 @@
       var x = lv.routes[r.id], q = r.q, sq = q && q.seg ? q.seg.sleeper : null, cq = q && q.seg ? q.seg.coach : null;
       var hasSl = r.segs.length > 1;
       out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span></td><td>' + (r.families.length > 1 ? '<select data-fam="' + r.id + '">' + r.families.map(function (f) { return '<option value="' + f + '"' + (x.family === f ? ' selected' : '') + '>' + (f === 'bilevel' ? 'Superliner' : 'Amfleet II and Viewliner') + '</option>'; }).join('') + '</select>' : '<span class="small">Amfleet II and Viewliner only</span>') + '</td>';
-      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '" value="' + x.coaches + '"></td>';
-      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '" value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
-      out += '<td>' + (hasSl ? '<input type="number" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" data-slfare="' + r.id + '" value="' + (x.slFare || 0) + '">' : '') + '</td>';
+      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '"' + lock('inventory') + ' value="' + x.coaches + '"></td>';
+      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '"' + lock('inventory') + ' value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
+      out += '<td>' + (hasSl ? '<input type="number" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" data-slfare="' + r.id + '"' + lock('yield') + ' value="' + (x.slFare || 0) + '">' : '') + '</td>';
       var ff = fc[r.id], fcq = ff && ff.seg.coach, fsq = ff && ff.seg.sleeper;
       out += '<td class="fc ' + (fcq && fcq.demand / fcq.cap > 0.9 ? 'warn' : '') + '">' + (fcq ? pct(fcq.demand / Math.max(1, fcq.cap)) : '') + '</td>';
       out += '<td class="fc ' + (fsq && fsq.demand / fsq.cap > 0.9 ? 'warn' : '') + '">' + (fsq && fsq.cap > 0 ? pct(fsq.demand / fsq.cap) : '') + '</td>';
@@ -275,7 +303,7 @@
   }
 
   VIEWS.fleet = function () {
-    var s = state, out = '';
+    var s = state, out = assistPanel();
     out += '<h2>Fleet</h2><p class="muted">Availability falls as condition drops; overhauls are paid from fleet capital. Cannibalizing parts adds 3 points of availability now and wears the pool faster. "Coverage" is supply against what your timetable asks of the pool; below 100% trains run short or are cancelled.</p>';
     out += '<div class="card"><table><tr><th>Pool</th><th>Units</th><th>Avg age</th><th>Condition</th><th>Available</th><th>Coverage</th><th>Overhauls</th><th>Cannibalize</th></tr>';
     Object.keys(s.pools).forEach(function (id) {
@@ -286,7 +314,7 @@
       out += '<td>' + (pl.avgAge ? pl.avgAge.toFixed(0) : '') + '</td><td>' + (pl.condition * 100).toFixed(0) + '</td><td>' + pct(avail) + '</td>';
       out += '<td class="' + (pl.factor !== undefined && pl.factor < 1 ? 'bad' : '') + '">' + (pl.ratio !== undefined ? pct(Math.min(1.5, (pl.group ? s.groups[pl.group].ratio : pl.ratio) * RW.data.params.fleet.spareRatio)) + (pl.group ? ' <span class="small muted">(both Acela fleets)</span>' : '') : '') + '</td>';
       if (pl.stateOwned) out += '<td class="muted small">state-funded</td><td></td>';
-      else out += '<td><select data-oh="' + id + '">' + ['low', 'normal', 'high'].map(function (o) { return '<option' + (lv.overhaul[id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-can="' + id + '"' + (lv.cannibal[id] ? ' checked' : '') + '></td>';
+      else out += '<td><select data-oh="' + id + '"' + lock('maint') + '>' + ['low', 'normal', 'high'].map(function (o) { return '<option' + (lv.overhaul[id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-can="' + id + '"' + (lv.cannibal[id] ? ' checked' : '') + '></td>';
       out += '</tr>';
     });
     out += '</table></div>';
@@ -309,7 +337,7 @@
       var cov = c.cov !== undefined ? c.cov : c.staff / c.required;
       out += '<tr><td>' + esc(c.name) + '</td><td>' + Math.round(c.staff).toLocaleString() + '</td><td>' + Math.round(c.required).toLocaleString() + '</td>';
       out += '<td class="' + (cov < 0.95 ? 'bad' : cov >= 1 ? 'good' : '') + '">' + pct(cov) + '</td><td>' + pct(c.ot || 0, 1) + '</td><td>' + Math.round(E.sum(c.pipeline, function (q) { return q.n; })) + '</td>';
-      out += '<td><input type="number" step="5" min="0" max="600" data-hire="' + id + '" value="' + lv.hiring[id] + '"></td></tr>';
+      out += '<td><input type="number" step="5" min="0" max="600" data-hire="' + id + '"' + lock('crews') + ' value="' + lv.hiring[id] + '"></td></tr>';
     });
     out += '</table></div>';
     out += '<p>Overtime cap: <input type="number" step="1" min="0" max="20" data-otcap="1" value="' + Math.round(lv.otCap * 100) + '">% of hours</p>';
@@ -515,7 +543,8 @@
     var s = state, out = '<h2>' + ({ fired: 'Fired', takeover: 'Federal takeover', renewed: 'Contract renewed', notRenewed: 'Not renewed' }[s.over.reason]) + '</h2><p>' + esc(s.over.text) + '</p>';
     out += '<h3>Legacy report card</h3><div class="card"><table><tr><th>Area</th><th>Where you left it</th><th>Grade</th></tr>';
     E.reportCard(s).forEach(function (g) { out += '<tr><td>' + g.name + '</td><td>' + g.value + '</td><td><span class="grade">' + g.grade + '</span></td></tr>'; });
-    out += '</table></div><p><button class="primary" id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
+    var used = A.list.filter(function (a) { return s.assistsUsed && s.assistsUsed[a.id]; }).map(function (a) { return a.short; });
+    out += '</table><p class="small">Difficulty: ' + E.difficultyOf(s).name + '. Assists used: ' + (used.length ? esc(used.join(', ')) : 'none') + '. Seed ' + esc(s.seed) + '.</p></div><p><button class="primary" id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
     return out;
   }
 
@@ -554,6 +583,7 @@
   function poolChange(fn) {
     var before = E.poolCheck(state, lv), snap = E.clone(lv);
     fn();
+    assistRun(true);
     var after = E.poolCheck(state, lv);
     var hit = Object.keys(after).filter(function (id) { return after[id].cover < 0.999 && after[id].cover < before[id].cover - 1e-6; }).map(function (id) { return after[id]; });
     save(); render();
@@ -619,7 +649,7 @@
     }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
-    main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; save(); render(); }); });
+    main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.fam].family = el.value; }); }); });
     main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); }); }); });
     main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); }); }); });
@@ -631,8 +661,10 @@
     main.querySelectorAll('[data-wage]').forEach(function (el) { el.addEventListener('change', function () { lv.wageOffer = +el.value; save(); render(); }); });
     main.querySelectorAll('[data-rules]').forEach(function (el) { el.addEventListener('change', function () { lv.workRules = el.value; save(); render(); }); });
     main.querySelectorAll('[data-unqueue]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.splice(+el.dataset.unqueue, 1); save(); render(); }); });
+    main.querySelectorAll('[data-assist]').forEach(function (el) { el.addEventListener('change', function () { state.assists[el.dataset.assist] = el.checked ? 1 : 0; assistOpen = true; var x = prefs(); x.assists = E.clone(state.assists); savePrefs(x); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
     main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
-    var again = $('#btn-again'); if (again) again.addEventListener('click', openNew);
+    var again = $('#btn-again'); if (again) again.addEventListener('click', function () { showStart(true); });
   }
 
   function showErrors(errs) {
@@ -652,6 +684,7 @@
     state = E.resolveTurn(state, lv);
     lv = E.clone(state.levers);
     lv.initiatives = [];
+    assistRun(true);
     tab = 'briefing'; save(); render(); window.scrollTo(0, 0);
   }
 

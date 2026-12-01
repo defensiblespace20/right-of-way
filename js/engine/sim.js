@@ -63,8 +63,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   // ---------- new game ----------
-  function newGame(seed) {
+  function difficultyOf(s) { return D.difficulty[s.difficulty || 'standard'] || D.difficulty.standard; }
+  function newGame(seed, opts) {
     var p = P();
+    opts = opts || {};
+    var dif = D.difficulty[opts.difficulty] ? opts.difficulty : 'standard', DF = D.difficulty[dif];
     var s = {
       version: 5,
       seed: String(seed),
@@ -85,7 +88,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       sogr: D.infrastructure.sogr,
       ada: D.infrastructure.ada,
       safety: p.safetyStart,
-      bc: 60,
+      bc: DF.bcStart,
+      difficulty: dif,
+      assists: clone(opts.assists || {}),
+      assistsUsed: {},
       pc: 20,
       // the data describe the FY26 average (centered on April 2026); the first quarter played is centered on
       // February 2027, so demand, costs and fares start that far along their trends
@@ -94,7 +100,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       fareIndex: Math.pow(1 + p.fareIndexAnnual, p.startLagYears),
       grants: { nec: D.funding.necGrantAnnual, nn: D.funding.nnGrantAnnual, basis: 'Continuing resolution at the FY26 rate' },
       money: { nec: 0, nn: 0, iija: D.funding.iijaCarryover, reserve: D.funding.reserve, locked: {} },
-      plan: clone(D.boardPlan.fy27),
+      plan: { riders: D.boardPlan.fy27.riders * DF.plan0.riders, result: D.boardPlan.fy27.result + DF.plan0.result, otp: D.boardPlan.fy27.otp + DF.plan0.otp },
       fyAcc: { riders: 0, result: 0, otpRiders: 0, quarters: 0 },
       lowBcStreak: 0,
       negReserveStreak: 0,
@@ -511,6 +517,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var fq = info.fq;
     var R = { info: info, pushes: {}, notes: [], events: [] };
     s.levers = lv;
+    if (!s.forecastMode && s.assists) { s.assistsUsed = s.assistsUsed || {}; Object.keys(s.assists).forEach(function (k) { if (s.assists[k]) s.assistsUsed[k] = 1; }); }
 
     // 0. apply event choices from the inbox, then initiatives
     s.inbox.forEach(function (e) { if (e.choice !== undefined) { RW.events.applyChoice(s, e, R); } });
@@ -965,7 +972,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ridTerm = clamp(40 * riderGap, -4, 4);
     var crisisTerm = -1.5 * nCrises;
     var dotTerm = 0.03 * (m.usdot - 50);
-    var revert = p.meterReversion * (p.boardReversionTo - s.bc);
+    var revert = p.meterReversion * (difficultyOf(s).reversionTo - s.bc);
     var bcDelta = otpTerm + finTerm + ridTerm + crisisTerm + dotTerm + revert;
     s.bc = clamp(s.bc + bcDelta + (s.bcEventDelta || 0), 0, 100);
     s.bcEventDelta = 0;
@@ -1154,6 +1161,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       });
       f.demand = dem; f.riders = rid; f.cap = cap;
       f.rev = sum(Object.keys(f.seg), function (k) { return f.seg[k].rev; });
+      f.net = f.rev + (r.q.statePay || 0) - r.q.cost;   // route result at the forecast riders
       out[r.id] = f;
     });
     return out;
@@ -1272,12 +1280,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var fyResult = a.result * scaleQ;
     s.lastFY = { fy: s.info.fy - 1, riders: fyRiders, result: fyResult, otp: otp };
     s.prevPlan = s.plan;
-    s.plan = { riders: fyRiders * 1.03, result: fyResult + 50, otp: Math.max(76, Math.round(otp) + 1) };
+    var DF = difficultyOf(s);
+    s.plan = { riders: fyRiders * DF.riderGrowth, result: fyResult + DF.resultStep, otp: Math.max(DF.otpFloor, Math.round(otp) + 1) };
     s.fyAcc = { riders: 0, result: 0, otpRiders: 0, quarters: 0 };
     RW.events.newFiscalYearFunding(s);
   }
   function endOfTerm(s) {
-    var renewed = s.bc >= 60;
+    var renewed = s.bc >= difficultyOf(s).renew;
     s.over = { reason: renewed ? 'renewed' : 'notRenewed', text: renewed ? 'The board renewed your contract.' : 'The board thanked you for your service and chose not to renew.' };
   }
 
@@ -1308,7 +1317,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
+    difficultyOf: difficultyOf, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
   };
 })(RW);
 

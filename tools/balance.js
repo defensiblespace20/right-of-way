@@ -8,16 +8,21 @@
 //   austerity cuts service and raises fares to chase the bottom line
 //   spender   enhanced service everywhere, fares down, every program it can afford
 //   careless  raises fares 20%, hires no one, defers overhauls
+//   assisted  first choice on every card, with every assist on (env ASSISTS=yield,inventory,... to pick some)
+// Env DIFF=relaxed|standard|hard sets the difficulty for every strategy.
 var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine, D = RW.data;
+if (process.env.INVADD) RW.assists.INV.add = +process.env.INVADD;
+if (process.env.INVSHED) RW.assists.INV.shed = +process.env.INVSHED;
+if (process.env.INVPARTS) RW.assists.INV.parts = process.env.INVPARTS.split(',');
 var n = +(process.argv[2] || 40);
-var all = ['passive', 'random', 'operator', 'austerity', 'spender', 'careless'];
+var all = ['passive', 'random', 'operator', 'austerity', 'spender', 'careless', 'assisted'];
 var strats = !process.argv[3] || process.argv[3] === 'all' ? all : process.argv[3].split(',');
 var verbose = process.argv.indexOf('verbose') >= 0;
 
@@ -98,13 +103,15 @@ var BOTS = { operator: operator, austerity: austerity, spender: spender, careles
 
 var SEEN = {};
 function play(seed, strat) {
-  var s = E.newGame(seed);
+  var as = {}; if (strat === 'assisted') (process.env.ASSISTS || 'yield,inventory,crews,maint').split(',').forEach(function (k) { as[k] = 1; });
+  var s = E.newGame(seed, { difficulty: process.env.DIFF, assists: as });
   while (!s.over) {
     var lv = E.clone(s.levers);
     lv.initiatives = [];
     s.inbox.forEach(function (e) { var k = e.choices.length; e.choice = strat === 'random' ? Math.floor(E.rand(s) * k) : 0;
       if (process.env.CARD && e.id === process.env.CARD) { e.choice = Math.min(k - 1, +process.env.OPT); SEEN[seed] = 1; } });
     if (BOTS[strat]) BOTS[strat](s, lv);
+    RW.assists.apply(s, lv);
     var errs = E.validateLevers(s, lv);
     if (errs.length) { if (verbose) console.log(strat, seed, 'turn', s.turn, errs); lv.initiatives = []; errs = E.validateLevers(s, lv); }
     if (errs.length) { console.log('stuck', strat, seed, errs); s.over = { reason: 'stuck' }; break; }

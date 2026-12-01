@@ -3,19 +3,22 @@
 var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.quickStart = [
-  "You are Amtrak's new permanent President and CEO from January 2027. The game runs 20 quarters, to the end of March 2032. Each quarter you set your levers, decide what is in the inbox and press End quarter.",
-  "The board decides your fate. Board confidence starts at 60. At the end of the game the board renews your contract if confidence is 60 or higher. Two straight quarters below 25 and you are fired; two straight quarters with negative working capital and Congress takes over.",
+  "You are Amtrak's new permanent President and CEO from January 2027. The game runs 20 quarters, to the end of March 2032. Each quarter you set your levers, decide what is in the inbox and press End quarter/advance game.",
+  "The board decides your fate. On Standard difficulty, board confidence starts at 60 and the board renews your contract if it is 60 or higher at the end (Relaxed and Hard move those numbers). Two straight quarters below 25 and you are fired; two straight quarters with negative working capital and Congress takes over.",
   "The board judges you against a plan: riders, the adjusted operating result and customer on-time performance. Each October it reviews the year and sets a tougher plan for the next one.",
-  "Nothing you do is free. Money comes in colors that cannot be mixed, political capital is limited, and most of your trains run on someone else's track."
+  "Nothing you do is free. Money comes in colors that cannot be mixed, political capital is limited, and most of your trains run on someone else's track.",
+  "If that is a lot to juggle, switch on assists on the start page or the Timetable tab. They can set fares, cars per train, crew hiring and overhauls for you, so you can play at the strategy level and take over one area at a time."
 ];
 
 RW.data.tour = [
   { tab: 'briefing', target: '#vitals', title: 'Your scoreboard',
-    text: 'Board confidence is the number that matters most: 60 or higher at the end gets you renewed. Political capital pays for initiatives and some event choices; you get 6 more each quarter, up to 60. Initiative slots limit you to five one-off moves a quarter. Working capital is your cash cushion.' },
+    text: 'Board confidence is the number that matters most: on Standard, 60 or higher at the end gets you renewed. Political capital pays for initiatives and some event choices; you get 6 more each quarter, up to 60. Initiative slots limit you to five one-off moves a quarter. Working capital is your cash cushion.' },
   { tab: 'briefing', target: 'h2:Inbox', title: 'The inbox',
     text: 'Events that need a decision land here. Every choice lists what it does. You cannot end the quarter until each one is decided. Some cards come every year, such as the grant request; others are drawn at random, and the odds shift with the state of the railroad.' },
   { tab: 'briefing', target: 'h2:Your first quarter', title: 'The board\'s plan',
     text: 'This is what the board expects this year. After each quarter the right side of this tab explains the results and what pushed them, so you can see why riders or OTP moved.' },
+  { tab: 'network', target: 'details.assists', title: 'Assists',
+    text: 'Assists take routine work off your hands: fares, cars per train, crew hiring and overhauls. Switch any of them on here or on the start page; the inputs they control turn grey. They act at the start of each quarter from the forecast, and you can switch them off at any time.' },
   { tab: 'network', target: 'h2:Timetable', title: 'The timetable',
     text: 'Set round trips, schedule padding, cars per train, on-board service and fares for each route. "Max" is the track owners\' ceiling. Acela and the Northeast Regional share one NEC ceiling, so you can move trips between them. State routes are bought by their states, so you can add trains but not cut them without the state\'s agreement.' },
   { tab: 'network', target: 'th.fc', title: 'The forecast',
@@ -32,17 +35,21 @@ RW.data.tour = [
     text: 'Freight railroads own most of the track outside the Northeast and cause much of the delay. Incentive payments buy better dispatching; an STB complaint is slower and sours the relationship. States pay for their own routes under Section 209.' },
   { tab: 'initiatives', target: 'h2:Initiatives this quarter', title: 'Initiatives',
     text: 'One-off moves: track capacity deals, equipment orders, executive hires, marketing programs and route changes. Each takes a slot, many cost political capital, and some take quarters to pay off or may fail. Queue them here; they take effect when the quarter ends.' },
-  { tab: 'briefing', target: '#btn-end', title: 'End the quarter',
-    text: 'When the inbox is decided and your levers are set, end the quarter. The History tab keeps every result and decision. Small, steady improvements against the plan win more often than big gambles. Good luck.' }
+  { tab: 'briefing', target: '#btn-end', title: 'End the quarter and advance',
+    text: 'When the inbox is decided and your levers are set, press End quarter/advance game, top right, to play out the quarter and move to the next one. The History tab keeps every result and decision. Small, steady improvements against the plan win more often than big gambles. Good luck.' }
 ];
 
 RW.data.faq = [
   { q: 'How do I win?',
-    a: 'Finish all 20 quarters with board confidence of 60 or more and the board renews your contract. You lose early if confidence stays below 25 for two straight quarters, if working capital stays negative for two quarters (Congress takes over), or if a fatal accident is traced to safety work you let slide.' },
+    a: 'Finish all 20 quarters with board confidence of 60 or more (58 on Relaxed, 63 on Hard) and the board renews your contract. You lose early if confidence stays below 25 for two straight quarters, if working capital stays negative for two quarters (Congress takes over), or if a fatal accident is traced to safety work you let slide.' },
   { q: 'What moves board confidence?',
-    a: 'Each quarter the board compares you with its plan. Customer OTP is worth half a point per point above or below plan (at most 5). The operating result is worth a point per $10M (at most 6). Riders are worth up to 4 points. Each running crisis costs 1.5, and USDOT\'s opinion counts a little. Confidence also drifts back toward 55 by a tenth of the gap each quarter, and some event choices move it directly.' },
+    a: 'Each quarter the board compares you with its plan. Customer OTP is worth half a point per point above or below plan (at most 5). The operating result is worth a point per $10M (at most 6). Riders are worth up to 4 points. Each running crisis costs 1.5, and USDOT\'s opinion counts a little. Confidence also drifts back toward 55 (53 on Hard) by a tenth of the gap each quarter, and some event choices move it directly.' },
   { q: 'Why did the plan get harder?',
-    a: 'Each October the board reviews the fiscal year and sets the next plan from what you actually delivered: riders 3% higher, a result $50M better, and OTP one point higher (at least 76%). A great year raises the bar.' },
+    a: 'Each October the board reviews the fiscal year and sets the next plan from what you actually delivered: riders 3% higher, a result $50M better, and OTP one point higher (at least 76%). Relaxed asks for 2%, $30M and 74%; Hard for 3.5%, $60M and 77%. A great year raises the bar.' },
+  { q: 'What do the assists do?',
+    a: 'Auto yield management moves each route\'s fare up to 5 points a quarter: up where the forecast load is above 85%, down where it is below 50%, between −10% and +15%; long-distance sleeper fares move the same way. Auto inventory management tries one car more or one car fewer on each route and keeps the change only if the forecast says the route\'s result improves without taking cars from another route. Auto crew hiring replaces attrition and closes half of any gap the staff will have once trainees qualify. Auto maintenance runs high overhauls on pools below condition 90 and normal ones elsewhere. Each acts on next quarter\'s forecast, so it cannot see this quarter\'s luck, and the end-of-game report lists the ones you used.' },
+  { q: 'What changes with difficulty?',
+    a: 'Relaxed starts board confidence at 62, renews at 58, and sets a plan that starts lower and rises more gently. Hard starts at 57, renews at 63, drifts toward 53 and climbs faster. The railroad, the events and the luck are the same. Difficulty is chosen for a new game on the start page.' },
   { q: 'I added cars and lost money. Why?',
     a: 'Routes that share a fleet pool draw on the same cars. If the timetable asks for more cars than the pool has, every train on that pool runs shorter, so high-fare routes such as the Northeast Regional lose seats to lower-fare ones. The game warns you with a pop-up when a change would do that, names the routes that share the pool, and lets you undo it.' },
   { q: 'Why can\'t I add more trains?',

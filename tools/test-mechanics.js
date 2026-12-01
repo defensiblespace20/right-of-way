@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -214,6 +214,34 @@ check('One more Northeast Regional car overdraws the Amfleet I pool, and the che
 // 19. full games still run
 var full = run(20, null, 'full');
 check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.reason);
+
+// --- assists and difficulty ---
+(function () {
+  var A = RW.assists, s = E.newGame('assist', { assists: { yield: 1, inventory: 1, crews: 1, maint: 1 } });
+  var lv = E.clone(s.levers); A.apply(s, lv);
+  var lv2 = E.clone(lv); A.apply(s, lv2);
+  check('Assists give the same levers when run twice', JSON.stringify(lv) === JSON.stringify(lv2));
+  var pcB = E.poolCheck(s, s.levers), pcA = E.poolCheck(s, lv);
+  check('Auto inventory never leaves a pool shorter than it was', Object.keys(pcA).every(function (p) { return pcA[p].cover >= Math.min(1, pcB[p].cover) - 1e-9; }));
+  var fc = E.forecast(s, s.levers), ok = true;
+  s.routes.forEach(function (r) { if (!r.active || r.suspended || !fc[r.id]) return; var l = fc[r.id].demand / fc[r.id].cap, d = lv.routes[r.id].fare - s.levers.routes[r.id].fare;
+    if (r.line !== 'LD' && ((l > 0.85 && d < 0) || (l < 0.5 && d > 0))) ok = false; });
+  check('Auto yield raises fares on full trains and cuts them on empty ones', ok);
+  var fA = E.forecast(s, lv), nB = 0, nA = 0; s.routes.forEach(function (r) { if (fc[r.id] && fA[r.id]) { nB += fc[r.id].net; nA += fA[r.id].net; } });
+  check('Assisted levers forecast a better route result', nA > nB, Math.round(nB) + ' -> ' + Math.round(nA));
+  var short = E.newGame('assist'); short.crafts.engineers.staff -= 200;
+  var lh = E.clone(short.levers); short.assists = { crews: 1 }; A.apply(short, lh);
+  check('Auto crew hiring hires more when a craft is short', lh.hiring.engineers > short.levers.hiring.engineers, short.levers.hiring.engineers + ' -> ' + lh.hiring.engineers);
+  var worn = E.newGame('assist'); worn.pools.amfleet1.condition = 0.8; worn.assists = { maint: 1 };
+  var lm = E.clone(worn.levers); A.apply(worn, lm);
+  check('Auto maintenance runs high overhauls on a worn pool', lm.overhaul.amfleet1 === 'high' && lm.overhaul.slCoach === 'normal');
+  var g = run(2, null, 'assist'); check('A game with no assists records none', !Object.keys(g.s.assistsUsed || {}).length);
+  var ga = E.newGame('assist', { assists: { yield: 1 } }); var lva = E.clone(ga.levers); ga.inbox.forEach(function (e) { e.choice = 0; }); A.apply(ga, lva); ga = E.resolveTurn(ga, lva);
+  check('Assists used are recorded for the report', ga.assistsUsed.yield === 1 && !ga.assistsUsed.inventory);
+  var rx = E.newGame('d', { difficulty: 'relaxed' }), hd = E.newGame('d', { difficulty: 'hard' }), sd = E.newGame('d');
+  check('Difficulty sets starting confidence and plan', rx.bc > sd.bc && hd.bc < sd.bc && rx.plan.result < sd.plan.result && hd.plan.result > sd.plan.result);
+  check('Unknown difficulty falls back to Standard', E.newGame('d', { difficulty: 'nope' }).difficulty === 'standard');
+})();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;
