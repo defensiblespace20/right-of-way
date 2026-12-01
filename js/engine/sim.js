@@ -314,7 +314,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var users = rs.filter(function (q) { return q.pools.indexOf(id) >= 0 && q.rt > 0; });
       var d = sum(users, function (q) { return q.rt * q.miles * carsFrom(q, id); });
       var cover = d > 0 ? ((pl.seats || pl.seats0) / pl.seats0) / (d / pl.demand0) * P().fleet.spareRatio : 9;
-      out[id] = { id: id, name: pl.name, cover: cover, routes: users.map(function (q) { return { id: q.id, name: q.name, cars: carsFrom(q, id), rt: q.rt }; }) };
+      // the same check in whole units: what is in service this quarter, what the timetable needs (with the
+      // usual maintenance spares), and how many units one more car on each train of a route takes
+      var inService = pl.supply !== undefined ? pl.supply : pl.supply0, needed = cover < 9 ? inService / cover : 0;
+      out[id] = { id: id, name: pl.name, unitLabel: pl.unitLabel, cover: cover, inService: inService, needed: needed, spare: inService - needed, perRtMile: d > 0 ? needed / d : 0,
+        routes: users.map(function (q) { return { id: q.id, name: q.name, cars: carsFrom(q, id), rt: q.rt, perCar: d > 0 ? needed * q.rt * q.miles / d : 0 }; }) };
     });
     return out;
   }

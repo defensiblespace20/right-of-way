@@ -133,3 +133,7 @@ input.auto, select.auto { background: #e8eef8; color: #44546e; border-style: das
 #start .gameopts .optrow { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; align-items: center; }
 #start .gameopts .optrow > span { min-width: 80px; font-weight: 600; }
 #start .gameopts label { cursor: pointer; }
+details.spare { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 10px 0 14px; }
+details.spare summary { cursor: pointer; }
+details.spare table { margin-top: 6px; }
+details.spare th:last-child { text-align: left; }

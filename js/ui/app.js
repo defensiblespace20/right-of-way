@@ -231,7 +231,8 @@
     var PB = D.playbook;
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
     out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
-    out += poolBanner();
+    out += poolBanner() + spareCard();
+    var PC = E.poolCheck(s, lv);
     out += '<div class="card"><table><tr><th>Route</th><th>Round trips</th><th>Max</th><th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th><th class="fc">Forecast riders</th><th class="fc">Season</th><th class="fc">Load</th><th class="fc">Turned away</th><th>Riders (last qtr)</th><th>OTP</th><th>Result</th></tr>';
     ['NEC', 'SS', 'LD'].forEach(function (line) {
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="20" data-linefare="' + line + '"' + lock('yield') + ' placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
@@ -255,11 +256,11 @@
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '';
         if (CO) {
-          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + lock('inventory') + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
+          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.corridorEquip[x.extraType || CO[0]].pool)) + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
           eqSel += CO.length > 1 ? '<select data-extratype="' + r.id + '">' + CO.map(function (k) { return '<option value="' + k + '"' + (x.extraType === k ? ' selected' : '') + '>' + D.corridorEquip[k].name + '</option>'; }).join('') + '</select>' : D.corridorEquip[CO[0]].name;
           eqSel += '</div>';
         }
-        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + lock('inventory') + ' value="' + x.cars + '">') + eqSel + '</td>';
+        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, r.pools[0])) + ' value="' + x.cars + '">') + eqSel + '</td>';
         out += '<td><select data-svc="' + r.id + '">' + [[-1, 'reduced'], [0, 'standard'], [1, 'enhanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.svc || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>';
         out += '<td><input type="number" step="1" min="-20" max="20" data-rfare="' + r.id + '"' + lock('yield') + ' value="' + (x.fare || 0) + '"></td>';
         var f = fc[r.id];
@@ -283,14 +284,15 @@
     var s = state, out = '';
     out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
     out += poolBanner();
+    var PC = E.poolCheck(s, lv);
     out += '<div class="card"><table><tr><th>Route</th><th>Equipment</th><th>Coaches</th><th>Sleepers</th><th>Other cars</th><th>Sleeper fare %</th><th class="fc">Forecast coach load</th><th class="fc">Forecast sleeper load</th><th class="fc">Sleeper riders turned away</th><th>Sleeper riders (last qtr)</th></tr>';
     var fc = E.forecast(s, lv);
     s.routes.filter(function (r) { return r.line === 'LD' && (r.active || (s.restoreAt !== null && r.restorable)); }).forEach(function (r) {
       var x = lv.routes[r.id], q = r.q, sq = q && q.seg ? q.seg.sleeper : null, cq = q && q.seg ? q.seg.coach : null;
       var hasSl = r.segs.length > 1;
       out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span></td><td>' + (r.families.length > 1 ? '<select data-fam="' + r.id + '">' + r.families.map(function (f) { return '<option value="' + f + '"' + (x.family === f ? ' selected' : '') + '>' + (f === 'bilevel' ? 'Superliner' : 'Amfleet II and Viewliner') + '</option>'; }).join('') + '</select>' : '<span class="small">Amfleet II and Viewliner only</span>') + '</td>';
-      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '"' + lock('inventory') + ' value="' + x.coaches + '"></td>';
-      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '"' + lock('inventory') + ' value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
+      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.families[x.family || r.family].coach)) + ' value="' + x.coaches + '"></td>';
+      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.families[x.family || r.family].sleeper)) + ' value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
       out += '<td>' + (hasSl ? '<input type="number" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" data-slfare="' + r.id + '"' + lock('yield') + ' value="' + (x.slFare || 0) + '">' : '') + '</td>';
       var ff = fc[r.id], fcq = ff && ff.seg.coach, fsq = ff && ff.seg.sleeper;
       out += '<td class="fc ' + (fcq && fcq.demand / fcq.cap > 0.9 ? 'warn' : '') + '">' + (fcq ? pct(fcq.demand / Math.max(1, fcq.cap)) : '') + '</td>';
@@ -425,7 +427,7 @@
     }
     // running work
     var running = [];
-    s.negotiations.forEach(function (n) { var r = routeById(n.route); running.push('Capacity talks for the ' + r.name + ' (+' + E.fmtRt(n.add) + ' round trips, about ' + pct(n.chance) + ' chance), answer after ' + E.turnInfo(n.resolveTurn).label); });
+    s.negotiations.forEach(function (n) { running.push('Capacity talks for the ' + E.capName(s, n.route) + ' (+' + E.fmtRt(n.add) + ' round trips, about ' + pct(n.chance) + ' chance), answer after ' + E.turnInfo(n.resolveTurn).label); });
     s.programs.forEach(function (pg) { var d = E.programDef(pg.id), v = E.programValue(pg, s.turn); running.push(d.name + ': ' + (s.turn - pg.start < d.lagQ ? 'starts ' + E.turnInfo(pg.start + d.lagQ).label : 'at ' + pct(v) + ' strength')); });
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {};
@@ -440,10 +442,12 @@
     return out;
   };
   function routeById(id) { return state.routes.filter(function (r) { return r.id === id; })[0]; }
-  function initLabel(it) {
+  // a label that cannot be built must never stop the queue from drawing, or the Remove buttons go with it
+  function initLabel(it) { try { return initLabelRaw(it); } catch (e) { return (RW.initiatives[it.type] || { name: it.type }).name; } }
+  function initLabelRaw(it) {
     var x = RW.initiatives[it.type];
     if (it.type === 'stb') return x.name + ' against ' + it.host;
-    if (it.type === 'capacity') return 'Capacity talks: ' + routeById(it.route).name + ' +' + E.fmtRt(+it.add) + ' round trips';
+    if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
     if (it.type === 'order') return D.orders[it.kind].name;
@@ -603,6 +607,30 @@
     box.innerHTML = out; box.hidden = false;
     $('#pw-keep').onclick = function () { box.hidden = true; };
     $('#pw-undo').onclick = function () { lv = snap; box.hidden = true; save(); render(); };
+  }
+  // Spare equipment by pool, in whole cars, sets or locomotives: what is in service this quarter against what the
+  // timetable on screen needs. Pools the player cannot shift between routes (state-owned cars, Acela) are left out.
+  function unitWord(pc, n) { var u = /loco/i.test(pc.unitLabel || '') ? 'locomotive' : /set/i.test(pc.unitLabel || '') ? 'trainset' : 'car'; return u + (Math.abs(Math.round(n)) === 1 ? '' : 's'); }
+  function spareCard(only) {
+    var pc = E.poolCheck(state, lv), ids = Object.keys(pc).filter(function (id) { return !state.pools[id].stateOwned && id !== 'airo' && (!only || only.indexOf(id) >= 0); });
+    if (!ids.length) return '';
+    var out = '<details class="spare" open><summary><strong>Spare equipment this quarter</strong> <span class="small muted">' + ids.map(function (id) { var x = pc[id], n = Math.floor(x.spare + 1e-6); return n < 0 ? '<span class="bad">' + esc(shortPool(x.name)) + ' short ' + -n + '</span>' : esc(shortPool(x.name)) + ' ' + n; }).join(' · ') + '</span></summary>';
+    out += '<p class="small muted">Cars in service after maintenance and breakdowns, against what your timetable needs. Spare cars can lengthen trains on any route that uses the same pool; the Cars box on each route shows how many one more car per train takes, which depends on how many trains a day it runs and how far.</p>';
+    out += '<table><tr><th>Pool</th><th>In service</th><th>Timetable needs</th><th>Spare</th><th>Routes that share it</th></tr>';
+    ids.forEach(function (id) {
+      var x = pc[id], n = Math.floor(x.spare + 1e-6);
+      out += '<tr><td><span class="tipname" data-tipp="' + id + '">' + esc(x.name) + '</span></td><td>' + Math.round(x.inService) + '</td><td>' + Math.round(x.needed) + '</td>';
+      out += '<td class="' + (n < 0 ? 'bad' : n < 2 ? 'warn' : 'good') + '">' + (n < 0 ? 'short ' + -n : n) + ' ' + unitWord(x, n) + '</td><td class="small" style="white-space:normal;text-align:left">' + x.routes.length + ': ' + esc(x.routes.map(function (r) { return r.name; }).slice(0, 6).join(', ')) + (x.routes.length > 6 ? ' and ' + (x.routes.length - 6) + ' more' : '') + '</td></tr>';
+    });
+    return out + '</table></details>';
+  }
+  function shortPool(name) { return name.replace(/ \(.*\)$/, '').replace(' long-distance coaches', '').replace('Viewliner diners and baggage cars', 'Viewliner diners'); }
+  // the hover text for a car box: one more car per train here takes this many from the pool
+  function carTip(pc, r, poolId) {
+    var x = pc[poolId]; if (!x) return '';
+    var rt = +(lv.routes[r.id] || {}).rt || 0, k = rt * r.miles * x.perRtMile; if (!(k > 0)) return '';
+    var n = Math.floor(x.spare + 1e-6);
+    return ' title="One more car per train here takes about ' + Math.max(1, Math.round(k)) + ' ' + unitWord(x, 2) + ' from ' + esc(x.name) + ' (' + (n < 0 ? 'already short ' + -n : n + ' spare') + ')."';
   }
   function poolBanner() {
     var pc = E.poolCheck(state, lv), short = Object.keys(pc).filter(function (id) { return pc[id].cover < 0.999; }).map(function (id) { return pc[id]; });

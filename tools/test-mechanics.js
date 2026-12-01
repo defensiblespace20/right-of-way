@@ -215,6 +215,15 @@ check('One more Northeast Regional car overdraws the Amfleet I pool, and the che
 var full = run(20, null, 'full');
 check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.reason);
 
+// --- spare equipment count ---
+(function () {
+  var s = E.newGame('spare'), lv = E.clone(s.levers), a = E.poolCheck(s, lv).amfleet1;
+  var ner = a.routes.filter(function (r) { return r.id === 'ner'; })[0];
+  lv.routes.ner.cars += 1; var b = E.poolCheck(s, lv).amfleet1;
+  check('Spare cars fall by what one more car per train takes', Math.abs((a.spare - b.spare) - ner.perCar) < 0.5 && a.spare > 0, a.spare.toFixed(1) + ' -> ' + b.spare.toFixed(1) + ', per car ' + ner.perCar.toFixed(1));
+  check('A pool is short exactly when its spare count is negative', (b.spare < 0) === (b.cover < 1));
+})();
+
 // --- assists and difficulty ---
 (function () {
   var A = RW.assists, s = E.newGame('assist', { assists: { yield: 1, inventory: 1, crews: 1, maint: 1 } });
