@@ -247,6 +247,12 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var g = run(2, null, 'assist'); check('A game with no assists records none', !Object.keys(g.s.assistsUsed || {}).length);
   var ga = E.newGame('assist', { assists: { yield: 1 } }); var lva = E.clone(ga.levers); ga.inbox.forEach(function (e) { e.choice = 0; }); A.apply(ga, lva); ga = E.resolveTurn(ga, lva);
   check('Assists used are recorded for the report', ga.assistsUsed.yield === 1 && !ga.assistsUsed.inventory);
+  var so = E.newGame('assist', { assists: { yield: 1, inventory: 1, crews: 1, maint: 1 } }), lo = E.clone(so.levers);
+  lo.routes.ner.fare = -7; lo.routes.ner.cars = 9; lo.hiring.engineers = 11; lo.mine = { 'fare:ner': 1, 'cars:ner': 1, 'hiring:engineers': 1 };
+  A.apply(so, lo);
+  check('Assists leave settings the player made by hand alone', lo.routes.ner.fare === -7 && lo.routes.ner.cars === 9 && lo.hiring.engineers === 11);
+  var chs = A.changes(so, lo);
+  check('The change list covers assisted settings and skips the player\'s', chs.length > 0 && !chs.some(function (c) { return c.key === 'fare:ner' || c.key === 'hiring:engineers'; }) && chs.some(function (c) { return c.key === 'hiring:conductors'; }), chs.length + ' changes');
   var rx = E.newGame('d', { difficulty: 'relaxed' }), hd = E.newGame('d', { difficulty: 'hard' }), sd = E.newGame('d');
   check('Difficulty sets starting confidence and plan', rx.bc > sd.bc && hd.bc < sd.bc && rx.plan.result < sd.plan.result && hd.plan.result > sd.plan.result);
   check('Unknown difficulty falls back to Standard', E.newGame('d', { difficulty: 'nope' }).difficulty === 'standard');

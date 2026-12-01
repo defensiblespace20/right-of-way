@@ -146,7 +146,7 @@
   }
 
   VIEWS.briefing = function () {
-    var s = state, h = s.last, out = '';
+    var s = state, h = s.last, out = briefAssists();
     out += '<div class="grid"><div>';
     // crises
     var active = Object.keys(s.crises).filter(function (k) { return s.crises[k]; });
@@ -211,19 +211,47 @@
   }
 
   // ---------- assists ----------
-  function lock(id) {
+  // An assisted input stays editable. Editing it marks the field as yours for the rest of the quarter, and the assist
+  // leaves it alone; "Undo" in the panel and "Hand back" clear that.
+  function lock(id, key) {
     if (!A.on(state, id)) return '';
     var a = A.list.filter(function (x) { return x.id === id; })[0];
-    return ' disabled class="auto" title="Set by ' + esc(a.name) + '. Switch it off under Assists to set this by hand."';
+    if (key && A.mine(lv, key)) return ' class="mine" title="You set this by hand this quarter, so ' + esc(a.name.toLowerCase()) + ' leaves it alone. Hand it back in the Assists panel."';
+    return ' class="auto" title="Set by ' + esc(a.name.toLowerCase()) + '. Change it to override the assist for this quarter."';
   }
+  function markMine(key) { lv.mine = lv.mine || {}; lv.mine[key] = 1; }
+  function fmtVal(v) { return typeof v === 'number' ? (v > 0 && /%$/.test(String(v)) ? '+' : '') + v : esc(v); }
   function assistPanel() {
     var s = state, onList = A.list.filter(function (a) { return A.on(s, a.id); });
-    var out = '<details class="assists"' + (assistOpen ? ' open' : '') + '><summary><strong>Assists</strong> <span class="small muted">' + (onList.length ? onList.map(function (a) { return a.short; }).join(', ') + ' on' : 'all off') + ' · difficulty ' + E.difficultyOf(s).name + '</span></summary>';
-    out += '<p class="small muted">Each assist sets its levers at the start of the quarter from the forecast, and again whenever you change something it depends on, such as round trips. Greyed-out inputs are being set for you. Switching an assist off leaves its last settings in place. The end-of-game report lists the assists you used.</p>';
+    var ch = onList.length && !s.over ? A.changes(s, lv) : [], mineN = Object.keys(lv.mine || {}).length;
+    var open = assistOpen === null ? onList.length > 0 : assistOpen;
+    var out = '<details class="assists"' + (open ? ' open' : '') + '><summary><strong>Assists</strong> <span class="small muted">' + (onList.length ? onList.map(function (a) { return a.short; }).join(', ') + ' on · ' + ch.length + ' setting' + (ch.length === 1 ? '' : 's') + ' this quarter' + (mineN ? ' · ' + mineN + ' set by you' : '') : 'all off') + ' · difficulty ' + E.difficultyOf(s).name + '</span></summary>';
     out += A.list.map(function (a) { return '<label class="assistopt"><input type="checkbox" data-assist="' + a.id + '"' + (A.on(s, a.id) ? ' checked' : '') + '> <strong>' + esc(a.name) + '</strong> <span class="small muted">' + esc(a.describe) + '</span></label>'; }).join('');
+    if (onList.length) {
+      out += '<h3>What the assists will do this quarter</h3><p class="small muted">Nothing happens until you end the quarter. Inputs the assists set are shaded blue. To override one, change it in its table or press Undo here; your setting then stands for this quarter and the assist works around it. Inputs you have set by hand are outlined in amber.</p>';
+      if (ch.length) {
+        out += '<table class="text assistch"><tr><th>Assist</th><th>Setting</th><th>Last quarter</th><th>This quarter</th><th></th></tr>';
+        ch.forEach(function (c) { var a = A.list.filter(function (x) { return x.id === c.assist; })[0]; out += '<tr><td class="small">' + esc(a.short) + '</td><td>' + esc(c.label) + '</td><td>' + esc(String(c.from)) + '</td><td><strong>' + esc(String(c.to)) + '</strong></td><td>' + (String(c.from) !== String(c.to) ? '<button class="ghost small" data-aundo="' + esc(c.key) + '">Undo</button>' : '') + '</td></tr>'; });
+        out += '</table>';
+      } else out += '<p class="small">No changes from last quarter.</p>';
+      if (mineN) out += '<p class="small">You have set ' + mineN + ' of these by hand this quarter. <button class="ghost small" data-ahandback="1">Hand them back to the assists</button></p>';
+    }
+    out += '<p class="small muted">Assists rerun when you change something they depend on, such as round trips. Switching one off leaves its last settings in place. The end-of-game report lists the assists you used.</p>';
     return out + '</details>';
   }
-  var assistOpen = false;
+  // what a key in lv.mine points at, so Undo can put back the start-of-quarter value
+  function mineRef(key) {
+    var i = key.indexOf(':'), k = key.slice(0, i), id = key.slice(i + 1);
+    if (k === 'hiring' || k === 'overhaul') return { obj: lv[k], base: state.levers[k], f: id };
+    return { obj: lv.routes[id], base: state.levers.routes[id], f: k };
+  }
+  function briefAssists() {
+    var s = state; if (!A.any(s) || s.over) return '';
+    var ch = A.changes(s, lv), n = {}; ch.forEach(function (c) { n[c.assist] = (n[c.assist] || 0) + 1; });
+    var parts = A.list.filter(function (a) { return n[a.id]; }).map(function (a) { return n[a.id] + ' ' + a.short; });
+    return '<div class="assistbrief">Assists are on. This quarter they set ' + (parts.length ? parts.join(', ') : 'nothing new') + '. <button class="ghost small" data-goto="network">Review them on the Timetable</button></div>';
+  }
+  var assistOpen = null;
 
   VIEWS.network = function () {
     var s = state, out = assistPanel();
@@ -256,13 +284,13 @@
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '';
         if (CO) {
-          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.corridorEquip[x.extraType || CO[0]].pool)) + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
+          eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + (lock('inventory', 'extra:' + r.id) || carTip(PC, r, D.corridorEquip[x.extraType || CO[0]].pool)) + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
           eqSel += CO.length > 1 ? '<select data-extratype="' + r.id + '">' + CO.map(function (k) { return '<option value="' + k + '"' + (x.extraType === k ? ' selected' : '') + '>' + D.corridorEquip[k].name + '</option>'; }).join('') + '</select>' : D.corridorEquip[CO[0]].name;
           eqSel += '</div>';
         }
-        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, r.pools[0])) + ' value="' + x.cars + '">') + eqSel + '</td>';
+        out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + (lock('inventory', 'cars:' + r.id) || carTip(PC, r, r.pools[0])) + ' value="' + x.cars + '">') + eqSel + '</td>';
         out += '<td><select data-svc="' + r.id + '">' + [[-1, 'reduced'], [0, 'standard'], [1, 'enhanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.svc || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>';
-        out += '<td><input type="number" step="1" min="-20" max="20" data-rfare="' + r.id + '"' + lock('yield') + ' value="' + (x.fare || 0) + '"></td>';
+        out += '<td><input type="number" step="1" min="-20" max="20" data-rfare="' + r.id + '"' + lock('yield', 'fare:' + r.id) + ' value="' + (x.fare || 0) + '"></td>';
         var f = fc[r.id];
         if (f) {
           var load = f.demand / Math.max(1, f.cap), away = f.demand - f.riders;
@@ -291,9 +319,9 @@
       var x = lv.routes[r.id], q = r.q, sq = q && q.seg ? q.seg.sleeper : null, cq = q && q.seg ? q.seg.coach : null;
       var hasSl = r.segs.length > 1;
       out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span></td><td>' + (r.families.length > 1 ? '<select data-fam="' + r.id + '">' + r.families.map(function (f) { return '<option value="' + f + '"' + (x.family === f ? ' selected' : '') + '>' + (f === 'bilevel' ? 'Superliner' : 'Amfleet II and Viewliner') + '</option>'; }).join('') + '</select>' : '<span class="small">Amfleet II and Viewliner only</span>') + '</td>';
-      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.families[x.family || r.family].coach)) + ' value="' + x.coaches + '"></td>';
-      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '"' + lock('inventory') + (A.on(s, 'inventory') ? '' : carTip(PC, r, D.families[x.family || r.family].sleeper)) + ' value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
-      out += '<td>' + (hasSl ? '<input type="number" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" data-slfare="' + r.id + '"' + lock('yield') + ' value="' + (x.slFare || 0) + '">' : '') + '</td>';
+      out += '<td><input type="number" step="1" min="1" max="12" data-coach="' + r.id + '"' + (lock('inventory', 'coaches:' + r.id) || carTip(PC, r, D.families[x.family || r.family].coach)) + ' value="' + x.coaches + '"></td>';
+      out += '<td>' + (hasSl ? '<input type="number" step="1" min="0" max="10" data-sleep="' + r.id + '"' + (lock('inventory', 'sleepers:' + r.id) || carTip(PC, r, D.families[x.family || r.family].sleeper)) + ' value="' + x.sleepers + '">' : '<span class="muted small">none</span>') + '</td><td>' + r.support + '</td>';
+      out += '<td>' + (hasSl ? '<input type="number" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" data-slfare="' + r.id + '"' + lock('yield', 'slFare:' + r.id) + ' value="' + (x.slFare || 0) + '">' : '') + '</td>';
       var ff = fc[r.id], fcq = ff && ff.seg.coach, fsq = ff && ff.seg.sleeper;
       out += '<td class="fc ' + (fcq && fcq.demand / fcq.cap > 0.9 ? 'warn' : '') + '">' + (fcq ? pct(fcq.demand / Math.max(1, fcq.cap)) : '') + '</td>';
       out += '<td class="fc ' + (fsq && fsq.demand / fsq.cap > 0.9 ? 'warn' : '') + '">' + (fsq && fsq.cap > 0 ? pct(fsq.demand / fsq.cap) : '') + '</td>';
@@ -316,7 +344,7 @@
       out += '<td>' + (pl.avgAge ? pl.avgAge.toFixed(0) : '') + '</td><td>' + (pl.condition * 100).toFixed(0) + '</td><td>' + pct(avail) + '</td>';
       out += '<td class="' + (pl.factor !== undefined && pl.factor < 1 ? 'bad' : '') + '">' + (pl.ratio !== undefined ? pct(Math.min(1.5, (pl.group ? s.groups[pl.group].ratio : pl.ratio) * RW.data.params.fleet.spareRatio)) + (pl.group ? ' <span class="small muted">(both Acela fleets)</span>' : '') : '') + '</td>';
       if (pl.stateOwned) out += '<td class="muted small">state-funded</td><td></td>';
-      else out += '<td><select data-oh="' + id + '"' + lock('maint') + '>' + ['low', 'normal', 'high'].map(function (o) { return '<option' + (lv.overhaul[id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-can="' + id + '"' + (lv.cannibal[id] ? ' checked' : '') + '></td>';
+      else out += '<td><select data-oh="' + id + '"' + lock('maint', 'overhaul:' + id) + '>' + ['low', 'normal', 'high'].map(function (o) { return '<option' + (lv.overhaul[id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-can="' + id + '"' + (lv.cannibal[id] ? ' checked' : '') + '></td>';
       out += '</tr>';
     });
     out += '</table></div>';
@@ -339,7 +367,7 @@
       var cov = c.cov !== undefined ? c.cov : c.staff / c.required;
       out += '<tr><td>' + esc(c.name) + '</td><td>' + Math.round(c.staff).toLocaleString() + '</td><td>' + Math.round(c.required).toLocaleString() + '</td>';
       out += '<td class="' + (cov < 0.95 ? 'bad' : cov >= 1 ? 'good' : '') + '">' + pct(cov) + '</td><td>' + pct(c.ot || 0, 1) + '</td><td>' + Math.round(E.sum(c.pipeline, function (q) { return q.n; })) + '</td>';
-      out += '<td><input type="number" step="5" min="0" max="600" data-hire="' + id + '"' + lock('crews') + ' value="' + lv.hiring[id] + '"></td></tr>';
+      out += '<td><input type="number" step="5" min="0" max="600" data-hire="' + id + '"' + lock('crews', 'hiring:' + id) + ' value="' + lv.hiring[id] + '"></td></tr>';
     });
     out += '</table></div>';
     out += '<p>Overtime cap: <input type="number" step="1" min="0" max="20" data-otcap="1" value="' + Math.round(lv.otCap * 100) + '">% of hours</p>';
@@ -646,16 +674,16 @@
     main.querySelectorAll('[data-tipr]').forEach(function (el) { el.addEventListener('mouseenter', function (e) { showTip(tipRoute(el.dataset.tipr), e); }); el.addEventListener('mouseleave', hideTip); });
     main.querySelectorAll('[data-tipp]').forEach(function (el) { el.addEventListener('mouseenter', function (e) { showTip(tipPool(el.dataset.tipp), e); }); el.addEventListener('mouseleave', hideTip); });
     main.querySelectorAll('[data-ev]').forEach(function (el) { el.addEventListener('change', function () { state.inbox[+el.dataset.ev].choice = +el.value; save(); render(); }); });
-    main.querySelectorAll('[data-rfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.rfare].fare = E.clamp(num(el), -20, 20); save(); render(); }); });
-    main.querySelectorAll('[data-linefare]').forEach(function (el) { el.addEventListener('change', function () { if (el.value === '') return; var v = E.clamp(num(el), -20, 20); state.routes.forEach(function (r) { if (r.line === el.dataset.linefare && lv.routes[r.id]) lv.routes[r.id].fare = v; }); save(); render(); }); });
+    main.querySelectorAll('[data-rfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.rfare].fare = E.clamp(num(el), -20, 20); if (A.on(state, 'yield')) markMine('fare:' + el.dataset.rfare); save(); render(); }); });
+    main.querySelectorAll('[data-linefare]').forEach(function (el) { el.addEventListener('change', function () { if (el.value === '') return; var v = E.clamp(num(el), -20, 20); state.routes.forEach(function (r) { if (r.line === el.dataset.linefare && lv.routes[r.id]) { lv.routes[r.id].fare = v; if (A.on(state, 'yield')) markMine('fare:' + r.id); } }); save(); render(); }); });
     main.querySelectorAll('[data-rt]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.rt].rt = E.clamp(num(el), 0, 40); }); }); });
     main.querySelectorAll('[data-pad]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.pad].pad = E.clamp(num(el), -5, 10); save(); render(); }); });
-    main.querySelectorAll('[data-cars]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.cars].cars = E.clamp(Math.round(num(el)), 2, 20); }); }); });
-    main.querySelectorAll('[data-oh]').forEach(function (el) { el.addEventListener('change', function () { lv.overhaul[el.dataset.oh] = el.value; save(); }); });
+    main.querySelectorAll('[data-cars]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.cars].cars = E.clamp(Math.round(num(el)), 2, 20); if (A.on(state, 'inventory')) markMine('cars:' + el.dataset.cars); }); }); });
+    main.querySelectorAll('[data-oh]').forEach(function (el) { el.addEventListener('change', function () { lv.overhaul[el.dataset.oh] = el.value; if (A.on(state, 'maint')) markMine('overhaul:' + el.dataset.oh); save(); render(); }); });
     main.querySelectorAll('[data-can]').forEach(function (el) { el.addEventListener('change', function () { lv.cannibal[el.dataset.can] = el.checked; save(); }); });
     main.querySelectorAll('[data-keep]').forEach(function (el) { el.addEventListener('change', function () { lv.acela1Keep = E.clamp(Math.round(num(el)), 0, 5); save(); }); });
     main.querySelectorAll('[data-pace]').forEach(function (el) { el.addEventListener('change', function () { lv.acceptPace = el.value; save(); }); });
-    main.querySelectorAll('[data-hire]').forEach(function (el) { el.addEventListener('change', function () { lv.hiring[el.dataset.hire] = E.clamp(Math.round(num(el)), 0, 600); save(); }); });
+    main.querySelectorAll('[data-hire]').forEach(function (el) { el.addEventListener('change', function () { lv.hiring[el.dataset.hire] = E.clamp(Math.round(num(el)), 0, 600); if (A.on(state, 'crews')) markMine('hiring:' + el.dataset.hire); save(); render(); }); });
     main.querySelectorAll('[data-otcap]').forEach(function (el) { el.addEventListener('change', function () { lv.otCap = E.clamp(num(el), 0, 20) / 100; save(); }); });
     main.querySelectorAll('[data-outage]').forEach(function (el) { el.addEventListener('change', function () { lv.outage = el.value; save(); }); });
     main.querySelectorAll('[data-cpace]').forEach(function (el) { el.addEventListener('change', function () { lv.capitalPace = el.value; save(); }); });
@@ -679,17 +707,19 @@
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.fam].family = el.value; }); }); });
-    main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); }); }); });
-    main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); }); }); });
-    main.querySelectorAll('[data-slfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.slfare].slFare = E.clamp(num(el), D.sleeper.fareMin, D.sleeper.fareMax); save(); render(); }); });
+    main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); if (A.on(state, 'inventory')) markMine('coaches:' + el.dataset.coach); }); }); });
+    main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); if (A.on(state, 'inventory')) markMine('sleepers:' + el.dataset.sleep); }); }); });
+    main.querySelectorAll('[data-slfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.slfare].slFare = E.clamp(num(el), D.sleeper.fareMin, D.sleeper.fareMax); if (A.on(state, 'yield')) markMine('slFare:' + el.dataset.slfare); save(); render(); }); });
     var tr = $('#tips-reset'); if (tr) tr.addEventListener('click', function () { RW.resetTips(); });
     main.querySelectorAll('[data-playbook]').forEach(function (el) { el.addEventListener('change', function () { lv.playbook = el.value; save(); render(); }); });
-    main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extra].extra = +el.value; }); }); });
+    main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extra].extra = +el.value; if (A.on(state, 'inventory')) markMine('extra:' + el.dataset.extra); }); }); });
     main.querySelectorAll('[data-extratype]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extratype].extraType = el.value; }); }); });
     main.querySelectorAll('[data-wage]').forEach(function (el) { el.addEventListener('change', function () { lv.wageOffer = +el.value; save(); render(); }); });
     main.querySelectorAll('[data-rules]').forEach(function (el) { el.addEventListener('change', function () { lv.workRules = el.value; save(); render(); }); });
     main.querySelectorAll('[data-unqueue]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.splice(+el.dataset.unqueue, 1); save(); render(); }); });
     main.querySelectorAll('[data-assist]').forEach(function (el) { el.addEventListener('change', function () { state.assists[el.dataset.assist] = el.checked ? 1 : 0; assistOpen = true; var x = prefs(); x.assists = E.clone(state.assists); savePrefs(x); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-aundo]').forEach(function (el) { el.addEventListener('click', function () { var k = el.dataset.aundo, m = mineRef(k); m.obj[m.f] = m.base[m.f]; markMine(k); assistOpen = true; assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-ahandback]').forEach(function (el) { el.addEventListener('click', function () { lv.mine = {}; assistOpen = true; assistRun(true); save(); render(); }); });
     main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
     main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
     var again = $('#btn-again'); if (again) again.addEventListener('click', function () { showStart(true); });
@@ -712,6 +742,7 @@
     state = E.resolveTurn(state, lv);
     lv = E.clone(state.levers);
     lv.initiatives = [];
+    lv.mine = {};
     assistRun(true);
     tab = 'briefing'; save(); render(); window.scrollTo(0, 0);
   }

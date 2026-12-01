@@ -128,7 +128,12 @@ body.atstart #topbar, body.atstart #tabs, body.atstart #main, body.atstart #erro
 details.assists { background: #f3f6fb; border: 1px solid #cdd8ea; border-radius: 6px; padding: 8px 12px; margin: 0 0 14px; }
 details.assists summary { cursor: pointer; }
 details.assists .assistopt { display: block; margin: 6px 0; }
-input.auto, select.auto { background: #e8eef8; color: #44546e; border-style: dashed; cursor: not-allowed; }
+input.auto, select.auto { background: #e6eefb; border: 1px dashed #5b7fc0; }
+input.mine, select.mine { background: #fff7e6; border: 1px solid #d99a1e; }
+table.assistch { margin: 6px 0 8px; }
+table.assistch td, table.assistch th { padding: 3px 8px; }
+button.small { font-size: 12px; padding: 2px 8px; }
+.assistbrief { background: #f3f6fb; border: 1px solid #cdd8ea; border-radius: 6px; padding: 8px 12px; margin: 0 0 14px; }
 #start .gameopts { display: block; }
 #start .gameopts .optrow { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 4px; align-items: center; }
 #start .gameopts .optrow > span { min-width: 80px; font-weight: 600; }
