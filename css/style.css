@@ -142,3 +142,5 @@ details.spare { background: #fff; border: 1px solid var(--line); border-radius: 
 details.spare summary { cursor: pointer; }
 details.spare table { margin-top: 6px; }
 details.spare th:last-child { text-align: left; }
+details.assistgrp { border-top: 1px solid #dbe3f0; padding: 6px 0; }
+details.assistgrp > summary { cursor: pointer; }

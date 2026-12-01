@@ -229,11 +229,18 @@
     out += A.list.map(function (a) { return '<label class="assistopt"><input type="checkbox" data-assist="' + a.id + '"' + (A.on(s, a.id) ? ' checked' : '') + '> <strong>' + esc(a.name) + '</strong> <span class="small muted">' + esc(a.describe) + '</span></label>'; }).join('');
     if (onList.length) {
       out += '<h3>What the assists will do this quarter</h3><p class="small muted">Nothing happens until you end the quarter. Inputs the assists set are shaded blue. To override one, change it in its table or press Undo here; your setting then stands for this quarter and the assist works around it. Inputs you have set by hand are outlined in amber.</p>';
-      if (ch.length) {
-        out += '<table class="text assistch"><tr><th>Assist</th><th>Setting</th><th>Last quarter</th><th>This quarter</th><th></th></tr>';
-        ch.forEach(function (c) { var a = A.list.filter(function (x) { return x.id === c.assist; })[0]; out += '<tr><td class="small">' + esc(a.short) + '</td><td>' + esc(c.label) + '</td><td>' + esc(String(c.from)) + '</td><td><strong>' + esc(String(c.to)) + '</strong></td><td>' + (String(c.from) !== String(c.to) ? '<button class="ghost small" data-aundo="' + esc(c.key) + '">Undo</button>' : '') + '</td></tr>'; });
-        out += '</table>';
-      } else out += '<p class="small">No changes from last quarter.</p>';
+      // one collapsible group per assist; with two or more on they start closed
+      A.list.filter(function (a) { return A.on(s, a.id); }).forEach(function (a) {
+        var rows = ch.filter(function (c) { return c.assist === a.id; });
+        var gOpen = assistGroupOpen[a.id] !== undefined ? assistGroupOpen[a.id] : onList.length < 2;
+        out += '<details class="assistgrp" data-agrp="' + a.id + '"' + (gOpen ? ' open' : '') + '><summary><strong>' + esc(a.name) + '</strong> <span class="small muted">' + (rows.length ? rows.length + ' setting' + (rows.length === 1 ? '' : 's') : 'no changes from last quarter') + '</span></summary>';
+        if (rows.length) {
+          out += '<table class="text assistch"><tr><th>Setting</th><th>Last quarter</th><th>This quarter</th><th></th></tr>';
+          rows.forEach(function (c) { out += '<tr><td>' + esc(c.label) + '</td><td>' + esc(String(c.from)) + '</td><td><strong>' + esc(String(c.to)) + '</strong></td><td>' + (String(c.from) !== String(c.to) ? '<button class="ghost small" data-aundo="' + esc(c.key) + '">Undo</button>' : '') + '</td></tr>'; });
+          out += '</table>';
+        }
+        out += '</details>';
+      });
       if (mineN) out += '<p class="small">You have set ' + mineN + ' of these by hand this quarter. <button class="ghost small" data-ahandback="1">Hand them back to the assists</button></p>';
     }
     out += '<p class="small muted">Assists rerun when you change something they depend on, such as round trips. Switching one off leaves its last settings in place. The end-of-game report lists the assists you used.</p>';
@@ -251,7 +258,7 @@
     var parts = A.list.filter(function (a) { return n[a.id]; }).map(function (a) { return n[a.id] + ' ' + a.short; });
     return '<div class="assistbrief">Assists are on. This quarter they set ' + (parts.length ? parts.join(', ') : 'nothing new') + '. <button class="ghost small" data-goto="network">Review them on the Timetable</button></div>';
   }
-  var assistOpen = null;
+  var assistOpen = null, assistGroupOpen = {};
 
   VIEWS.network = function () {
     var s = state, out = assistPanel();
@@ -720,6 +727,7 @@
     main.querySelectorAll('[data-assist]').forEach(function (el) { el.addEventListener('change', function () { state.assists[el.dataset.assist] = el.checked ? 1 : 0; assistOpen = true; var x = prefs(); x.assists = E.clone(state.assists); savePrefs(x); assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-aundo]').forEach(function (el) { el.addEventListener('click', function () { var k = el.dataset.aundo, m = mineRef(k); m.obj[m.f] = m.base[m.f]; markMine(k); assistOpen = true; assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-ahandback]').forEach(function (el) { el.addEventListener('click', function () { lv.mine = {}; assistOpen = true; assistRun(true); save(); render(); }); });
+    main.querySelectorAll('details.assistgrp').forEach(function (el) { el.addEventListener('toggle', function () { assistGroupOpen[el.dataset.agrp] = el.open; }); });
     main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
     main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
     var again = $('#btn-again'); if (again) again.addEventListener('click', function () { showStart(true); });
