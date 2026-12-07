@@ -59,7 +59,8 @@
     out += '<div class="optrow"><span>Assists</span>' + A.list.map(function (a) { return '<label title="' + esc(a.describe) + '"><input type="checkbox" data-stassist="' + a.id + '"' + (pf.assists[a.id] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div></div>';
     out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Thirteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
     out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
-    out += '</div><div id="st-faqbox" hidden><h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div></div>';
+    out += '<div class="startopt"><button id="st-contact">Contact us</button><span class="small muted">Send comments, bug reports or corrections to the developer.</span></div>';
+    out += '</div><div id="st-contactbox" hidden><h2>Contact us</h2>' + contactForm('sc') + '</div><div id="st-faqbox" hidden><h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div></div>';
     out += '<p class="cite">Unofficial fan simulation; not affiliated with or endorsed by Amtrak.</p></div>';
     $('#start').innerHTML = out;
     if ($('#st-resume')) $('#st-resume').onclick = function () { tab = 'briefing'; showStart(false); render(); };
@@ -69,6 +70,8 @@
     $('#st-tour').onclick = function () { if (!state) newGame(randomSeed()); else { showStart(false); render(); } startTour(); };
     document.querySelectorAll('[name="st-diff"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.difficulty = el.value; savePrefs(x); $('#st-diffdesc').textContent = D.difficulty[el.value].describe; }; });
     document.querySelectorAll('[data-stassist]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.assists[el.dataset.stassist] = el.checked ? 1 : 0; savePrefs(x); }; });
+    bindContact('sc');
+    $('#st-contact').onclick = function () { var b = $('#st-contactbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
     $('#st-faq').onclick = function () { var b = $('#st-faqbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
   }
 
@@ -570,6 +573,52 @@
     return out;
   };
 
+  // ---------- contact form ----------
+  // Messages go to a form-delivery service (RW.data.contact), which forwards them by email. The address lives with
+  // the service, never in this page.
+  function contactReady() { return !!(D.contact && D.contact.key); }
+  function contactForm(px) {
+    var out = '<div class="contactform" id="' + px + '-box">';
+    if (!contactReady()) return out + '<p class="muted">The feedback form is not connected yet. Please check back soon.</p></div>';
+    out += '<p class="small muted">Comments, bug reports and corrections to the data are all welcome. Leave an email address only if you would like a reply; it goes only to the developer.</p>';
+    out += '<label>Topic <select id="' + px + '-topic"><option>General feedback</option><option>Bug report</option><option>Data correction</option><option>Idea for the game</option></select></label>';
+    out += '<label>Name (optional) <input type="text" id="' + px + '-name" maxlength="100" autocomplete="name"></label>';
+    out += '<label>Your email, if you would like a reply (optional) <input type="email" id="' + px + '-email" maxlength="200" autocomplete="email"></label>';
+    out += '<label>Message <textarea id="' + px + '-msg" rows="7" maxlength="5000" required></textarea></label>';
+    out += '<input type="checkbox" id="' + px + '-bot" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">';
+    if (state) out += '<label class="inline"><input type="checkbox" id="' + px + '-ctx" checked> Include my game\'s seed, quarter, difficulty and assists (helps with bug reports)</label>';
+    out += '<p><button class="primary" id="' + px + '-send">Send</button> <span id="' + px + '-status" class="small" role="status"></span></p>';
+    return out + '</div>';
+  }
+  function bindContact(px) {
+    var btn = document.getElementById(px + '-send'); if (!btn) return;
+    function el(k) { return document.getElementById(px + '-' + k); }
+    btn.onclick = function () {
+      var msg = el('msg').value.trim(), st = el('status');
+      if (!msg) { st.textContent = 'Please write a message first.'; st.className = 'small bad'; el('msg').focus(); return; }
+      if (el('bot').checked) return;
+      var email = el('email').value.trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { st.textContent = 'That email address does not look right. Fix it or leave it blank.'; st.className = 'small bad'; return; }
+      var ctx = '';
+      if (state && el('ctx') && el('ctx').checked) {
+        var on = A.list.filter(function (a) { return A.on(state, a.id); }).map(function (a) { return a.short; });
+        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (quarter ' + (state.turn + 1) + ' of 20)') + ', difficulty ' + E.difficultyOf(state).name + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.';
+      }
+      var topic = el('topic').value, name = el('name').value.trim(), C = D.contact, url, body, headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (C.provider === 'formspree') { url = 'https://formspree.io/f/' + encodeURIComponent(C.key); body = { _subject: 'Right of Way: ' + topic, name: name, email: email, topic: topic, message: msg + ctx }; }
+      else { url = 'https://api.web3forms.com/submit'; body = { access_key: C.key, subject: 'Right of Way: ' + topic, from_name: name || 'Right of Way player', email: email, topic: topic, message: msg + ctx, botcheck: false }; }
+      btn.disabled = true; st.textContent = 'Sending…'; st.className = 'small muted';
+      fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j.success !== false }; }); })
+        .then(function (res) {
+          if (res.ok) { document.getElementById(px + '-box').innerHTML = '<p class="good"><strong>Thank you.</strong> Your message was sent.</p>'; }
+          else { btn.disabled = false; st.textContent = 'Sorry, the message could not be sent. Please try again in a few minutes.'; st.className = 'small bad'; }
+        }).catch(function () { btn.disabled = false; st.textContent = 'Sorry, the message could not be sent. Check your connection and try again.'; st.className = 'small bad'; });
+    };
+  }
+  VIEWS.contact = function () {
+    return '<h2>Contact us</h2><p>Questions, comments, bug reports or corrections? Send them here.</p>' + contactForm('ct');
+  };
+
   VIEWS.about = function () {
     var out = '<h2>About the model</h2><p>Right of Way simulates Amtrak route by route, one fiscal quarter at a time. Starting values come from Amtrak and FRA reports; where no public number exists the data files say so and give the estimate\'s reasoning. Coefficients the model assumes live in <code>js/data/params.js</code>.</p>';
     out += '<h3>Sources</h3><ul class="notes">';
@@ -729,6 +778,7 @@
     main.querySelectorAll('[data-ahandback]').forEach(function (el) { el.addEventListener('click', function () { lv.mine = {}; assistOpen = true; assistRun(true); save(); render(); }); });
     main.querySelectorAll('details.assistgrp').forEach(function (el) { el.addEventListener('toggle', function () { assistGroupOpen[el.dataset.agrp] = el.open; }); });
     main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
+    bindContact('ct');
     main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
     var again = $('#btn-again'); if (again) again.addEventListener('click', function () { showStart(true); });
   }

@@ -24,6 +24,7 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
 | `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
 | `js/engine/assists.js` | The optional assists: fares, cars per train, crew hiring and overhauls set from the forecast |
+| `js/data/contact.js` | Where the Contact us form sends messages: a form-delivery service key (the owner's email address is held by the service, not in this code) |
 | `js/data/guide.js` | The How to play tab: quick start, the guided tour's steps and the FAQ |
 | `js/data/descriptions.js` | Route and equipment descriptions shown when you hover over a name |
 | `js/ui/app.js` | The interface |

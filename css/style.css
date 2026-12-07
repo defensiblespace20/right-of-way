@@ -144,3 +144,11 @@ details.spare table { margin-top: 6px; }
 details.spare th:last-child { text-align: left; }
 details.assistgrp { border-top: 1px solid #dbe3f0; padding: 6px 0; }
 details.assistgrp > summary { cursor: pointer; }
+
+/* contact form */
+.contactform { max-width: 640px; }
+.contactform label { display: block; margin: 10px 0; font-weight: 600; }
+.contactform label.inline { font-weight: 400; }
+.contactform input[type=text], .contactform input[type=email], .contactform select, .contactform textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; font: inherit; font-weight: 400; border: 1px solid var(--line); border-radius: 4px; }
+.contactform .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+#start #st-contactbox .contactform label { color: #fff; }
