@@ -318,5 +318,27 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('The daily Cardinal runs daily once open', sd.projects['daily-cardinal'].open && route(sd, 'cardinal').rt === 1 && E.validateLevers(sd, E.clone(sd.levers)).filter(function (e) { return e.indexOf('Decide') !== 0; }).length === 0);
 })();
 
+// equipment orders in tranches, and keeping old equipment
+(function () {
+  function units(s, pool, id) { return s.pools[pool].parts.filter(function (p) { return p.id === id; }).reduce(function (a, p) { return a + p.units; }, 0); }
+  function play(n, tweak) { return run(n, tweak, 'ord').s; }
+  var one = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'airoOption', tranches: 1 }); });
+  var three = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'airoOption', tranches: 3 }); });
+  var p1 = one.pools.amfleet1.parts.filter(function (p) { return p.orderKind === 'airoOption'; })[0], p3 = three.pools.amfleet1.parts.filter(function (p) { return p.orderKind === 'airoOption'; })[0];
+  check('An order can be placed in several tranches', p1.target === 10 && p3.target === 30 && three.orders[0].total === 3 * one.orders[0].total, p1.target + ' vs ' + p3.target + ' sets');
+  check('Bigger orders deliver faster, up to twice the rate', p3.perQuarter === 2 * p1.perQuarter);
+  check('Tranches beyond the limit are capped', play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'acelaOption', tranches: 9 }); }).pools.acela2.parts.filter(function (p) { return p.orderKind === 'acelaOption'; })[0].target === 15);
+  check('A second order of the same kind waits until the first is delivered', E.orderOpen(one, 'airoOption') && one.orders.length === 1);
+  // keep old Amfleet I cars as Airo sets arrive
+  var kept = play(14, function (s, lv) { lv.keepOld = { amfleet1: true, dieselLoco: true }; });
+  var norm = play(14);
+  check('Keeping old equipment stops the retirements', units(kept, 'amfleet1', 'amfleet') > units(norm, 'amfleet1', 'amfleet') && kept.keptOld.amfleet1 > 0 && units(kept, 'dieselLoco', 'p42') > units(norm, 'dieselLoco', 'p42'),
+    'Amfleet I ' + units(kept, 'amfleet1', 'amfleet') + ' vs ' + units(norm, 'amfleet1', 'amfleet') + ', P42 ' + units(kept, 'dieselLoco', 'p42') + ' vs ' + units(norm, 'dieselLoco', 'p42'));
+  check('Kept old equipment costs money each quarter', E.keptOldCost(kept) > 0, '$' + E.keptOldCost(kept).toFixed(1) + 'M a quarter');
+  var back = E.clone(kept), lvb = E.clone(back.levers); lvb.keepOld = {}; back.inbox.forEach(function (e) { e.choice = 0; });
+  back = E.resolveTurn(back, lvb);
+  check('Unticking the box retires the kept units', !back.keptOld.amfleet1 && units(back, 'amfleet1', 'amfleet') <= units(norm, 'amfleet1', 'amfleet') + 1, 'Amfleet I ' + units(back, 'amfleet1', 'amfleet'));
+})();
+
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

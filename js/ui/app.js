@@ -381,13 +381,14 @@
     out += '</table></div>';
     var a1 = s.pools.acela1;
     out += '<p>Acela I sets to keep in service: <input type="number" step="1" min="0" max="5" data-keep="1" value="' + (lv.acela1Keep || 0) + '"> <span class="muted small">Acela I retires one set a quarter once 20 Acela II sets are in service. Kept sets add seats for peaks but are less reliable, wear faster, and cost $' + RW.data.params.fleet.acela1.keepCostQ + 'M a quarter each. A retired set cannot come back. Now: ' + a1.parts[0].units + ' in service' + (s.acela1Kept ? ', ' + s.acela1Kept + ' kept past schedule' : '') + '.</span></p>';
+    out += keepOldPanel(s);
     out += '<p>New-train acceptance pace (NextGen Acela, Airo, ALC-42): <select data-pace="1">' + [['careful', 'careful: slower, no early faults'], ['standard', 'standard'], ['rush', 'rush: a third faster, more early faults']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.acceptPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     out += '<h3>Where equipment can run</h3><div class="card"><table class="text"><tr><th>Equipment</th><th>Runs on</th><th>Cannot run on</th><th>Why</th></tr>' + D.compat.map(function (c) { return '<tr><td>' + esc(c.equipment) + '</td><td class="small" style="white-space:normal">' + esc(c.where) + '</td><td class="small" style="white-space:normal">' + esc(c.not) + '</td><td class="small" style="white-space:normal">' + esc(c.why) + '</td></tr>'; }).join('') + '</table></div>';
     var sgParts = []; Object.keys(s.pools).forEach(function (id) { s.pools[id].parts.forEach(function (pt) { if (pt.stopgap) sgParts.push(s.pools[id].name + ': ' + pt.name + (pt.expires !== null ? ', leaves after ' + E.turnInfo(pt.expires - 1).label : ', permanent')); }); });
     (s.stopgapOrders || []).forEach(function (o) { if (!o.done) sgParts.push(o.cars + ' ' + D.stopgap.kinds[o.kind].name.toLowerCase() + ' arriving ' + E.turnInfo(o.arriveTurn).label); });
     if (sgParts.length) out += '<p class="small">Stopgap cars: ' + esc(sgParts.join('; ')) + '.</p>';
     out += '<p class="cite">Fleet counts: Wikipedia\'s Amtrak rolling stock list and Amtrak releases (17th NextGen Acela, 79 of 125 ALC-42 in February 2026, 83 Airo sets planned). Availability and condition are estimates.</p>';
-    var ordersTxt = s.orders.map(function (o) { var O = D.orders[o.kind]; return O.name + ' (first deliveries ' + E.turnInfo(o.first).label + ')'; });
+    var ordersTxt = s.orders.filter(function (o) { return !o.parts || o.parts.some(function (x) { var pt = s.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; return pt && pt.units < pt.target; }); }).map(function (o) { return E.orderLabel(o.kind, o.tranches || 1) + (s.turn < o.first ? ' (first deliveries ' + E.turnInfo(o.first).label + ')' : ' (delivering)'); });
     var leTxt = Object.keys(s.lifeExt).filter(function (id) { return s.lifeExt[id].until > s.turn; }).map(function (id) { var x = s.lifeExt[id]; return s.pools[id].name + (s.turn < x.shopUntil ? ' in the shops until ' + E.turnInfo(x.shopUntil).label : ' extended until ' + E.turnInfo(x.until).label); });
     if (ordersTxt.length || leTxt.length) out += '<p class="small">' + (ordersTxt.length ? 'On order: ' + esc(ordersTxt.join('; ')) + '. ' : '') + (leTxt.length ? 'Life extension: ' + esc(leTxt.join('; ')) + '.' : '') + '</p>';
     out += viewLabor();
@@ -588,7 +589,7 @@
     if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
-    if (it.type === 'order') return D.orders[it.kind].name;
+    if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1);
     if (it.type === 'lifeExt') return 'Life extension: ' + state.pools[it.pool].name;
     if (it.type === 'hire') return 'Hire a ' + E.execDef(it.role).title;
     if (it.type === 'stopgap') return D.stopgap.kinds[it.kind].name + ': ' + it.cars + ' cars for ' + state.pools[it.pool].name;
@@ -635,9 +636,15 @@
       if (!sr.length) blocked = 'No suspended routes.';
     }
     if (k === 'order') {
-      var ok = Object.keys(D.orders).filter(function (o) { return !s.orders.some(function (x) { return x.kind === o; }) && !lv.initiatives.some(function (i) { return i.type === 'order' && i.kind === o; }); });
-      extra = '<select id="order-kind">' + ok.map(function (o) { var O = D.orders[o], units = O.multi ? E.sum(O.multi, function (m) { return m.units; }) : O.units; return '<option value="' + o + '">' + esc(O.name) + ' (' + M(units * O.costPer) + ', first in ' + O.firstQ + ' quarters)</option>'; }).join('') + '</select>';
-      extra += '<p class="small">' + ok.map(function (o) { return esc(D.orders[o].describe); }).slice(0, 1).join('') + '</p>';
+      var ok = Object.keys(D.orders).filter(function (o) { return !E.orderOpen(s, o) && !lv.initiatives.some(function (i) { return i.type === 'order' && i.kind === o; }); });
+      var ok0 = ok.indexOf(ordSel.kind) >= 0 ? ordSel.kind : ok[0], O0 = ok0 ? D.orders[ok0] : null, nT = O0 ? E.clamp(ordSel.n || 1, 1, O0.maxTranches || 1) : 1;
+      extra = '<select id="order-kind" data-ordsel="kind">' + ok.map(function (o) { var O = D.orders[o]; return '<option value="' + o + '"' + (o === ok0 ? ' selected' : '') + '>' + esc(O.name) + ' (' + esc(O.tranche) + ' a tranche, ' + M(E.orderTotal(o, 1)) + ')</option>'; }).join('') + '</select> ';
+      if (O0) {
+        extra += '<select id="order-n" data-ordsel="n">' + Array.apply(null, Array(O0.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === nT ? ' selected' : '') + '>' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(ok0, n).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(ok0, n)) + '</option>'; }).join('') + '</select>';
+        var per = O0.multi ? E.sum(O0.multi, function (m) { return m.perQ; }) : O0.perQ, rate = per * E.orderRate(nT), totalU = (O0.multi ? E.sum(O0.multi, function (m) { return m.units; }) : O0.units) * nT;
+        extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT) * D.orderRules.depositShare) + '. First deliveries in ' + O0.firstQ + ' quarters, then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(O0.firstQ + totalU / rate) + ' quarters from now.</p>';
+      }
+      ordSel.kind = ok0; ordSel.n = nT;
       if (!ok.length) blocked = 'Everything available is on order.';
     }
     if (k === 'lifeExt') {
@@ -660,7 +667,17 @@
     out += extra + (blocked ? '<p class="small warn">' + blocked + '</p>' : '<button data-queue="' + k + '"' + (slots < 1 || pcLeft < x.pc ? ' disabled' : '') + '>Queue</button>');
     return out + '</div>';
   }
-  var capSel = {}, sgSel = {};
+  var capSel = {}, sgSel = {}, ordSel = {};
+  // keep old equipment in service when new units arrive, pool by pool
+  function keepOldPanel(s) {
+    var K = D.orderRules.keepOld, kept = s.keptOld || {};
+    var rows = Object.keys(K).filter(function (id) { return s.pools[id] && s.pools[id].parts.some(function (pt) { return pt.id === K[id].part && pt.units > 0; }); }).map(function (id) {
+      var k = K[id], pt = s.pools[id].parts.filter(function (q) { return q.id === k.part; })[0], n = kept[id] || 0;
+      return '<tr><td>' + esc(k.label) + '</td><td>' + pt.units + '</td><td>' + (n ? n + ' kept past retirement' : '—') + '</td><td><label><input type="checkbox" data-keepold="' + id + '"' + (lv.keepOld && lv.keepOld[id] ? ' checked' : '') + '> keep in service</label></td><td class="small muted">' + Mk(k.costQ) + ' a ' + k.unit + ' a quarter' + (n ? ' (' + Mk(n * k.costQ) + ' now)' : '') + '</td></tr>';
+    });
+    if (!rows.length) return '';
+    return '<h3>Old equipment being replaced</h3><p class="muted small">New Airo sets, Chargers and Airo options retire the units they replace as they arrive. Tick a box to keep the old units running instead: more seats or spare locomotives, but older pools wear faster, need more mechanics and cost extra to maintain. Untick it and every kept unit retires at the end of the quarter.</p><div class="card"><table><tr><th>Equipment</th><th>In the fleet</th><th>Kept</th><th></th><th>Extra upkeep</th></tr>' + rows.join('') + '</table></div>';
+  }
 
   VIEWS.history = function () {
     var s = state, out = '<h2>Quarter by quarter</h2>';
@@ -861,7 +878,7 @@
       if (it.type === 'capacity') { if (!capSel.route) return; it.route = capSel.route; it.add = capSel.add; capSel = {}; }
       if (it.type === 'ldCut') { if (!$('#ldcut-route')) return; it.route = $('#ldcut-route').value; it.option = $('#ldcut-opt').value; }
       if (it.type === 'ldRestore') { if (!$('#ldres-route')) return; it.route = $('#ldres-route').value; }
-      if (it.type === 'order') { if (!$('#order-kind') || !$('#order-kind').value) return; it.kind = $('#order-kind').value; }
+      if (it.type === 'order') { if (!$('#order-kind') || !$('#order-kind').value) return; it.kind = $('#order-kind').value; it.tranches = E.clamp(Math.round(num($('#order-n'))) || 1, 1, D.orders[it.kind].maxTranches || 1); ordSel = {}; }
       if (it.type === 'lifeExt') { if (!$('#le-pool') || !$('#le-pool').value) return; it.pool = $('#le-pool').value; if (lv.initiatives.some(function (i) { return i.type === 'lifeExt' && i.pool === it.pool; })) return; }
       if (it.type === 'hire') { if (!$('#hire-role') || !$('#hire-role').value) return; it.role = $('#hire-role').value; }
       if (it.type === 'stopgap') { it.pool = $('#sg-pool').value; it.kind = $('#sg-kind').value; it.cars = E.clamp(Math.round(num($('#sg-cars'))), 1, D.stopgap.kinds[it.kind].maxCars); sgSel = { pool: it.pool, kind: it.kind, cars: it.cars }; }
@@ -875,6 +892,8 @@
       lv.initiatives.push(it); save(); render();
     }); });
     main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
+    main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else ordSel.n = +el.value; render(); }); });
+    main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = el.checked; save(); render(); }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });

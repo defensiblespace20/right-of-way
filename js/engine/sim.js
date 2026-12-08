@@ -263,7 +263,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var lv = { routes: {}, hiring: {}, otCap: 0.08,
       overhaul: {}, cannibal: {}, acceptPace: 'standard', outage: 'standard', capitalPace: 'balanced',
       capitalSplit: { bt: 30, sogr: 25, fleet: 18, stations: 10, ada: 5, other: 12 },
-      megaPace: {}, incentives: {}, trueUp: 'phase', initiatives: [], acela1Keep: 0,
+      megaPace: {}, incentives: {}, trueUp: 'phase', initiatives: [], acela1Keep: 0, keepOld: {},
       playbook: 'hold', wageOffer: D.labor.baseWage, workRules: 'none' };
     s.routes.forEach(function (r) { lv.routes[r.id] = routeLever(r); });
     Object.keys(s.crafts).forEach(function (id) {
@@ -671,6 +671,21 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // 3. fleet: deliveries, condition, availability
     var paceK = p.fleet.pace[lv.acceptPace];
     var deliveries = [];
+    // old equipment held past retirement goes as soon as the player stops keeping it
+    s.keptOld = s.keptOld || {};
+    Object.keys(s.keptOld).forEach(function (id) {
+      if (lv.keepOld && lv.keepOld[id]) return;
+      var K = D.orderRules.keepOld[id], pt = s.pools[id].parts.filter(function (q) { return q.id === K.part; })[0], n = Math.min(s.keptOld[id], pt ? pt.units : 0);
+      if (pt && n > 0) { pt.units -= n; deliveries.push('retired ' + n + ' kept ' + K.label); }
+      delete s.keptOld[id];
+    });
+    function retireOld(pl, part, n, floor) {
+      var mine = D.orderRules.keepOld[pl.id] && D.orderRules.keepOld[pl.id].part === part.id, held = mine ? (s.keptOld[pl.id] || 0) : 0;
+      var can = Math.max(0, Math.min(n, part.units - held - (floor || 0)));
+      if (can <= 0) return;
+      if (mine && lv.keepOld && lv.keepOld[pl.id]) { s.keptOld[pl.id] = held + can; return; }
+      part.units -= can;
+    }
     Object.keys(s.pools).forEach(function (id) {
       var pl = s.pools[id];
       pl.parts.forEach(function (pt) {
@@ -688,21 +703,21 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
               s.money.locked.trainsets -= fromLocked;
               s.pendingFleetCharge = (s.pendingFleetCharge || 0) + (cost - fromLocked);
               // retire Amfleet I cars as sets arrive
-              var am = pl.parts[0]; am.units = Math.max(60, am.units - whole * pt.unitsPerSet);
+              retireOld(pl, pl.parts[0], whole * pt.unitsPerSet, 60);
             }
             pt.units += whole;
             deliveries.push(whole + ' ' + pt.name);
             if (pt.id === 'nextgen' || pt.id === 'airoNec') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
-            if (pt.id === 'alc42') { var p42 = pl.parts[1]; p42.units = Math.max(10, p42.units - whole); }
+            if (pt.id === 'alc42') retireOld(pl, pl.parts[1], whole, 10);
             if (pt.costPer) chargeCapital(s, whole * pt.costPer * (1 - D.orderRules.depositShare));
-            if (pt.retires) { var rp = pl.parts.filter(function (q) { return q.id === pt.retires.part; })[0]; if (rp) rp.units = Math.max(pt.retires.floor || 0, rp.units - whole * pt.retires.per); }
-            if (pt.id === 'nextgenOpt' || pt.id === 'airoOpt') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
+            if (pt.retires) { var rp = pl.parts.filter(function (q) { return q.id === pt.retires.part; })[0]; if (rp) retireOld(pl, rp, whole * pt.retires.per, pt.retires.floor || 0); }
+            if (pt.orderKind === 'acelaOption' || pt.orderKind === 'airoOption' || pt.id === 'nextgenOpt' || pt.id === 'airoOpt') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
           }
         }
         if (pt.retireWhen) {
           var m = /(\w+)>=(\d+)/.exec(pt.retireWhen);
           var other = pl.parts.filter(function (q) { return q.id === m[1]; })[0];
-          if (other && other.units >= +m[2] && pt.units > 0) { pt.units = Math.max(0, pt.units - 1); }
+          if (other && other.units >= +m[2] && pt.units - ((s.keptOld[pl.id] && D.orderRules.keepOld[pl.id].part === pt.id) ? s.keptOld[pl.id] : 0) > 0) retireOld(pl, pt, 1, 0);
         }
       });
       var old = sum(pl.parts, function (pt) { return pt.age * partUnits(pt); }) / Math.max(1, sum(pl.parts, partUnits));
@@ -907,7 +922,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc, cost: L.ANCILLARY.expense / 4 * s.costIndex };
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
-    wfCost += acelaKeepCost;
+    wfCost += acelaKeepCost + keptOldCost(s);
     if (s.flags.restructureUntil !== undefined) {
       if (s.turn < s.flags.restructureUntil) s.eventOpCost = (s.eventOpCost || 0) + s.flags.restructureCost;
       if (s.turn === s.flags.restructureUntil) {
@@ -1355,6 +1370,26 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
 
+  // ---------- equipment orders ----------
+  // the quarterly cost of old units kept past retirement ($M)
+  function keptOldCost(s) { return sum(Object.keys(s.keptOld || {}), function (id) { return s.keptOld[id] * D.orderRules.keepOld[id].costQ; }); }
+  // an order still delivering blocks another of the same kind
+  function orderOpen(s, kind) {
+    return s.orders.some(function (o) {
+      if (o.kind !== kind) return false;
+      if (!o.parts) return true;
+      return o.parts.some(function (x) { var pt = s.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; return pt && pt.units < pt.target; });
+    });
+  }
+  function orderUnitsText(O, n) {
+    var lines = O.multi || [{ units: O.units }];
+    if (O.multi) return n * O.multi[0].units + ' coaches and ' + n * O.multi[1].units + ' sleepers';
+    return n * lines[0].units + ' ' + (O.unitWord || 'units');
+  }
+  function orderLabel(kind, n) { var O = D.orders[kind]; n = n || 1; return O.name + ': ' + orderUnitsText(O, n) + (n > 1 ? ' (' + n + ' tranches)' : ''); }
+  function orderTotal(kind, n) { var O = D.orders[kind], lines = O.multi || [{ units: O.units }]; return n * sum(lines, function (l) { return l.units; }) * O.costPer; }
+  function orderRate(n) { var R = D.orderRules; return Math.min(R.rateMax, 1 + R.rateStep * (n - 1)); }
+
   // ---------- new routes (Connects US and Corridor ID projects) ----------
   function NR() { return D.newRouteRules; }
   function projectDef(id) { return (D.newRoutes || []).filter(function (x) { return x.id === id; })[0]; }
@@ -1540,6 +1575,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
+    keptOldCost: keptOldCost, orderOpen: orderOpen, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
     projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
   };

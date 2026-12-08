@@ -35,19 +35,29 @@ RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches hav
 
 // ---------- new equipment orders ----------
 RW.data.orders = {
-  "airoOption":  {"name": "Exercise Airo options: 10 more corridor trainsets", "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
-                  "describe": "Options on the Siemens contract, built on the existing Sacramento line. Each set retires six Amfleet I cars."},
-  "alc42Option": {"name": "Exercise ALC-42 options: 25 more Chargers", "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
-                  "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet."},
-  "acelaOption": {"name": "Order 5 more NextGen Acela sets", "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
+  "airoOption":  {"name": "Airo corridor trainsets (Siemens options)", "tranche": "10 trainsets", "unitWord": "trainsets", "maxTranches": 5, "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
+                  "describe": "Options on the Siemens contract, built on the existing Sacramento line. Each set retires six Amfleet I cars, unless you keep them in service on the Fleet tab."},
+  "alc42Option": {"name": "ALC-42 Charger diesels (Siemens options)", "tranche": "25 locomotives", "unitWord": "locomotives", "maxTranches": 4, "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
+                  "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet. Each one retires a P42, unless you keep them in service on the Fleet tab."},
+  "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 3, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
                   "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
-  "ldFleet":     {"name": "Order new long-distance cars (single-level, 60 coaches and 30 sleepers)", "multi": [
+  "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "60 coaches and 30 sleepers", "maxTranches": 3, "multi": [
                     {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6},
                     {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3}],
                   "costPer": 5, "firstQ": 14, "perQ": 6,
                   "describe": "A new design to replace Superliner and Amfleet II cars. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."}
 };
-RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2}};
+RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2},
+  // each extra tranche speeds deliveries by half (a second shift on the line), up to twice the one-tranche rate
+  "rateStep": 0.5, "rateMax": 2,
+  // old equipment the player keeps in service when new units would have retired it: extra heavy maintenance
+  // per unit per quarter, $M (est: overage Amfleet I and P42 units need more shop time and scarce parts)
+  "keepOld": {
+    "amfleet1": {"part": "amfleet", "label": "Amfleet I cars", "unit": "car", "costQ": 0.04},
+    "dieselLoco": {"part": "p42", "label": "P42 Genesis locomotives", "unit": "locomotive", "costQ": 0.12},
+    "airo": {"part": "talgo", "label": "Talgo Series 8 sets", "unit": "set", "costQ": 0.8}
+  },
+  "src": ["est", "Tranche limits, faster deliveries for bigger orders and the cost of keeping retiring equipment are game estimates."]};
 RW.data.ordersSrc = {"all": ["est", "Unit prices are estimates from published contract totals that include spares and maintenance (Airo, about $7.3B for 83 sets; NextGen Acela, $2.45B for 28 sets with facilities; ALC-42). Lead times follow those programs' order-to-delivery gaps"]};
 
 // ---------- fleet life extension ----------

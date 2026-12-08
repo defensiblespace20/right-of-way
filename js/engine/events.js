@@ -545,23 +545,27 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // equipment orders: it = { type: 'order', kind }
   RW.initiatives.order = { name: 'Order new equipment', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Exercise options or place a new order. A 10% deposit is due now from capital money; the rest is paid as units arrive.',
+    describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate. Once an order is delivered you can place another.',
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind], rules = RW.data.orderRules;
-      if (!O || s.orders.some(function (o) { return o.kind === it.kind; })) return;
+      if (!O || E().orderOpen(s, it.kind)) return;
+      var n = E().clamp(Math.round(+it.tranches || 1), 1, O.maxTranches || 1), k = E().orderRate(n);
+      var seq = s.orders.filter(function (o) { return o.kind === it.kind; }).length;
       var lines = O.multi || [{ pool: O.pool, part: O.part, units: O.units, perQ: O.perQ }];
-      var total = 0;
+      var total = 0, parts = [];
       lines.forEach(function (ln) {
         var pt = E().clone(ln.part);
-        pt.units = 0; pt.target = ln.units; pt.perQuarter = ln.perQ; pt.startTurn = s.turn + O.firstQ; pt.age = 0; pt.avail0 = pt.avail;
-        pt.costPer = O.costPer; if (O.retires) pt.retires = O.retires;
+        if (seq) { pt.id += '-' + (seq + 1); pt.name += ' (order ' + (seq + 1) + ')'; }
+        pt.units = 0; pt.target = ln.units * n; pt.perQuarter = ln.perQ * k; pt.startTurn = s.turn + O.firstQ; pt.age = 0; pt.avail0 = pt.avail;
+        pt.costPer = O.costPer; pt.orderKind = it.kind; if (O.retires) pt.retires = O.retires;
         s.pools[ln.pool].parts.push(pt);
-        total += ln.units * O.costPer;
+        parts.push({ pool: ln.pool, id: pt.id });
+        total += ln.units * n * O.costPer;
       });
       E().chargeCapital(s, total * rules.depositShare);
-      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + O.firstQ, total: total });
+      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + O.firstQ, total: total, tranches: n, parts: parts });
       Object.keys(rules.meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + rules.meters[k]; else s.meters[k] = E().clamp(s.meters[k] + rules.meters[k], 0, 100); });
-      R.notes.push('Ordered: ' + O.name + ' ($' + Math.round(total) + 'M). First deliveries in ' + E().turnInfo(s.turn + O.firstQ).label + '.');
+      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + ' ($' + Math.round(total) + 'M). First deliveries in ' + E().turnInfo(s.turn + O.firstQ).label + '.');
     } };
   // fleet life extension: it = { type: 'lifeExt', pool }
   RW.initiatives.lifeExt = { name: 'Fleet life-extension program', pc: RW.data.lifeExt.pc, group: 'Equipment',

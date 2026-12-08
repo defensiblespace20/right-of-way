@@ -167,3 +167,6 @@ details.assistgrp > summary { cursor: pointer; }
 .nrgate em { font-style: normal; font-weight: 400; }
 .nract { margin: 6px 0; }
 .nract select { max-width: 100%; }
+
+/* equipment orders */
+#order-kind, #order-n { max-width: 100%; margin-bottom: 4px; }
