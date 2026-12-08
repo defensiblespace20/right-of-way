@@ -9,7 +9,7 @@
 //   spender   enhanced service everywhere, fares down, every program it can afford
 //   careless  raises fares 20%, hires no one, defers overhauls
 //   assisted  first choice on every card, with every assist on (env ASSISTS=yield,inventory,... to pick some)
-// Env DIFF=relaxed|standard|hard sets the difficulty for every strategy.
+// Env DIFF=relaxed|standard|hard sets the difficulty for every strategy. ENDLESS=60 plays endless mode up to 60 quarters.
 var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
@@ -104,8 +104,9 @@ var BOTS = { operator: operator, austerity: austerity, spender: spender, careles
 var SEEN = {};
 function play(seed, strat) {
   var as = {}; if (strat === 'assisted') (process.env.ASSISTS || 'yield,inventory,crews,maint').split(',').forEach(function (k) { as[k] = 1; });
-  var s = E.newGame(seed, { difficulty: process.env.DIFF, assists: as });
-  while (!s.over) {
+  var s = E.newGame(seed, { difficulty: process.env.DIFF, assists: as, endless: !!process.env.ENDLESS });
+  var maxQ = +(process.env.ENDLESS || 0) || 999;
+  while (!s.over && s.turn < maxQ) {
     var lv = E.clone(s.levers);
     lv.initiatives = [];
     s.inbox.forEach(function (e) { var k = e.choices.length; e.choice = strat === 'random' ? Math.floor(E.rand(s) * k) : 0;
@@ -117,6 +118,7 @@ function play(seed, strat) {
     if (errs.length) { console.log('stuck', strat, seed, errs); s.over = { reason: 'stuck' }; break; }
     s = E.resolveTurn(s, lv);
   }
+  if (!s.over) s.over = { reason: 'survived' + s.turn };
   return s;
 }
 

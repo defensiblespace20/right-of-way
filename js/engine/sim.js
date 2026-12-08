@@ -90,6 +90,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       safety: p.safetyStart,
       bc: DF.bcStart,
       difficulty: dif,
+      endless: !!opts.endless,
       assists: clone(opts.assists || {}),
       assistsUsed: {},
       pc: 20,
@@ -986,7 +987,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (s.labor.status === 'settled' && s.turn < s.labor.settledTurn + D.labor.contractQ) s.costIndex *= 1 + p.workforce.laborShareOfCost * (s.labor.wage - D.labor.baseWage) / 4;
 
     // trend, prices and inflation
-    s.demandIndex *= Math.pow(1 + p.trendGrowthAnnual, 0.25) * (1 + shockSum(s, 'trend', null));
+    // past the first five years (endless mode only) the post-pandemic rebound fades toward long-run growth
+    var past = Math.max(0, s.turn + 1 - D.scenario.turns), g = p.trendGrowthLongRun + (p.trendGrowthAnnual - p.trendGrowthLongRun) * Math.pow(0.5, past / 4 / p.trendFadeHalfLifeYears);
+    s.demandIndex *= Math.pow(1 + g, 0.25) * (1 + shockSum(s, 'trend', null));
     s.costIndex *= Math.pow(1 + p.costInflationAnnual, 0.25);
     s.fareIndex *= Math.pow(1 + p.fareIndexAnnual, 0.25);
 
@@ -1055,7 +1058,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (s.info.fq === 2 && s.turn > 0) { /* new calendar year: nothing */ }
     if (info.fq === 1) boardReview(s, R);              // end of Q1: annual results land
     if (info.fq === 4) newFiscalYear(s, R);           // after Q4: plan for the next FY
-    if (!s.over && s.turn >= D.scenario.turns) endOfTerm(s);
+    if (!s.over && !s.endless && s.turn >= D.scenario.turns) endOfTerm(s);
+    if (!s.over && s.endless && s.turn > 0 && s.turn % D.scenario.turns === 0) termMilestone(s, R);
     if (!s.over) { stream('deck'); RW.events.queueScheduled(s); RW.events.drawRandom(s); }
     return s;
   }
@@ -1078,6 +1082,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (lab.status === 'closed' && s.turn >= L.openTurn) {
       lab.status = 'open'; lab.ask = L.unionAsk; lab.quarters = 0; lab.openedTurn = s.turn;
       R.notes.push('Contract talks with the operating and shop crafts opened. The unions want ' + (100 * L.unionAsk).toFixed(1) + '% a year.');
+      return;
+    }
+    if (lab.status === 'settled' && s.turn >= lab.settledTurn + L.contractQ) {
+      lab.status = 'open'; lab.ask = L.unionAsk; lab.quarters = 0; lab.openedTurn = s.turn;
+      R.notes.push('The five-year labor contract expired and talks reopened. The unions want ' + (100 * L.unionAsk).toFixed(1) + '% a year.');
       return;
     }
     if (lab.status !== 'open') return;
@@ -1289,6 +1298,30 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.fyAcc = { riders: 0, result: 0, otpRiders: 0, quarters: 0 };
     RW.events.newFiscalYearFunding(s);
   }
+  // Endless mode: every five years the board would have reviewed the contract. Nothing ends; the review is noted,
+  // with a snapshot of the report card, so the player can see how each term went.
+  function termMilestone(s, R) {
+    var n = s.turn / D.scenario.turns, ok = s.bc >= difficultyOf(s).renew;
+    s.terms = s.terms || [];
+    s.terms.push({ n: n, turn: s.turn, bc: s.bc, renewed: ok, card: reportCard(s) });
+    s.pendingTerm = { id: 'termReview', kind: 'info', title: 'End of term ' + n,
+      body: 'You have served ' + (5 * n) + ' years. With board confidence at ' + s.bc.toFixed(0) + ', a standard game would ' + (ok ? 'have renewed your contract here.' : 'have ended here without renewal.') + ' In endless mode you carry on until the board fires you, Congress takes over, or you retire. The term\'s report card is on the History tab.', choices: [{ label: 'Noted', detail: 'Keep going.' }], ctx: {} };
+  }
+  // A player in endless mode can step down at any time and see the report card.
+  function retire(s) {
+    s = clone(s);
+    s.over = { reason: 'retired', text: 'You retired after ' + s.turn + ' quarters (' + (s.turn / 4).toFixed(1).replace(/\.0$/, '') + ' years) as President and CEO, with board confidence at ' + s.bc.toFixed(0) + '.' };
+    return s;
+  }
+  // After a renewed standard game, keep playing in endless mode.
+  function continueEndless(s) {
+    s = clone(s);
+    if (!s.over || s.over.reason !== 'renewed') return s;
+    s.over = null; s.endless = true;
+    s.terms = [{ n: 1, turn: s.turn, bc: s.bc, renewed: true, card: reportCard(s) }];
+    RW.events.queueScheduled(s); RW.events.drawRandom(s);
+    return s;
+  }
   function endOfTerm(s) {
     var renewed = s.bc >= difficultyOf(s).renew;
     s.over = { reason: renewed ? 'renewed' : 'notRenewed', text: renewed ? 'The board renewed your contract.' : 'The board thanked you for your service and chose not to renew.' };
@@ -1321,7 +1354,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    difficultyOf: difficultyOf, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
+    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
   };
 })(RW);
 

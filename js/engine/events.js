@@ -64,7 +64,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { bc: -2, flags: { restructure: 'none' } }
     ] });
 
-  sched({ id: 'grantRequest', turns: [0, 4, 8, 12, 16], card: function (s) { var fy = E().turnInfo(s.turn).fy + 1; return {
+  sched({ id: 'grantRequest', turns: [0], every: 4, card: function (s) { var fy = E().turnInfo(s.turn).fy + 1; return {
     title: 'The FY' + String(fy).slice(2) + ' grant and legislative request',
     body: 'Each February Amtrak sends Congress its request. The ask sets expectations with appropriators and the board. Grants under the CR now run $' + s.grants.nec + 'M NEC and $' + s.grants.nn + 'M National Network a year.',
     choices: [
@@ -376,13 +376,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function queueScheduled(s) {
     Object.keys(SCHED).forEach(function (id) {
       var d = SCHED[id];
-      if (d.turns && d.turns.indexOf(s.turn) >= 0) {
+      if ((d.turns && d.turns.indexOf(s.turn) >= 0) || (d.every && s.turn > 0 && s.turn % d.every === 0 && (!d.turns || d.turns.indexOf(s.turn) < 0))) {
         var ctx = d.setup ? d.setup(s) : {};
         s.inbox.push(inst(d, s, ctx));
       }
     });
     if (s.pendingReview) { s.inbox.push(s.pendingReview); s.pendingReview = null; }
     if (s.pendingFunding) { s.inbox.push(s.pendingFunding); s.pendingFunding = null; }
+    if (s.pendingTerm) { s.inbox.push(s.pendingTerm); s.pendingTerm = null; }
   }
   function drawRandom(s) {
     var fq = E().turnInfo(s.turn).fq;
@@ -416,7 +417,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // ---------- system cards: board review and new fiscal year funding ----------
   var SYS = {
     boardReview: { effects: [function (s, ctx) { return { bc: ctx.bc }; }] },
-    funding: { effects: [function (s, ctx) { return { grants: { nec: ctx.nec, nn: ctx.nn, basis: ctx.basis }, iijaAdd: 0 }; }] }
+    funding: { effects: [function (s, ctx) { return { grants: { nec: ctx.nec, nn: ctx.nn, basis: ctx.basis }, iijaAdd: 0 }; }] },
+    termReview: { effects: [{}] }
   };
 
   function newFiscalYearFunding(s) {

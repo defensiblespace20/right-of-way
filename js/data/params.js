@@ -8,6 +8,8 @@ RW.data.params = {
   "planResultSeason": [-11, 25, 6, -20],         // $M added to each quarter's share of the board's result plan so its seasonal shape matches the model's (costs do not follow riders through the year); sums to zero. Game balance, measured from default play
   "startLagYears": 0.83,                         // FY26 midpoint (April 2026) to the middle of the first quarter played (February 2027)
   "trendGrowthAnnual": 0.035,                    // underlying demand growth
+  "trendGrowthLongRun": 0.01,                    // endless mode: growth fades to this after the first five years (est: long-run intercity travel growth)
+  "trendFadeHalfLifeYears": 3,
   "costInflationAnnual": 0.03,                   // labor and materials
   "fareIndexAnnual": 0.025,                      // baseline fare path; the fare lever is relative to this
   "fixedCostShare": 0.35,                        // route cost that does not vary with train-miles

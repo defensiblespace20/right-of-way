@@ -3,7 +3,7 @@
 var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.quickStart = [
-  "You are Amtrak's new permanent President and CEO from January 2027. The game runs 20 quarters, to the end of March 2032. Each quarter you set your levers, decide what is in the inbox and press End quarter/advance game.",
+  "You are Amtrak's new permanent President and CEO from January 2027. A standard game runs 20 quarters, to the end of March 2032; endless mode, chosen on the start page, has no end date. Each quarter you set your levers, decide what is in the inbox and press End quarter/advance game.",
   "The board decides your fate. On Standard difficulty, board confidence starts at 60 and the board renews your contract if it is 60 or higher at the end (Relaxed and Hard move those numbers). Two straight quarters below 25 and you are fired; two straight quarters with negative working capital and Congress takes over.",
   "The board judges you against a plan: riders, the adjusted operating result and customer on-time performance. Each October it reviews the year and sets a tougher plan for the next one.",
   "Nothing you do is free. Money comes in colors that cannot be mixed, political capital is limited, and most of your trains run on someone else's track.",
@@ -48,6 +48,8 @@ RW.data.faq = [
     a: 'Each October the board reviews the fiscal year and sets the next plan from what you actually delivered: riders 3% higher, a result $50M better, and OTP one point higher (at least 76%). Relaxed asks for 2%, $30M and 74%; Hard for 3.5%, $60M and 77%. A great year raises the bar.' },
   { q: 'What do the assists do?',
     a: 'Auto yield management moves each route\'s fare up to 5 points a quarter: up where the forecast load is above 85%, down where it is below 50%, between −10% and +15%; long-distance sleeper fares move the same way. Auto inventory management tries one car more or one car fewer on each route and keeps the change only if the forecast says the route\'s result improves without taking cars from another route. Auto crew hiring replaces attrition and closes half of any gap the staff will have once trainees qualify. Auto maintenance runs high overhauls on pools below condition 90 and normal ones elsewhere. Each acts on next quarter\'s forecast, so it cannot see this quarter\'s luck. The Assists panel on the Timetable and Fleet tabs lists every change they will make this quarter before you end it; change any input yourself (or press Undo) and the assist leaves that one alone for the quarter. The end-of-game report lists the assists you used.' },
+  { q: 'How does endless mode work?',
+    a: 'Choose Endless on the start page, or accept a second term when the board renews you at the end of a standard game. There are no contract reviews: you play until two quarters of board confidence below 25 get you fired, Congress takes over, or you retire from the Briefing tab. Every five years an end-of-term card shows whether a standard game would have renewed you, and the History tab keeps a report card for each term. Grant requests, budgets and labor contracts keep coming around, and the post-pandemic ridership boom fades toward about 1% growth a year after the first term, so the board\'s rising plan gets harder to meet the longer you stay.' },
   { q: 'What changes with difficulty?',
     a: 'Relaxed starts board confidence at 62, renews at 58, and sets a plan that starts lower and rises more gently. Hard starts at 57, renews at 63, drifts toward 53 and climbs faster. The railroad, the events and the luck are the same. Difficulty is chosen for a new game on the start page.' },
   { q: 'I added cars and lost money. Why?',
@@ -77,3 +79,10 @@ RW.data.faq = [
   { q: 'Is this an official Amtrak game?',
     a: 'No. Right of Way is an unofficial fan simulation, not affiliated with or endorsed by Amtrak. People in it are fictional or named only by their role.' }
 ];
+
+// What's new: shown on the start page and, until dismissed, as a bar above each tab. Change the id to show a new note.
+RW.data.news = {
+  id: 'endless-2026-12',
+  title: 'New: endless mode',
+  text: 'Play past the five-year contract for as long as the board keeps you. Choose Endless under Options for a new game, or accept a second term when the board renews you at the end of a standard game.'
+};

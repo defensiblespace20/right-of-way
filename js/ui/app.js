@@ -14,12 +14,14 @@
   function pct(x, d) { return (x * 100).toFixed(d === undefined ? 0 : d) + '%'; }
   function sgn(x, d) { var v = x.toFixed(d === undefined ? 1 : d); return (x > 0 ? '+' : x < 0 ? '−' : '') + v.replace('-', ''); }
   function cls(x) { return x > 0 ? 'good' : x < 0 ? 'bad' : ''; }
+  var ENDNAME = { fired: 'Fired', takeover: 'Federal takeover', renewed: 'Contract renewed', notRenewed: 'Not renewed', retired: 'Retired' };
+  function qLabel(s) { return 'quarter ' + (s.turn + 1) + (s.endless ? ' (endless)' : ' of 20'); }
   var LINE = { NEC: 'Northeast Corridor', SS: 'State-supported', LD: 'Long distance' };
 
   // ---------- save and load ----------
   // assists rewrite their levers from the start-of-quarter levers and the forecast, so running them again is harmless
   function assistRun(full) { if (state && !state.over && A.any(state)) A.apply(state, lv, { light: !full }); }
-  function prefs() { try { var x = JSON.parse(localStorage.getItem(PREFS_KEY)); if (x) return { difficulty: x.difficulty || 'standard', assists: x.assists || {} }; } catch (e) { } return { difficulty: 'standard', assists: {} }; }
+  function prefs() { try { var x = JSON.parse(localStorage.getItem(PREFS_KEY)); if (x) return { difficulty: x.difficulty || 'standard', assists: x.assists || {}, endless: !!x.endless }; } catch (e) { } return { difficulty: 'standard', assists: {}, endless: false }; }
   function savePrefs(x) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(x)); } catch (e) { } }
   function save() { assistRun(); try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
   function load() {
@@ -29,7 +31,7 @@
   function randomSeed() { return String(Math.floor(Math.random() * 900000) + 100000); }
   function newGame(seed) {
     var pf = prefs();
-    state = E.newGame(seed || randomSeed(), { difficulty: pf.difficulty, assists: pf.assists });
+    state = E.newGame(seed || randomSeed(), { difficulty: pf.difficulty, assists: pf.assists, endless: pf.endless });
     lv = E.clone(state.levers);
     assistRun(true);
     tab = 'briefing'; showStart(false); save(); render();
@@ -44,10 +46,11 @@
   function renderStart() {
     var has = !!state, out = '<div class="startwrap"><h1>Right of Way</h1><p class="lede">Run Amtrak, one quarter at a time.</p>';
     out += '<p>You are Amtrak\'s new permanent President and CEO. The board hired you in January 2027, the federal infrastructure law\'s advance money has run out, and Amtrak is running on a continuing resolution. You have 20 quarters to win the board\'s confidence.</p>';
+    if (D.news) out += '<div class="startnews"><span class="newstag">New</span> <strong>' + esc(newsHead()) + '.</strong> ' + esc(D.news.text) + '</div>';
     out += '<div class="startopts">';
     if (has) {
-      var g = state.over ? 'Your last game has ended (' + esc({ fired: 'fired', takeover: 'federal takeover', renewed: 'contract renewed', notRenewed: 'not renewed' }[state.over.reason] || 'over') + '). See how it went.'
-        : state.info.label + ', quarter ' + (state.turn + 1) + ' of 20 · board confidence ' + state.bc.toFixed(0) + ' · ' + E.difficultyOf(state).name + ' · seed ' + esc(state.seed);
+      var g = state.over ? 'Your last game has ended (' + esc((ENDNAME[state.over.reason] || 'over').toLowerCase()) + '). See how it went.'
+        : state.info.label + ', ' + qLabel(state) + ' · board confidence ' + state.bc.toFixed(0) + ' · ' + E.difficultyOf(state).name + ' · seed ' + esc(state.seed);
       out += '<div class="startopt"><button class="primary" id="st-resume">' + (state.over ? 'View the last game' : 'Resume your game') + '</button><span class="small muted">' + g + '</span></div>';
     }
     out += '<div class="startopt"><button' + (has ? '' : ' class="primary"') + ' id="st-random">New game</button><span class="small muted">A random seed.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
@@ -56,6 +59,7 @@
     out += '<div class="startopt gameopts"><div><strong>Options for a new game</strong> <span class="small muted">Saved for next time. Assists can also be switched on or off during a game, on the Timetable and Fleet tabs.</span></div>';
     out += '<div class="optrow"><span>Difficulty</span>' + Object.keys(D.difficulty).map(function (k) { return '<label title="' + esc(D.difficulty[k].describe) + '"><input type="radio" name="st-diff" value="' + k + '"' + (pf.difficulty === k ? ' checked' : '') + '> ' + D.difficulty[k].name + '</label>'; }).join('') + '</div>';
     out += '<div class="small muted" id="st-diffdesc">' + esc((D.difficulty[pf.difficulty] || D.difficulty.standard).describe) + '</div>';
+    out += '<div class="optrow"><span>Length</span><label title="Five years, then the board decides on your contract"><input type="radio" name="st-len" value="term"' + (pf.endless ? '' : ' checked') + '> One term (20 quarters)</label><label title="No contract review: play until the board fires you, Congress takes over, or you retire"><input type="radio" name="st-len" value="endless"' + (pf.endless ? ' checked' : '') + '> Endless</label></div>';
     out += '<div class="optrow"><span>Assists</span>' + A.list.map(function (a) { return '<label title="' + esc(a.describe) + '"><input type="checkbox" data-stassist="' + a.id + '"' + (pf.assists[a.id] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div></div>';
     out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Thirteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
     out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
@@ -69,6 +73,7 @@
     $('#st-seed').onkeydown = function (e) { if (e.key === 'Enter') $('#st-seeded').click(); };
     $('#st-tour').onclick = function () { if (!state) newGame(randomSeed()); else { showStart(false); render(); } startTour(); };
     document.querySelectorAll('[name="st-diff"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.difficulty = el.value; savePrefs(x); $('#st-diffdesc').textContent = D.difficulty[el.value].describe; }; });
+    document.querySelectorAll('[name="st-len"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.endless = el.value === 'endless'; savePrefs(x); }; });
     document.querySelectorAll('[data-stassist]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.assists[el.dataset.stassist] = el.checked ? 1 : 0; savePrefs(x); }; });
     bindContact('sc');
     $('#st-contact').onclick = function () { var b = $('#st-contactbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
@@ -78,7 +83,7 @@
   // ---------- top bar ----------
   function renderTop() {
     var s = state, h = s.last;
-    $('#when').textContent = s.over ? 'Tenure over' : s.info.label + ' (' + s.info.months + ') · quarter ' + (s.turn + 1) + ' of 20 · seed ' + s.seed;
+    $('#when').textContent = s.over ? 'Tenure over' : s.info.label + ' (' + s.info.months + ') · ' + qLabel(s) + ' · seed ' + s.seed;
     var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
     var v = [
@@ -136,20 +141,29 @@
     out += '<h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div>';
     return out;
   };
+  // ---------- what's new ----------
+  var NEWS_KEY = 'rightOfWay.newsSeen';
+  function newsSeen() { try { return localStorage.getItem(NEWS_KEY) === (D.news && D.news.id); } catch (e) { return false; } }
+  function newsHead() { var h = D.news.title.replace(/^New: /, ''); return h.charAt(0).toUpperCase() + h.slice(1); }
+  function newsBar() {
+    if (!D.news || newsSeen()) return '';
+    return '<div class="newsbar"><span class="newstag">New</span> <strong>' + esc(newsHead()) + '.</strong> ' + esc(D.news.text) + ' <button class="ghost small" id="news-close">Got it</button></div>';
+  }
   function render() {
     renderTop();
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
-    $('#main').innerHTML = tipBanner() + (state.over && tab === 'briefing' ? viewEnd() : VIEWS[tab]());
+    $('#main').innerHTML = newsBar() + tipBanner() + (state.over && tab === 'briefing' ? viewEnd() : VIEWS[tab]());
     bind();
     document.querySelectorAll('[data-tour-start]').forEach(function (b) { b.addEventListener('click', startTour); });
     if (tourStep >= 0) setTimeout(function () { showTour(false); }, 0);
+    var nc = $('#news-close'); if (nc) nc.addEventListener('click', function () { try { localStorage.setItem(NEWS_KEY, D.news.id); } catch (e) {} render(); });
     var tb = $('#tip-close'), ta = $('#tip-all');
     if (tb) tb.addEventListener('click', function () { tipsSeen[tab] = 1; saveTips(); render(); });
     if (ta) ta.addEventListener('click', function () { tipsSeen.all = 1; saveTips(); render(); });
   }
 
   VIEWS.briefing = function () {
-    var s = state, h = s.last, out = briefAssists();
+    var s = state, h = s.last, out = briefEndless() + briefAssists();
     out += '<div class="grid"><div>';
     // crises
     var active = Object.keys(s.crises).filter(function (k) { return s.crises[k]; });
@@ -254,6 +268,13 @@
     var i = key.indexOf(':'), k = key.slice(0, i), id = key.slice(i + 1);
     if (k === 'hiring' || k === 'overhaul') return { obj: lv[k], base: state.levers[k], f: id };
     return { obj: lv.routes[id], base: state.levers.routes[id], f: k };
+  }
+  var retireArmed = false;
+  function briefEndless() {
+    var s = state; if (!s.endless || s.over) return '';
+    var terms = (s.terms || []).length;
+    return '<div class="assistbrief">Endless mode: ' + s.turn + ' quarters served' + (terms ? ', ' + terms + ' term' + (terms > 1 ? 's' : '') + ' complete' : '') + '. ' +
+      (retireArmed ? '<strong>Retire now and end the game?</strong> <button class="primary small" id="btn-retire">Yes, retire</button> <button class="ghost small" id="btn-retire-no">Keep going</button>' : '<button class="ghost small" id="btn-retire">Retire…</button> <span class="small muted">Step down whenever you like and see your report card.</span>') + '</div>';
   }
   function briefAssists() {
     var s = state; if (!A.any(s) || s.over) return '';
@@ -569,7 +590,13 @@
     s.history.forEach(function (h) {
       out += '<tr><td>' + h.label + '</td><td>' + riders(h.riders) + '</td><td>' + h.otp.toFixed(1) + '%</td><td>' + h.lines.NEC.otp.toFixed(0) + '</td><td>' + h.lines.SS.otp.toFixed(0) + '</td><td>' + h.lines.LD.otp.toFixed(0) + '</td><td>' + M(h.result) + '</td><td>' + M(h.plan.result) + '</td><td>' + M(h.capital.total) + '</td><td>' + h.sogr.toFixed(1) + '</td><td>' + h.bc.toFixed(0) + '</td></tr>';
     });
-    out += '</table></div><h2>Decisions</h2><ul class="notes">' + s.log.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
+    out += '</table></div>';
+    if (s.terms && s.terms.length) {
+      out += '<h2>Report card at the end of each term</h2><div class="card"><table><tr><th>Area</th>' + s.terms.map(function (t) { return '<th>Term ' + t.n + ' (' + E.turnInfo(t.turn - 1).label + ')</th>'; }).join('') + '</tr>';
+      s.terms[0].card.forEach(function (g, i) { out += '<tr><td>' + g.name + '</td>' + s.terms.map(function (t) { var x = t.card[i]; return '<td>' + (x ? x.value + ' <span class="grade">' + x.grade + '</span>' : '') + '</td>'; }).join('') + '</tr>'; });
+      out += '<tr><td>Board confidence</td>' + s.terms.map(function (t) { return '<td>' + t.bc.toFixed(0) + (t.renewed ? ' <span class="small good">would renew</span>' : ' <span class="small bad">would not renew</span>') + '</td>'; }).join('') + '</tr></table></div>';
+    }
+    out += '<h2>Decisions</h2><ul class="notes">' + s.log.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
     return out;
   };
 
@@ -602,7 +629,7 @@
       var ctx = '';
       if (state && el('ctx') && el('ctx').checked) {
         var on = A.list.filter(function (a) { return A.on(state, a.id); }).map(function (a) { return a.short; });
-        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (quarter ' + (state.turn + 1) + ' of 20)') + ', difficulty ' + E.difficultyOf(state).name + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.';
+        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (' + qLabel(state) + ')') + ', difficulty ' + E.difficultyOf(state).name + (state.endless ? ', endless mode' : '') + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.';
       }
       var topic = el('topic').value, name = el('name').value.trim(), C = D.contact, url, body, headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
       if (C.provider === 'formspree') { url = 'https://formspree.io/f/' + encodeURIComponent(C.key); body = { _subject: 'Right of Way: ' + topic, name: name, email: email, topic: topic, message: msg + ctx }; }
@@ -628,11 +655,13 @@
   };
 
   function viewEnd() {
-    var s = state, out = '<h2>' + ({ fired: 'Fired', takeover: 'Federal takeover', renewed: 'Contract renewed', notRenewed: 'Not renewed' }[s.over.reason]) + '</h2><p>' + esc(s.over.text) + '</p>';
+    var s = state, out = '<h2>' + (ENDNAME[s.over.reason] || 'Game over') + '</h2><p>' + esc(s.over.text) + '</p>';
+    if (s.endless) out += '<p><strong>Endless mode:</strong> ' + s.turn + ' quarters served (' + (s.turn / 4).toFixed(1).replace(/\.0$/, '') + ' years), to ' + E.turnInfo(s.turn - 1).label + '.</p>';
+    if (s.over.reason === 'renewed') out += '<p><button class="primary" id="btn-endless">Accept a second term and keep playing (endless mode)</button> <span class="small muted">No more contract reviews: you play on until the board fires you, Congress takes over, or you retire.</span></p>';
     out += '<h3>Legacy report card</h3><div class="card"><table><tr><th>Area</th><th>Where you left it</th><th>Grade</th></tr>';
     E.reportCard(s).forEach(function (g) { out += '<tr><td>' + g.name + '</td><td>' + g.value + '</td><td><span class="grade">' + g.grade + '</span></td></tr>'; });
     var used = A.list.filter(function (a) { return s.assistsUsed && s.assistsUsed[a.id]; }).map(function (a) { return a.short; });
-    out += '</table><p class="small">Difficulty: ' + E.difficultyOf(s).name + '. Assists used: ' + (used.length ? esc(used.join(', ')) : 'none') + '. Seed ' + esc(s.seed) + '.</p></div><p><button class="primary" id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
+    out += '</table><p class="small">Difficulty: ' + E.difficultyOf(s).name + '. Assists used: ' + (used.length ? esc(used.join(', ')) : 'none') + (s.endless ? '. Endless mode' : '') + '. Seed ' + esc(s.seed) + '.</p></div><p><button' + (s.over.reason === 'renewed' ? '' : ' class="primary"') + ' id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
     return out;
   }
 
@@ -780,6 +809,9 @@
     main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
     bindContact('ct');
     main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
+    var ce = $('#btn-endless'); if (ce) ce.addEventListener('click', function () { state = E.continueEndless(state); lv = E.clone(state.levers); lv.initiatives = []; lv.mine = {}; assistRun(true); tab = 'briefing'; save(); render(); window.scrollTo(0, 0); });
+    var rt = $('#btn-retire'); if (rt) rt.addEventListener('click', function () { if (!retireArmed) { retireArmed = true; render(); return; } retireArmed = false; state = E.retire(state); tab = 'briefing'; save(); render(); window.scrollTo(0, 0); });
+    var rc = $('#btn-retire-no'); if (rc) rc.addEventListener('click', function () { retireArmed = false; render(); });
     var again = $('#btn-again'); if (again) again.addEventListener('click', function () { showStart(true); });
   }
 

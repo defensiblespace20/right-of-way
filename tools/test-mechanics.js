@@ -224,6 +224,27 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('A pool is short exactly when its spare count is negative', (b.spare < 0) === (b.cover < 1));
 })();
 
+// --- endless mode ---
+(function () {
+  function play(s, n) { for (var i = 0; i < n && !s.over; i++) { var lv = E.clone(s.levers); lv.initiatives = []; s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, lv); } return s; }
+  var en = play(E.newGame('endless', { endless: true }), 21);
+  check('Endless mode plays past 20 quarters', !en.over && en.turn === 21, 'turn ' + en.turn);
+  check('Endless mode notes the end of the first term', en.terms && en.terms.length === 1 && en.terms[0].card.length > 0);
+  var st = play(E.newGame('endless'), 20);
+  check('A standard game still ends after 20 quarters', !!st.over && st.turn === 20);
+  var en2 = play(E.newGame('endless', { endless: true }), 20);
+  check('The term review card reaches the inbox', en2.inbox.some(function (e) { return e.id === 'termReview'; }));
+  check('Grant requests keep coming every year', en2.inbox.some(function (e) { return e.id === 'grantRequest'; }));
+  var rt = E.retire(en);
+  check('Retiring ends the game', rt.over && rt.over.reason === 'retired' && !en.over);
+  var fake = E.clone(st); fake.over = { reason: 'renewed', text: '' };
+  var ce = E.continueEndless(fake);
+  check('A renewed game can carry on in endless mode', !ce.over && ce.endless && ce.inbox.length > 0);
+  var lab = E.clone(en); lab.labor = { status: 'settled', wage: 0.03, rules: 'none', settledTurn: lab.turn - 20 };
+  var after = play(lab, 1);
+  check('An expired labor contract reopens talks', after.labor.status === 'open');
+})();
+
 // --- assists and difficulty ---
 (function () {
   var A = RW.assists, s = E.newGame('assist', { assists: { yield: 1, inventory: 1, crews: 1, maint: 1 } });
