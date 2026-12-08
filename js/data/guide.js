@@ -35,6 +35,8 @@ RW.data.tour = [
     text: 'Freight railroads own most of the track outside the Northeast and cause much of the delay. Incentive payments buy better dispatching; an STB complaint is slower and sours the relationship. States pay for their own routes under Section 209.' },
   { tab: 'initiatives', target: 'h2:Initiatives this quarter', title: 'Initiatives',
     text: 'One-off moves: track capacity deals, equipment orders, executive hires, marketing programs and route changes. Each takes a slot, many cost political capital, and some take quarters to pay off or may fail. Queue them here; they take effect when the quarter ends.' },
+  { tab: 'newroutes', target: 'h2:New routes', title: 'New routes',
+    text: 'Sixteen real projects from Amtrak Connects US and the FRA Corridor ID program, each where it stood in January 2027. A route opens once it has a service plan, a host deal and construction money, and construction is done. Sponsors move slowly on their own; you can pay for a plan, negotiate with the track owner or back a funding bid.' },
   { tab: 'briefing', target: '#btn-end', title: 'End the quarter and advance',
     text: 'When the inbox is decided and your levers are set, press End quarter/advance game, top right, to play out the quarter and move to the next one. The History tab keeps every result and decision. Small, steady improvements against the plan win more often than big gambles. Good luck.' }
 ];
@@ -50,6 +52,8 @@ RW.data.faq = [
     a: 'Auto yield management moves each route\'s fare up to 5 points a quarter: up where the forecast load is above 85%, down where it is below 50%, between −10% and +15%; long-distance sleeper fares move the same way. Auto inventory management tries one car more or one car fewer on each route and keeps the change only if the forecast says the route\'s result improves without taking cars from another route. Auto crew hiring replaces attrition and closes half of any gap the staff will have once trainees qualify. Auto maintenance runs high overhauls on pools below condition 90 and normal ones elsewhere. Each acts on next quarter\'s forecast, so it cannot see this quarter\'s luck. The Assists panel on the Timetable and Fleet tabs lists every change they will make this quarter before you end it; change any input yourself (or press Undo) and the assist leaves that one alone for the quarter. The end-of-game report lists the assists you used.' },
   { q: 'How does endless mode work?',
     a: 'Choose Endless on the start page, or accept a second term when the board renews you at the end of a standard game. There are no contract reviews: you play until two quarters of board confidence below 25 get you fired, Congress takes over, or you retire from the Briefing tab. Every five years an end-of-term card shows whether a standard game would have renewed you, and the History tab keeps a report card for each term. Grant requests, budgets and labor contracts keep coming around, and the post-pandemic ridership boom fades toward about 1% growth a year after the first term, so the board\'s rising plan gets harder to meet the longer you stay.' },
+  { q: 'How do new routes work?',
+    a: 'The New routes tab lists 16 projects from Amtrak Connects US (2021) and the FRA Corridor ID program, starting from their real status in January 2027: two already under construction (Christiansburg in late 2027, the Inland Route around 2030), others funded but waiting on a host railroad, and the rest still being planned. Each needs a finished service plan, an agreement with the railroad that owns the track and construction money; then it takes its construction time to open. Sponsors make slow progress on their own. You can pay for a service plan (certain, three quarters), open host talks (odds depend on the owner and your relationship, better if you offer money for track work) or back a funding bid (better with good USDOT, appropriator and state relations, or an Amtrak share). Corridor ID starts paused, as it was in late 2026, which slows plans and grants until FRA restarts it. New state routes are paid for by their states under Section 209; the North Coast Hiawatha and the daily Cardinal and Sunset Limited are Amtrak\'s to pay for and need cars from your own pools. Riders build over about a year and a half after opening.' },
   { q: 'What changes with difficulty?',
     a: 'Relaxed starts board confidence at 62, renews at 58, and sets a plan that starts lower and rises more gently. Hard starts at 57, renews at 63, drifts toward 53 and climbs faster. The railroad, the events and the luck are the same. Difficulty is chosen for a new game on the start page.' },
   { q: 'I added cars and lost money. Why?',
@@ -82,7 +86,7 @@ RW.data.faq = [
 
 // What's new: shown on the start page and, until dismissed, as a bar above each tab. Change the id to show a new note.
 RW.data.news = {
-  id: 'endless-2026-12',
-  title: 'New: endless mode',
-  text: 'Play past the five-year contract for as long as the board keeps you. Choose Endless under Options for a new game, or accept a second term when the board renews you at the end of a standard game.'
+  id: 'newroutes-2026-12',
+  title: 'New: new routes',
+  text: 'Build Amtrak Connects US routes, from Chicago to the Quad Cities to the North Coast Hiawatha, starting from where each project really stood in January 2027. See the New routes tab. Endless mode is also new this month.'
 };

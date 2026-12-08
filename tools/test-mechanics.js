@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -277,6 +277,45 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var rx = E.newGame('d', { difficulty: 'relaxed' }), hd = E.newGame('d', { difficulty: 'hard' }), sd = E.newGame('d');
   check('Difficulty sets starting confidence and plan', rx.bc > sd.bc && hd.bc < sd.bc && rx.plan.result < sd.plan.result && hd.plan.result > sd.plan.result);
   check('Unknown difficulty falls back to Standard', E.newGame('d', { difficulty: 'nope' }).difficulty === 'standard');
+})();
+
+// new routes (Connects US and Corridor ID projects)
+(function () {
+  var s0 = E.newGame('nr');
+  check('Every new-route project has state, and new routes start inactive', RW.data.newRoutes.every(function (pj) { return s0.projects[pj.id] && !s0.projects[pj.id].na; }) &&
+    RW.data.newRoutes.filter(function (pj) { return pj.kind === 'new'; }).every(function (pj) { var r = route(s0, pj.id); return r && !r.active && r.R0 > 0 && r.y0 > 0 && r.cost0 > 0; }));
+  check('Every project cites known sources', RW.data.newRoutes.every(function (pj) { return pj.src.every(function (k) { return k === 'est' || RW.data.sources[k]; }); }));
+  // the Christiansburg extension is under construction and opens on schedule (it can slip a quarter or two)
+  var r1 = run(6, null, 'nr').s, roa = route(r1, 'va-roanoke');
+  check('The New River Valley extension opens and lengthens the route', r1.projects.nrv.open && roa.miles === 245 + 38 && roa.extGain > 0, 'opened ' + r1.projects.nrv.openedTurn);
+  // the starting quarters carry no new route
+  var b4 = run(4, null, 'nr').s;
+  check('No new route runs in the first year without action', b4.routes.filter(function (r) { return r.newRoute && r.active; }).length === 0);
+  // paying for a plan finishes it in three quarters
+  var rp = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'nrPlan', project: 'scranton' }); }, 'nr').s;
+  check('A paid service plan finishes in three quarters', rp.projects.scranton.gates.plan);
+  // host talks need a finished plan
+  var rh = run(3, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'nrHost', project: 'phx-tucson' }); }, 'nr').s;
+  check('Host talks cannot start before the plan is done', !rh.projects['phx-tucson'].pending.host && !rh.projects['phx-tucson'].gates.host);
+  // offering money raises the odds; an Amtrak share raises funding odds; a paused Corridor ID lowers them
+  var pjq = E.projectDef('quad-cities'), pjb = E.projectDef('br-nola');
+  check('Offering track money raises host odds', E.hostChance(s0, pjq, 1) > E.hostChance(s0, pjq, 0));
+  var f0 = E.fundChance(s0, pjb, 0), f5 = E.fundChance(s0, pjb, 0.5);
+  s0.corridor.paused = false; var fOn = E.fundChance(s0, pjb, 0); s0.corridor.paused = true;
+  check('An Amtrak share raises funding odds; the Corridor ID pause lowers them', f5 > f0 && fOn > f0);
+  // force a project through: all gates passed, it builds, opens, ramps up and gets sponsor cars
+  var s = E.newGame('nr2');
+  s.projects['br-nola'].gates.fund = true;
+  for (var t = 0; t < 14 && !s.over; t++) { var lv = E.clone(s.levers); s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, lv); }
+  var br = route(s, 'br-nola'), bought = s.pools.amfleet1.parts.filter(function (pt) { return pt.id === 'nr-br-nola'; })[0];
+  check('A fully funded project builds and opens', s.projects['br-nola'].open && br.active && br.q && br.q.riders > 0, 'opened ' + s.projects['br-nola'].openedTurn + ', riders ' + (br.q ? Math.round(br.q.riders) : 0));
+  check('The sponsor buys cars for its new route', bought && bought.units > 0, bought ? bought.units + ' car-equivalents' : 'none');
+  check('Riders build up after opening', E.rampMult({ turn: br.openedTurn }, br) < E.rampMult({ turn: br.openedTurn + 8 }, br) && E.rampMult({ turn: br.openedTurn + 8 }, br) === 1);
+  // a daily long-distance project raises the ceiling and the timetable
+  var sd = E.newGame('nr3');
+  sd.projects['daily-cardinal'].gates.host = true;
+  for (var t2 = 0; t2 < 4; t2++) { var lv2 = E.clone(sd.levers); sd.inbox.forEach(function (e) { e.choice = 0; }); sd = E.resolveTurn(sd, lv2); }
+  check('The daily Cardinal runs daily once open', sd.projects['daily-cardinal'].open && route(sd, 'cardinal').rt === 1 && E.validateLevers(sd, E.clone(sd.levers)).filter(function (e) { return e.indexOf('Decide') !== 0; }).length === 0);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

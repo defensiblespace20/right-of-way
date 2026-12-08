@@ -574,6 +574,16 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.lifeExt[it.pool] = { shopUntil: s.turn + X.shopQ, until: s.turn + X.shopQ + X.lastsQ };
       R.notes.push('Started a life-extension program for the ' + pl.name + ' ($' + Math.round(X.costPerUnit * units) + 'M).');
     } };
+  // new-route projects (Connects US and Corridor ID): it = { type, project, offer?, share? }
+  RW.initiatives.nrPlan = { name: 'Pay for a service development plan', pc: RW.data.newRouteRules.plan.pc, group: 'New routes',
+    describe: 'Amtrak pays to finish a new route\'s service development plan instead of waiting for the sponsor and FRA. Done in three quarters, for certain.',
+    apply: function (s, it, R) { E().projectApply(s, it, R); } };
+  RW.initiatives.nrHost = { name: 'Negotiate host access for a new route', pc: RW.data.newRouteRules.host.pc, group: 'New routes',
+    describe: 'Ask the railroad that owns the track to let the new trains run. Odds follow the owner and your relationship with it; offering to pay for track work helps.',
+    apply: function (s, it, R) { E().projectApply(s, it, R); } };
+  RW.initiatives.nrFund = { name: 'Seek construction funding for a new route', pc: RW.data.newRouteRules.fund.pc, group: 'New routes',
+    describe: 'Back the sponsor\'s application for a federal grant. Odds follow USDOT, appropriators and the states; offering an Amtrak share of the cost helps.',
+    apply: function (s, it, R) { E().projectApply(s, it, R); } };
   // executive hires: it = { type: 'hire', role }
   RW.initiatives.hire = { name: 'Hire an executive', pc: RW.data.execRules.pc, group: 'Leadership',
     describe: 'Bring in your own pick for a senior post. Effects start the quarter after the hire. Good people can be poached.',

@@ -3,6 +3,25 @@
 var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.sources = {
+  "connects-us": {"title": "Amtrak Connects US: full report (2021)", "url": "https://media.amtrak.com/?p=7232", "accessed": "2026-12-08"},
+  "t4a-cid-pause": {"title": "FRA Corridor ID obligation status report (March 31, 2026) and coverage of the 2026 program pause", "url": "https://railroads.dot.gov/elibrary/fras-corridor-id-obligation-status-report", "accessed": "2026-12-08"},
+  "big-sky-step1": {"title": "Mass Transit (Jamestown Sun): Big Sky Passenger Rail Authority completes first phase of Corridor ID (Oct. 29, 2026)", "url": "https://www.masstransitmag.com/rail/news/55415189/nd-big-sky-passenger-rail-authority-completes-first-phase-of-corridor-id-for-big-sky-north-coast-corridor", "accessed": "2026-12-08"},
+  "nrv-vt": {"title": "Virginia Tech News: New River Valley breaks ground on passenger rail (May 2025)", "url": "https://news.vt.edu/articles/2025/05/groundbreaking-passenger-rail.html", "accessed": "2026-12-08"},
+  "nrv-vpra": {"title": "VPRA New River Valley fact sheet", "url": "https://vapassengerrailauthority.org/wp-content/uploads/2025/03/FactSheet_NRV.pdf", "accessed": "2026-12-08"},
+  "wiki-quad-cities": {"title": "Wikipedia: Quad Cities (train)", "url": "https://en.wikipedia.org/wiki/Quad_Cities_(train)", "accessed": "2026-12-08"},
+  "timeout-quad-cities": {"title": "Time Out Chicago: Amtrak service will resume between Chicago and the Quad Cities (Sept. 13, 2026)", "url": "https://www.timeout.com/chicago/news/amtrak-service-will-officially-resume-between-chicago-and-the-quad-cities-for-the-first-time-in-nearly-50-years-091326", "accessed": "2026-12-08"},
+  "br-nola-railwayage": {"title": "Railway Age: Baton Rouge-New Orleans passenger rail service advances", "url": "https://www.railwayage.com/passenger/intercity/baton-rouge-new-orleans-passenger-rail-service-advances/", "accessed": "2026-12-08"},
+  "br-nola-cp": {"title": "FreightWaves: CP, all aboard for southern Louisiana passenger rail service (2021)", "url": "https://www.freightwaves.com/news/cp-all-aboard-for-southern-louisiana-passenger-rail-service", "accessed": "2026-12-08"},
+  "co-7a-kunc": {"title": "KUNC: Colorado Connector officials look to finalize railroad agreements after voters approve tax (Nov. 10, 2026)", "url": "https://www.kunc.org/news/2026-11-10/colorado-connector-officials-look-to-finalize-railroad-agreements-after-voters-approve-tax-hike", "accessed": "2026-12-08"},
+  "ma-crisi-130": {"title": "Mass.gov: Massachusetts wins $130 million in federal funding to advance West-East Rail (Oct. 2026)", "url": "https://mass.gov/news/massachusetts-wins-130-million-in-federal-funding-to-advance-west-east-rail", "accessed": "2026-12-08"},
+  "ma-inland": {"title": "Mass.gov: Inland Route intercity passenger rail service", "url": "https://www.mass.gov/info-details/inland-route-intercity-passenger-rail-service", "accessed": "2026-12-08"},
+  "scranton-amtrak": {"title": "Mass Transit: Amtrak and PNRRA release findings on Scranton to New York service", "url": "https://www.masstransitmag.com/rail/infrastructure/press-release/53042564/amtrak-amtrak-and-pnrra-release-findings-of-two-year-analysis-examining-potential-for-rail-service-between-scranton-and-new-york", "accessed": "2026-12-08"},
+  "scranton-penndot": {"title": "PennDOT: Shapiro Administration advances Scranton to New York City rail corridor (Feb. 2026)", "url": "https://www.pa.gov/agencies/penndot/news-and-media/newsroom/statewide/2026/shapiro-administration-advances-scranton-to-new-york-city-rail-c", "accessed": "2026-12-08"},
+  "s-line-usdot": {"title": "USDOT: $550 million to build new Amtrak S-Line route (Oct. 2026)", "url": "https://www.transportation.gov/briefing-room/trumps-transportation-department-celebrates-550-million-investment-build-new-amtrak", "accessed": "2026-12-08"},
+  "s-line-ncdot": {"title": "NCDOT: Raleigh to Richmond S-Line", "url": "https://www.ncdot.gov/divisions/rail/s-line-projects/raleigh-richmond/Pages/default.aspx", "accessed": "2026-12-08"},
+  "nlx-mn-house": {"title": "Minnesota House Session Daily: bill cancels $77.23M for Northern Lights Express", "url": "https://house.mn.gov/SessionDaily/Story/18794", "accessed": "2026-12-08"},
+  "nlx-mndot": {"title": "MnDOT: Northern Lights Express FAQ", "url": "https://dot.state.mn.us/nlx/faq.html", "accessed": "2026-12-08"},
+  "ld-study": {"title": "FRA: Amtrak Daily Long-Distance Service Study, final report (2025)", "url": "https://railroads.dot.gov/sites/fra.dot.gov/files/2025-09/Amtrak-Daily-Long-Distance-Service-Study_Final-Report_2025.pdf", "accessed": "2026-12-08"},
   "narp-sleepers": {
     "title": "NARP white paper on long-distance sleeping cars (2006), FY2004 sleeper revenue and passenger-miles",
     "url": "https://public.narprail.org/site/assets/files/1036/whitepaper_sleepers_06.pdf",

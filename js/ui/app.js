@@ -488,6 +488,8 @@
     var running = [];
     s.negotiations.forEach(function (n) { running.push('Capacity talks for the ' + E.capName(s, n.route) + ' (+' + E.fmtRt(n.add) + ' round trips, about ' + pct(n.chance) + ' chance), answer after ' + E.turnInfo(n.resolveTurn).label); });
     s.programs.forEach(function (pg) { var d = E.programDef(pg.id), v = E.programValue(pg, s.turn); running.push(d.name + ': ' + (s.turn - pg.start < d.lagQ ? 'starts ' + E.turnInfo(pg.start + d.lagQ).label : 'at ' + pct(v) + ' strength')); });
+    E.ensureProjects(s);
+    D.newRoutes.forEach(function (pj) { var st = s.projects[pj.id]; if (st.pending.host) running.push(pj.name + ': host talks, answer ' + E.turnInfo(st.pending.host.resolveTurn).label); if (st.pending.fund) running.push(pj.name + ': funding bid, decision ' + E.turnInfo(st.pending.fund.resolveTurn).label); if (st.planUntil !== null) running.push(pj.name + ': service plan, done ' + E.turnInfo(st.planUntil).label); });
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {};
     Object.keys(RW.initiatives).forEach(function (k) { var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
@@ -497,7 +499,81 @@
       groups[g].forEach(function (k) { out += initCard(k, slots, pcLeft); });
       out += '</div>';
     });
+    out += '<p class="small">New-route projects (service plans, host deals and funding bids) are queued from the New routes tab. <button class="ghost small" data-goto="newroutes">Open it</button></p>';
     out += '<p class="muted small">Marketing costs and effects are game estimates; each card says how its effect builds and fades. Running a program again while it is still working tops it back up to full strength; runs never add up to more than one full-strength program.</p>';
+    return out;
+  };
+
+  // ---------- new routes ----------
+  var nrSel = {};
+  function nrQueued(type, id) { return lv.initiatives.some(function (i) { return i.type === type && i.project === id; }); }
+  function nrFacts(s, pj) {
+    if (pj.kind === 'new') { var r = pj.route; return r.miles + ' miles, ' + E.fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day, about ' + Math.round(r.riders25 / 1000) + 'k riders a year when mature' + (r.line === 'LD' ? ' (long-distance)' : ''); }
+    var t = routeById(pj.target);
+    if (pj.kind === 'extend') return 'Extends the ' + t.name + ' by ' + pj.addMiles + ' miles; about ' + pct(pj.riderGain) + ' more riders when mature';
+    return 'The ' + t.name + ' goes from three days a week to daily';
+  }
+  function nrSources(pj) {
+    return pj.src.filter(function (k) { return D.sources[k] && D.sources[k].url; }).map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ');
+  }
+  function nrGate(done, label, extra) { return '<span class="nrgate ' + (done ? 'ok' : '') + '">' + (done ? '✓ ' : '○ ') + label + (extra ? ' <em>' + esc(extra) + '</em>' : '') + '</span>'; }
+  function nrCard(s, pj, slots, pcLeft) {
+    var st = s.projects[pj.id], X = D.newRouteRules, h = E.projectHost(s, pj), out = '<div class="card nrcard"><h3>' + esc(pj.name) + '</h3>';
+    out += '<p class="small muted">' + esc(pj.connects) + '. Sponsor: ' + esc(pj.sponsor) + '. ' + esc(nrFacts(s, pj)) + '.</p>';
+    var building = st.buildEnd !== null && !st.open;
+    out += '<div class="nrgates">' + nrGate(st.gates.plan, 'Service plan', st.planUntil !== null ? 'Amtrak-paid, done ' + E.turnInfo(st.planUntil).label : '') +
+      nrGate(st.gates.host, 'Host deal (' + h.name + ')', st.pending.host ? 'answer ' + E.turnInfo(st.pending.host.resolveTurn).label : '') +
+      nrGate(st.gates.fund, 'Funding', st.pending.fund ? 'decision ' + E.turnInfo(st.pending.fund.resolveTurn).label : '') +
+      nrGate(st.open, st.open ? 'Open since ' + E.turnInfo(st.openedTurn).label : building ? 'Building: opens ' + E.turnInfo(st.buildEnd).label : 'Construction (' + pj.build + ' quarters)') + '</div>';
+    out += '<p class="small">' + esc(pj.status) + (st.share ? ' Amtrak is paying ' + pct(st.share) + ' of construction.' : '') + '</p>';
+    if (!st.open && !building && !st.na) {
+      var acts = '', dis = function (pc) { return slots < 1 || pcLeft < pc ? ' disabled' : ''; };
+      var bp = E.projectBlocked(s, pj, 'plan');
+      if (!st.gates.plan) acts += '<div class="nract">' + (bp ? '<span class="small muted">' + esc(bp) + '</span>' : nrQueued('nrPlan', pj.id) ? '<span class="small">Plan queued.</span>' :
+        '<button data-nrq="nrPlan" data-nrp="' + pj.id + '"' + dis(X.plan.pc) + '>Pay for the service plan (' + M(E.planCost(pj)) + ', ' + X.plan.pc + ' PC)</button>') + '</div>';
+      var bh = E.projectBlocked(s, pj, 'host');
+      if (!st.gates.host && !(bh && st.gates.plan === false)) {
+        if (bh) acts += '<div class="nract small muted">Host deal: ' + esc(bh) + '</div>';
+        else if (nrQueued('nrHost', pj.id)) acts += '<div class="nract small">Host talks queued.</div>';
+        else {
+          var off = nrSel['o' + pj.id] ? 1 : 0;
+          acts += '<div class="nract"><select data-nrsel="o' + pj.id + '"><option value="0"' + (off ? '' : ' selected') + '>No money offered</option><option value="1"' + (off ? ' selected' : '') + '>Offer ' + M(E.hostOfferCost(s, pj)) + ' for track work (paid if signed)</option></select> ' +
+            '<button data-nrq="nrHost" data-nrp="' + pj.id + '"' + dis(X.host.pc) + '>Negotiate with ' + esc(h.name) + ' (' + pct(E.hostChance(s, pj, off)) + ' chance, answer in ' + h.lag + ' quarter' + (h.lag > 1 ? 's' : '') + ', ' + X.host.pc + ' PC)</button></div>';
+        }
+      }
+      var bf = E.projectBlocked(s, pj, 'fund');
+      if (!st.gates.fund && st.gates.plan) {
+        if (bf) acts += '<div class="nract small muted">Funding: ' + esc(bf) + '</div>';
+        else if (nrQueued('nrFund', pj.id)) acts += '<div class="nract small">Funding bid queued.</div>';
+        else {
+          var sh = +(nrSel['f' + pj.id] || 0);
+          acts += '<div class="nract"><select data-nrsel="f' + pj.id + '">' + X.fund.shares.map(function (v) { return '<option value="' + v + '"' + (v === sh ? ' selected' : '') + '>' + (v ? 'Amtrak pays ' + pct(v) + ' (' + M(v * pj.capital) + ' over construction)' : 'No Amtrak share') + '</option>'; }).join('') + '</select> ' +
+            '<button data-nrq="nrFund" data-nrp="' + pj.id + '"' + dis(X.fund.pc) + '>Apply for ' + M(pj.capital) + ' (' + pct(E.fundChance(s, pj, sh)) + ' chance, decision in ' + X.fund.lagQ + ' quarters, ' + X.fund.pc + ' PC)</button></div>';
+        }
+      }
+      if (!st.gates.plan) acts += '<p class="small muted">Host talks and funding bids can start once the service plan is finished.</p>';
+      out += acts;
+    }
+    if (st.na) out += '<p class="small warn">This save began before new routes were added. Start a new game to build it.</p>';
+    if (pj.note) out += '<p class="small muted">' + esc(pj.note) + '</p>';
+    var src = nrSources(pj); if (src) out += '<p class="cite">Sources: ' + src + '</p>';
+    return out + '</div>';
+  }
+  VIEWS.newroutes = function () {
+    var s = state; E.ensureProjects(s);
+    var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
+    var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
+    var out = '<h2>New routes</h2><p class="muted">Every project here comes from Amtrak Connects US (2021) or the FRA Corridor ID program that grew out of it, and starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
+    var defs = D.newRoutes, groups = [
+      ['Open', defs.filter(function (pj) { return s.projects[pj.id].open; })],
+      ['Under construction', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd !== null; })],
+      ['In development', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd === null; })]
+    ];
+    groups.forEach(function (g) {
+      if (!g[1].length) return;
+      out += '<h3>' + g[0] + '</h3><div class="grid">' + g[1].map(function (pj) { return nrCard(s, pj, slots, pcLeft); }).join('') + '</div>';
+    });
     return out;
   };
   function routeById(id) { return state.routes.filter(function (r) { return r.id === id; })[0]; }
@@ -506,6 +582,9 @@
   function initLabelRaw(it) {
     var x = RW.initiatives[it.type];
     if (it.type === 'stb') return x.name + ' against ' + it.host;
+    if (it.type === 'nrPlan') return 'Service plan: ' + E.projectDef(it.project).name;
+    if (it.type === 'nrHost') return 'Host talks: ' + E.projectDef(it.project).name + (it.offer ? ' (offering ' + M(E.hostOfferCost(state, E.projectDef(it.project))) + ')' : '');
+    if (it.type === 'nrFund') return 'Funding bid: ' + E.projectDef(it.project).name + (+it.share ? ' (Amtrak ' + pct(+it.share) + ')' : '');
     if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
@@ -788,6 +867,14 @@
       if (it.type === 'stopgap') { it.pool = $('#sg-pool').value; it.kind = $('#sg-kind').value; it.cars = E.clamp(Math.round(num($('#sg-cars'))), 1, D.stopgap.kinds[it.kind].maxCars); sgSel = { pool: it.pool, kind: it.kind, cars: it.cars }; }
       lv.initiatives.push(it); save(); render();
     }); });
+    main.querySelectorAll('[data-nrq]').forEach(function (el) { el.addEventListener('click', function () {
+      var it = { type: el.dataset.nrq, project: el.dataset.nrp };
+      if (nrQueued(it.type, it.project)) return;
+      if (it.type === 'nrHost') it.offer = nrSel['o' + it.project] ? 1 : 0;
+      if (it.type === 'nrFund') it.share = +(nrSel['f' + it.project] || 0);
+      lv.initiatives.push(it); save(); render();
+    }); });
+    main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });

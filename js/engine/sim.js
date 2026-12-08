@@ -120,6 +120,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // routes
     var all = D.routes.map(function (r) { var x = clone(r); x.active = true; return x; });
     D.restorable.forEach(function (r) { var x = clone(r); x.active = false; x.restorable = true; all.push(x); });
+    // routes that new-route projects can open (RW.data.newRoutes), calibrated now so they can join later
+    (D.newRoutes || []).forEach(function (pj) { if (pj.kind !== 'new') return; var x = clone(pj.route); x.active = false; x.newRoute = true; x.project = pj.id; all.push(x); });
     all.forEach(function (r) {
       r.svc = 0; r.slFare = 0; r.fare = 0; r.ownPools = r.pools.slice(); r.extra = 0; if (D.corridorOptions[r.id]) r.extraType = D.corridorOptions[r.id][0];
       if (r.line === 'LD') { r.support = r.cars - r.coaches - r.sleepers; r.pools = routePools(r); r.ownPools = r.pools.slice(); }
@@ -215,6 +217,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.routes = all;
     all.forEach(function (r) { s.slotCap[r.id] = slotCeiling(r); });
     ensureSlotGroups(s);
+    initProjects(s);
 
     // fleet
     D.fleet.forEach(function (pool) {
@@ -573,7 +576,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     Object.keys(s.ldRestore).forEach(function (id) {
       if (s.turn < s.ldRestore[id]) return;
       var r = routeOf(s, id);
-      r.suspended = false; r.rt = r.rtStart; lv.routes[id].rt = r.rtStart;
+      r.suspended = false; r.rt = r.rtNormal || r.rtStart; lv.routes[id].rt = r.rt;
       R.notes.push(r.name + ' is back in service.');
       delete s.ldRestore[id];
     });
@@ -637,7 +640,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
     // 2. workforce
     var trainMilesPlan = sum(s.routes.filter(function (r) { return r.active; }), function (r) { return r.rt * 2 * r.miles * DAYS_Q; });
-    var trainMiles0 = sum(s.routes.filter(function (r) { return r.active && !r.restorable; }), function (r) { return r.trainMiles0 / 4; });
+    var trainMiles0 = sum(s.routes.filter(function (r) { return r.active && !r.restorable && !r.newRoute; }), function (r) { return r.trainMiles0 / 4; });
     var fleetUnits = sum(Object.keys(s.pools), function (id) { return s.pools[id].stateOwned ? 0 : sum(s.pools[id].parts, partUnits); });
     if (!s.fleetUnits0) s.fleetUnits0 = fleetUnits;
     var wfCost = 0;
@@ -840,7 +843,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var tSvc = 1 + (r.svc || 0) * svcK;
         var mk = programEffect(s, r, g.k);
         var noiseG = s.forecastMode ? 0 : randn(s) * (g.k === 'sleeper' ? p.demandNoiseSd.sleeper : p.demandNoiseSd[r.line]);
-        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * delivered * Math.max(0.5, 1 + noiseG);
+        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * delivered * Math.max(0.5, 1 + noiseG);
         var carsK, seatPools;
         if (g.k === 'all') {
           carsK = fixedSets ? 1 : r.cars / r.cars0;
@@ -1007,6 +1010,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         m[h] = clamp(m[h] + (win ? 5 : -5), 0, 100);
       }
     });
+    // new-route projects
+    projectStep(s, R, fq);
+
     // restoration
     if (s.restoreAt !== null && s.turn + 1 >= s.restoreAt) {
       s.routes.forEach(function (r) {
@@ -1348,13 +1354,194 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     ];
   }
 
+
+  // ---------- new routes (Connects US and Corridor ID projects) ----------
+  function NR() { return D.newRouteRules; }
+  function projectDef(id) { return (D.newRoutes || []).filter(function (x) { return x.id === id; })[0]; }
+  function initProjects(s) {
+    s.projects = {};
+    s.corridor = { paused: !!(NR() && NR().paused) };
+    (D.newRoutes || []).forEach(function (pj) {
+      var st = { gates: { plan: false, host: false, fund: false }, buildEnd: null, open: false, pending: {}, retry: {}, planUntil: null, share: 0, paid: 0 };
+      pj.done.forEach(function (g) { st.gates[g] = true; });
+      if (pj.opens !== undefined) st.buildEnd = pj.opens;
+      // a save from before new routes has no route object to open
+      if (pj.kind === 'new' && !routeOf(s, pj.id)) st.na = true;
+      if (pj.kind !== 'new' && !routeOf(s, pj.target)) st.na = true;
+      s.projects[pj.id] = st;
+    });
+  }
+  function ensureProjects(s) { if (!s.projects) initProjects(s); }
+  // ridership builds after opening; an extension's added riders build the same way
+  function rampMult(s, r) {
+    if (r.openedTurn === undefined) return 1;
+    var X = NR(), f = clamp((s.turn - r.openedTurn + 1) / X.rampQ, 0, 1), k = X.ramp0 + (1 - X.ramp0) * f;
+    if (r.newRoute) return k;
+    if (r.extGain) return 1 + r.extGain * k;
+    return 1;
+  }
+  function projectRoute(s, pj) { return routeOf(s, pj.kind === 'new' ? pj.id : pj.target); }
+  function projectMiles(s, pj) { return pj.kind === 'extend' ? pj.addMiles : projectRoute(s, pj).miles; }
+  // the owner a host agreement is negotiated with: the biggest freight railroad on the line, if it owns
+  // a fifth or more, otherwise the biggest owner of any kind
+  function projectHost(s, pj) {
+    var r = projectRoute(s, pj), hosts = pj.kind === 'new' ? pj.route.hosts : r.hosts, C = D.capacity, X = NR().host;
+    var ks = Object.keys(hosts).filter(function (h) { return h !== 'AMTK'; }).sort(function (a, b) { return hosts[b] - hosts[a]; });
+    var fr = ks.filter(function (h) { return h !== 'COMM' && h !== 'SHORT' && hosts[h] >= C.freightTrigger; });
+    var h = fr[0] || ks[0] || 'COMM', o = C.owner[h] && h !== 'AMTK' ? C.owner[h] : X.other;
+    var meter = o.meter || (s.meters[h] !== undefined ? h : X.other.meter);
+    var name = pj.hostName || (h === 'COMM' ? 'the commuter or state owner' : h === 'SHORT' ? 'the short-line owner' : h);
+    return { code: h, name: name, chance: o.chance, lag: o.lagQ || X.other.lagQ, meter: meter };
+  }
+  function hostOfferCost(s, pj) { return Math.round(D.capacity.freightCostPerMile * NR().host.offerShare * projectMiles(s, pj)); }
+  function hostChance(s, pj, offer) {
+    var X = NR().host, h = projectHost(s, pj);
+    return clamp(h.chance + X.meterSlope * (s.meters[h.meter] - 50) + (offer ? X.offerBonus : 0), X.min, X.max);
+  }
+  function fundChance(s, pj, share) {
+    var F = NR().fund, m = s.meters, paused = s.corridor && s.corridor.paused;
+    return clamp(F.base + F.usdot * (m.usdot - 50) + F.approps * (m.approps - 50) + F.states * (m.states - 50) - (paused ? NR().pausedFundPenalty : 0) + F.shareK * (share || 0), F.min, F.max);
+  }
+  function planCost(pj) { return pj.planCost || 4; }
+  // what the player may start on a project now ('' if allowed, otherwise the reason)
+  function projectBlocked(s, pj, kind) {
+    ensureProjects(s);
+    var st = s.projects[pj.id];
+    if (!st || st.na) return 'Start a new game to use this project.';
+    if (st.open) return 'Open.';
+    if (st.gates[kind]) return 'Done.';
+    if (kind === 'plan') return st.planUntil !== null ? 'Plan under way, done ' + turnInfo(st.planUntil).label + '.' : '';
+    if (!st.gates.plan) return 'Needs a finished service plan first.';
+    if (st.pending[kind]) return 'Waiting for an answer (' + turnInfo(st.pending[kind].resolveTurn).label + ').';
+    if (st.retry[kind] > s.turn) return 'Turned down; you can try again in ' + turnInfo(st.retry[kind]).label + '.';
+    return '';
+  }
+  // initiative: it = { type: 'nrPlan' | 'nrHost' | 'nrFund', project, offer, share }
+  function projectApply(s, it, R) {
+    ensureProjects(s);
+    var pj = projectDef(it.project), kind = { nrPlan: 'plan', nrHost: 'host', nrFund: 'fund' }[it.type];
+    if (!pj || !kind || projectBlocked(s, pj, kind)) return;
+    var st = s.projects[pj.id], X = NR();
+    if (kind === 'plan') {
+      chargeCapital(s, planCost(pj));
+      st.planUntil = s.turn + X.plan.q;
+      R.notes.push(pj.name + ': Amtrak is paying for the service development plan ($' + planCost(pj) + 'M); it will be finished in ' + turnInfo(st.planUntil).label + '.');
+    } else if (kind === 'host') {
+      var h = projectHost(s, pj), offer = it.offer ? 1 : 0;
+      st.pending.host = { resolveTurn: s.turn + h.lag, chance: hostChance(s, pj, offer), offer: offer, cost: offer ? hostOfferCost(s, pj) : 0 };
+      s.eventOpCost = (s.eventOpCost || 0) + D.capacity.studyCost;
+      R.notes.push(pj.name + ': opened talks with ' + h.name + (offer ? ', offering $' + st.pending.host.cost + 'M toward track work' : '') + '. An answer is due ' + turnInfo(st.pending.host.resolveTurn).label + '.');
+    } else {
+      var share = X.fund.shares.indexOf(+it.share) >= 0 ? +it.share : 0;
+      st.pending.fund = { resolveTurn: s.turn + X.fund.lagQ, chance: fundChance(s, pj, share), share: share };
+      R.notes.push(pj.name + ': applied for $' + pj.capital + 'M in construction funding' + (share ? ', with Amtrak paying ' + Math.round(share * 100) + '%' : '') + '. A decision is due ' + turnInfo(st.pending.fund.resolveTurn).label + '.');
+    }
+  }
+  function bumpMeters(s, ms) { Object.keys(ms).forEach(function (k) { if (s.meters[k] !== undefined) s.meters[k] = clamp(s.meters[k] + ms[k], 0, 100); }); }
+  function projectStep(s, R, fq) {
+    ensureProjects(s);
+    var X = NR(), saved = s.rng, now = s.turn + 1;
+    if (!s.forecastMode) s.rng = hashSeed(s.seed + '|newroutes|' + s.turn);
+    if (s.corridor.paused && rand(s) < (fq === 1 ? X.resumeChanceFyStart : X.resumeChanceQ)) {
+      s.corridor.paused = false;
+      R.notes.push('FRA has restarted the Corridor ID program: service plans move faster and federal grants are easier to win.');
+    }
+    (D.newRoutes || []).forEach(function (pj) {
+      var st = s.projects[pj.id];
+      if (!st || st.na || st.open) return;
+      var pace = pj.pace || {};
+      // talks and applications that conclude this quarter
+      ['host', 'fund'].forEach(function (k) {
+        var pd = st.pending[k];
+        if (!pd || now < pd.resolveTurn) return;
+        delete st.pending[k];
+        var ok = rand(s) < pd.chance;
+        if (k === 'host') {
+          var h = projectHost(s, pj);
+          if (ok) {
+            st.gates.host = true; bumpMeters(s, (function () { var o = {}; o[h.meter] = X.host.okMeter; return o; })());
+            if (pd.cost) chargeCapital(s, pd.cost);
+            R.notes.push(pj.name + ': ' + h.name + ' signed a track-access agreement' + (pd.cost ? ' ($' + pd.cost + 'M from Amtrak for track work)' : '') + '.');
+          } else {
+            st.retry.host = now + X.host.retryQ; bumpMeters(s, (function () { var o = {}; o[h.meter] = X.host.failMeter; return o; })());
+            R.notes.push(pj.name + ': ' + h.name + ' turned down a track-access agreement for now.');
+          }
+        } else if (ok) {
+          st.gates.fund = true; st.share = pd.share;
+          R.notes.push(pj.name + ': construction funding won' + (pd.share ? '; Amtrak pays ' + Math.round(pd.share * 100) + '% as it is built' : '') + '.');
+        } else {
+          st.retry.fund = now + X.fund.retryQ;
+          R.notes.push(pj.name + ': the funding application was turned down.');
+        }
+      });
+      if (st.planUntil !== null && now >= st.planUntil) { st.gates.plan = true; st.planUntil = null; R.notes.push(pj.name + ': the service development plan is finished.'); }
+      // the sponsor's own progress
+      if (!st.gates.plan && st.planUntil === null && pace.plan && rand(s) < pace.plan * (s.corridor.paused ? X.pausedPlanPace : 1)) {
+        st.gates.plan = true; R.notes.push(pj.name + ': the sponsor finished its service development plan.');
+      }
+      if (st.gates.plan && !st.gates.host && !st.pending.host && pace.host && rand(s) < pace.host) {
+        st.gates.host = true; R.notes.push(pj.name + ': the sponsor reached a track-access agreement with ' + projectHost(s, pj).name + '.');
+      }
+      if (st.gates.plan && !st.gates.fund && !st.pending.fund && pace.fund && rand(s) < pace.fund * (s.corridor.paused ? 0.7 : 1)) {
+        st.gates.fund = true; R.notes.push(pj.name + ': the sponsor found the construction money.');
+      }
+      // construction
+      if (st.buildEnd === null && st.gates.plan && st.gates.host && st.gates.fund) {
+        st.buildEnd = now + pj.build;
+        R.notes.push(pj.name + ': construction starts; opening due ' + turnInfo(st.buildEnd).label + '.');
+        return;
+      }
+      if (st.buildEnd === null) return;
+      if (now < st.buildEnd) {
+        if (st.share && pj.build) { var c = st.share * pj.capital / pj.build; chargeCapital(s, c); st.paid += c; }
+        if (rand(s) < X.slipChanceQ) { st.buildEnd += 1; R.notes.push(pj.name + ': construction slipped a quarter; opening now due ' + turnInfo(st.buildEnd).label + '.'); }
+        return;
+      }
+      projectOpen(s, pj, st, R, now);
+    });
+    s.rng = saved;
+  }
+  // sponsor-bought equipment: enough units that the pools are as well covered as before
+  function addSponsorCars(s, pj, r, miles) {
+    if (pj.equip !== 'sponsor') return;
+    r.pools.forEach(function (id) {
+      var pl = s.pools[id];
+      if (!pl || pl.group || !pl.demand0) return;
+      var u = Math.ceil(pl.supply0 * (r.rt * miles * carsFrom(r, id)) / pl.demand0 / 0.92);
+      if (u <= 0) return;
+      pl.parts.push({ id: 'nr-' + pj.id, name: (id === 'dieselLoco' ? 'Locomotives' : 'Cars') + ' bought for ' + pj.name, units: u, age: 0, avail: 0.92, avail0: 0.92 });
+    });
+  }
+  function projectOpen(s, pj, st, R, now) {
+    var X = NR(), r = projectRoute(s, pj);
+    st.open = true; st.openedTurn = now;
+    if (pj.kind === 'new') {
+      r.active = true; r.openedTurn = now;
+      s.levers.routes[r.id] = routeLever(r);
+      addSponsorCars(s, pj, r, r.miles);
+      R.notes.push('New route: the ' + r.name + ' opens with ' + fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day. Riders will build over about a year and a half.');
+    } else if (pj.kind === 'extend') {
+      r.miles += pj.addMiles; r.extGain = pj.riderGain; r.openedTurn = now;
+      addSponsorCars(s, pj, r, pj.addMiles);
+      R.notes.push(pj.name + ' opens: the ' + r.name + ' now runs ' + pj.addMiles + ' miles farther.');
+    } else {
+      r.rtNormal = pj.rt;
+      var ck = capKey(r); s.slotCap[ck] = Math.max(s.slotCap[ck] || 0, pj.rt);
+      if (!r.suspended && !s.ldCuts[r.id]) s.levers.routes[r.id].rt = pj.rt;
+      R.notes.push('The ' + r.name + ' runs daily from ' + turnInfo(now).label + '.' + (pj.equip === 'none' ? ' Its extra cars come from Amtrak\'s own pools: check the Fleet tab.' : ''));
+    }
+    bumpMeters(s, r.line === 'LD' ? X.openMetersLD : X.openMeters);
+  }
+
   RW.engine = {
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,
     turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups
+    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
+    projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
+    hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
   };
 })(RW);
 
