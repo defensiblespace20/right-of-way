@@ -547,9 +547,47 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.initiatives.order = { name: 'Order new equipment', pc: RW.data.orderRules.pc, group: 'Equipment',
     describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate. Once an order is delivered you can place another.',
     apply: function (s, it, R) {
-      var O = RW.data.orders[it.kind], rules = RW.data.orderRules;
-      if (!O || E().orderOpen(s, it.kind)) return;
-      var n = E().clamp(Math.round(+it.tranches || 1), 1, O.maxTranches || 1), k = E().orderRate(n);
+      var O = RW.data.orders[it.kind];
+      if (!O || O.own) return;
+      placeOrder(s, it.kind, it.tranches, R, 1, RW.data.orderRules.meters, '', it.finance);
+    } };
+  // cars for the state-owned pool: it = { type: 'stateCarsCo' | 'stateCarsFull', tranches }
+  var SC = RW.data.orderRules.stateCars;
+  RW.initiatives.stateCarsCo = { name: 'Order state corridor cars, co-funded with the states', pc: SC.cofundPc, group: 'Equipment',
+    describe: 'Add Siemens Venture cars to the fleet the states own, with the states paying half. Costs political capital, and the states must be on good enough terms to put up their share.',
+    apply: function (s, it, R) {
+      if (s.meters.states < SC.cofundMinStates) { R.notes.push('The states declined to co-fund new cars: relations are too poor.'); return; }
+      placeOrder(s, 'stateCars', it.tranches, R, 1 - SC.cofundShare, SC.cofundMeters, 'co-funded with the states', it.finance);
+    } };
+  RW.initiatives.stateCarsFull = { name: 'Buy state corridor cars outright', pc: 0, group: 'Equipment',
+    describe: 'Amtrak pays the full price for Siemens Venture cars for the state-owned fleet. No political capital, and the states welcome it, but it costs twice as much as a co-funded order.',
+    apply: function (s, it, R) { placeOrder(s, 'stateCars', it.tranches, R, 1, SC.fullMeters, 'paid in full by Amtrak', it.finance); } };
+  // financing: it = { type: 'bond' | 'rrif', amount }
+  var FI = RW.data.finance;
+  RW.initiatives.bond = { name: 'Issue bonds', pc: FI.bond.pc, group: 'Financing',
+    describe: 'Borrow from investors: the cash goes into working capital now and can pay for anything. Repaid in equal installments over ten years, with interest on what is still owed. Payments come out of working capital, not the operating result. Appropriators dislike it, and each billion already owed adds half a point to the rate.',
+    apply: function (s, it, R) {
+      var amt = +it.amount;
+      if (FI.bond.sizes.indexOf(amt) < 0 || amt > E().debtRoom(s)) return;
+      var rate = E().bondRate(s);
+      E().addDebt(s, 'bond', amt, rate, FI.bond.termQ);
+      s.money.reserve += amt;
+      Object.keys(FI.bond.meters).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + FI.bond.meters[k], 0, 100); });
+      R.notes.push('Issued $' + amt + 'M in bonds at ' + (rate * 100).toFixed(2) + '%, repaid over ' + FI.bond.termQ / 4 + ' years.');
+    } };
+  RW.initiatives.rrif = { name: 'Apply for an FRA RRIF loan', pc: FI.rrif.pc, group: 'Financing',
+    describe: 'A federal Railroad Rehabilitation and Improvement Financing loan: a lower rate and 25 years to repay, but FRA must approve it (better odds with good USDOT relations), it takes two quarters, and the money can only be spent on capital work.',
+    apply: function (s, it, R) {
+      var amt = +it.amount;
+      if (FI.rrif.sizes.indexOf(amt) < 0 || amt > E().debtRoom(s) || (s.rrifApps || []).length || s.flags.rrifRetry > s.turn) return;
+      s.rrifApps = (s.rrifApps || []).concat([{ amount: amt, resolveTurn: s.turn + FI.rrif.lagQ, chance: E().rrifChance(s) }]);
+      R.notes.push('Applied to FRA for a $' + amt + 'M RRIF loan. A decision is due ' + E().turnInfo(s.turn + FI.rrif.lagQ).label + '.');
+    } };
+  function placeOrder(s, kind, tranches, R, share, meters, how, finance) {
+      var lease = finance === 'lease';
+      var O = RW.data.orders[kind], rules = RW.data.orderRules, it = { kind: kind };
+      if (!O || E().orderOpen(s, kind)) return;
+      var n = E().clamp(Math.round(+tranches || 1), 1, O.maxTranches || 1), k = E().orderRate(n);
       var seq = s.orders.filter(function (o) { return o.kind === it.kind; }).length;
       var lines = O.multi || [{ pool: O.pool, part: O.part, units: O.units, perQ: O.perQ }];
       var total = 0, parts = [];
@@ -557,16 +595,18 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var pt = E().clone(ln.part);
         if (seq) { pt.id += '-' + (seq + 1); pt.name += ' (order ' + (seq + 1) + ')'; }
         pt.units = 0; pt.target = ln.units * n; pt.perQuarter = ln.perQ * k; pt.startTurn = s.turn + O.firstQ; pt.age = 0; pt.avail0 = pt.avail;
-        pt.costPer = O.costPer; pt.orderKind = it.kind; if (O.retires) pt.retires = O.retires;
+        pt.costPer = lease ? 0 : O.costPer * share; pt.orderKind = it.kind;
+        if (lease) { pt.leaseQ = O.costPer * share * FI.lease.rateQ; pt.leased = true; } if (O.retires) pt.retires = O.retires;
         s.pools[ln.pool].parts.push(pt);
         parts.push({ pool: ln.pool, id: pt.id });
-        total += ln.units * n * O.costPer;
+        total += ln.units * n * O.costPer * share;
       });
-      E().chargeCapital(s, total * rules.depositShare);
-      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + O.firstQ, total: total, tranches: n, parts: parts });
-      Object.keys(rules.meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + rules.meters[k]; else s.meters[k] = E().clamp(s.meters[k] + rules.meters[k], 0, 100); });
-      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + ' ($' + Math.round(total) + 'M). First deliveries in ' + E().turnInfo(s.turn + O.firstQ).label + '.');
-    } };
+      E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare));
+      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + O.firstQ, total: total, tranches: n, parts: parts, share: share, lease: lease });
+      if (lease) how = (how ? how + ', ' : '') + 'on an operating lease';
+      Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
+      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + O.firstQ).label + '.');
+  }
   // fleet life extension: it = { type: 'lifeExt', pool }
   RW.initiatives.lifeExt = { name: 'Fleet life-extension program', pc: RW.data.lifeExt.pc, group: 'Equipment',
     describe: 'Send a pool through heavy overhauls: availability dips 8% for two quarters, then condition rises 12 points and wear halves for three years.',

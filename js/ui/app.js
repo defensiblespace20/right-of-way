@@ -406,6 +406,23 @@
     return out;
   };
 
+  // debts and equipment leases
+  function debtPanel(s) {
+    var ds = s.debts || [], lease = E.equipLeaseCost(s), apps = s.rrifApps || [];
+    var out = '<h2>Debt and leases</h2><div class="card">';
+    if (!ds.length && !lease && !apps.length) out += '<p class="small muted">No debt or equipment leases. Bonds and FRA RRIF loans are on the Initiatives tab under Financing; an equipment order can be paid for with an operating lease instead of cash.</p>';
+    if (ds.length) {
+      out += '<table><tr><th>Loan</th><th>Owed</th><th>Rate</th><th>Years left</th><th>Next payment</th></tr>' + ds.map(function (d) {
+        var pay = Math.min(d.balance, d.amount / d.termQ) + d.balance * d.rate / 4;
+        return '<tr><td>' + (d.kind === 'rrif' ? 'RRIF loan' : 'Bonds') + ' (' + M(d.amount) + ', ' + E.turnInfo(d.start).label + ')</td><td>' + M(d.balance) + '</td><td>' + (d.rate * 100).toFixed(2) + '%</td><td>' + (d.balance / (d.amount / d.termQ) / 4).toFixed(1) + '</td><td>' + M(pay) + '</td></tr>';
+      }).join('') + '</table>';
+      var tot = E.sum(ds, function (d) { return Math.min(d.balance, d.amount / d.termQ) + d.balance * d.rate / 4; });
+      out += '<p class="small">Debt payments next quarter: ' + M(tot) + ', from working capital (interest is outside the adjusted operating result). Room to borrow: ' + M(E.debtRoom(s)) + '.</p>';
+    }
+    if (apps.length) out += '<p class="small">RRIF application for ' + M(apps[0].amount) + ': decision ' + E.turnInfo(apps[0].resolveTurn).label + ' (about ' + pct(apps[0].chance) + ' chance).</p>';
+    if (lease) out += '<p class="small">Equipment lease payments: ' + M(lease) + ' a quarter on units delivered so far, counted in operating costs.</p>';
+    return out + '</div>';
+  }
   VIEWS.capital = function () {
     var s = state, h = s.last, out = '';
     out += '<div class="grid"><div><h2>Money by color</h2><div class="card"><table><tr><th>Account</th><th>Balance</th><th>Can pay for</th></tr>';
@@ -414,8 +431,9 @@
     out += '<tr><td>IIJA carryover</td><td>' + M(s.money.iija) + '</td><td class="small">capital only, $500M a quarter</td></tr>';
     out += '<tr><td>Trainset award</td><td>' + M(s.money.locked.trainsets) + '</td><td class="small">Airo deliveries only</td></tr>';
     out += '<tr><td>Station awards (WUS, Penn)</td><td>' + M(s.money.locked.wus + s.money.locked.nyp) + '</td><td class="small">those stations only</td></tr>';
+    if (s.money.rrif || (s.debts || []).some(function (d) { return d.kind === 'rrif'; })) out += '<tr><td>RRIF loan money</td><td>' + M(s.money.rrif || 0) + '</td><td class="small">capital only</td></tr>';
     out += '<tr><td>Working-capital reserve</td><td>' + M(s.money.reserve) + '</td><td class="small">absorbs losses the grants do not cover</td></tr></table>';
-    out += '<p class="small">Annual grants: ' + M(s.grants.nec) + ' NEC and ' + M(s.grants.nn) + ' National Network (' + esc(s.grants.basis) + '). Grant accounts are separate by law; capital money cannot plug an operating hole.</p></div></div>';
+    out += '<p class="small">Annual grants: ' + M(s.grants.nec) + ' NEC and ' + M(s.grants.nn) + ' National Network (' + esc(s.grants.basis) + '). Grant accounts are separate by law; capital money cannot plug an operating hole.</p></div>' + debtPanel(s) + '</div>';
     out += '<div><h2>NEC infrastructure</h2><div class="card"><table>';
     out += '<tr><td>State-of-good-repair index</td><td>' + s.sogr.toFixed(1) + '</td></tr><tr><td>Safety index</td><td>' + s.safety.toFixed(0) + '</td></tr><tr><td>ADA-compliant stations (goal 100% by 2029)</td><td>' + s.ada.toFixed(0) + '%</td></tr></table>';
     out += '<p>Outage intensity: <select data-outage="1">' + [['light', 'light: little track time, half the repair productivity'], ['standard', 'standard'], ['heavy', 'heavy: 1.5x productivity, NEC OTP and commuter partners suffer']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.outage === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p></div></div></div>';
@@ -493,7 +511,7 @@
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {};
     Object.keys(RW.initiatives).forEach(function (k) { var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
-    ['Track capacity', 'Equipment', 'Network', 'Leadership', 'Hosts and partners', 'Partnerships', 'Advertising', 'Sales', 'Technology', 'Stations'].forEach(function (g) {
+    ['Track capacity', 'Equipment', 'Financing', 'Network', 'Leadership', 'Hosts and partners', 'Partnerships', 'Advertising', 'Sales', 'Technology', 'Stations'].forEach(function (g) {
       if (!groups[g]) return;
       out += '<h3>' + g + '</h3><div class="grid">';
       groups[g].forEach(function (k) { out += initCard(k, slots, pcLeft); });
@@ -591,7 +609,10 @@
     if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
-    if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1);
+    if (it.type === 'bond') return 'Issue ' + M(+it.amount) + ' in bonds';
+    if (it.type === 'rrif') return 'Apply for a ' + M(+it.amount) + ' RRIF loan';
+    if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1) + (it.finance === 'lease' ? ' (leased)' : '');
+    if (it.type === 'stateCarsCo' || it.type === 'stateCarsFull') return 'Order ' + E.orderLabel('stateCars', it.tranches || 1) + (it.type === 'stateCarsCo' ? ', co-funded with the states' : ', paid in full') + (it.finance === 'lease' ? ' (leased)' : '');
     if (it.type === 'lifeExt') return 'Life extension: ' + state.pools[it.pool].name;
     if (it.type === 'hire') return 'Hire a ' + E.execDef(it.role).title;
     if (it.type === 'stopgap') return D.stopgap.kinds[it.kind].name + ': ' + it.cars + ' cars for ' + state.pools[it.pool].name;
@@ -609,7 +630,7 @@
       var timing = (d.lagQ ? 'Starts after ' + d.lagQ + ' quarter' + (d.lagQ > 1 ? 's' : '') + ', ' : 'Starts this quarter, ') + (d.rampQ > 1 ? 'builds over ' + d.rampQ + ' quarters' : 'full strength at once') + (d.halfLifeQ ? ', holds ' + d.holdQ + ', then halves every ' + d.halfLifeQ + ' quarters.' : ' and lasts.');
       out += '<p class="small">' + timing + (d.chance !== undefined ? ' Chance of a deal: about ' + pct(d.chance) + '; the cost is spent either way.' : '') + '</p>';
       out += '<p class="small muted">' + M(d.cost) + ' ' + (d.kind === 'op' ? 'operating' : 'capital') + ', one slot' + (x.pc ? ', ' + x.pc + ' political capital' : '') + '.</p>';
-    } else out += '<p class="small muted">Costs one slot and ' + x.pc + ' political capital.</p>';
+    } else out += '<p class="small muted">' + (x.pc ? 'Costs one slot and ' + x.pc + ' political capital.' : 'Costs one slot and no political capital.') + '</p>';
     if (k === 'stb') {
       extra = '<select id="stb-host">' + Object.keys(s.hosts).filter(function (h) { return !(s.hosts[h].stb && !s.hosts[h].stb.done); }).map(function (h) { return '<option>' + h + '</option>'; }).join('') + '</select> ';
     }
@@ -638,7 +659,7 @@
       if (!sr.length) blocked = 'No suspended routes.';
     }
     if (k === 'order') {
-      var ok = Object.keys(D.orders).filter(function (o) { return !E.orderOpen(s, o) && !lv.initiatives.some(function (i) { return i.type === 'order' && i.kind === o; }); });
+      var ok = Object.keys(D.orders).filter(function (o) { return !D.orders[o].own && !E.orderOpen(s, o) && !lv.initiatives.some(function (i) { return i.type === 'order' && i.kind === o; }); });
       var ok0 = ok.indexOf(ordSel.kind) >= 0 ? ordSel.kind : ok[0], O0 = ok0 ? D.orders[ok0] : null, nT = O0 ? E.clamp(ordSel.n || 1, 1, O0.maxTranches || 1) : 1;
       extra = '<select id="order-kind" data-ordsel="kind">' + ok.map(function (o) { var O = D.orders[o]; return '<option value="' + o + '"' + (o === ok0 ? ' selected' : '') + '>' + esc(O.name) + ' (' + esc(O.tranche) + ' a tranche, ' + M(E.orderTotal(o, 1)) + ')</option>'; }).join('') + '</select> ';
       if (O0) {
@@ -646,12 +667,38 @@
         var per = O0.multi ? E.sum(O0.multi, function (m) { return m.perQ; }) : O0.perQ, rate = per * E.orderRate(nT), totalU = (O0.multi ? E.sum(O0.multi, function (m) { return m.units; }) : O0.units) * nT;
         extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT) * D.orderRules.depositShare) + '. First deliveries in ' + O0.firstQ + ' quarters, then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(O0.firstQ + totalU / rate) + ' quarters from now.</p>';
       }
+      if (O0) extra += financeSel('order', E.orderTotal(ok0, nT));
       ordSel.kind = ok0; ordSel.n = nT;
       if (!ok.length) blocked = 'Everything available is on order.';
     }
     if (k === 'lifeExt') {
       var lp = Object.keys(s.pools).filter(function (id) { return D.lifeExt.exclude.indexOf(id) < 0 && !(s.lifeExt[id] && s.lifeExt[id].until > s.turn); });
       extra = '<select id="le-pool">' + lp.map(function (id) { var u = E.sum(s.pools[id].parts, function (pt) { return pt.units * (pt.unitsPerSet || 1); }); return '<option value="' + id + '">' + esc(s.pools[id].name) + ' (' + M(D.lifeExt.costPerUnit * u) + ', condition ' + Math.round(100 * s.pools[id].condition) + ')</option>'; }).join('') + '</select>';
+    }
+    if (k === 'stateCarsCo' || k === 'stateCarsFull') {
+      var SC = D.orderRules.stateCars, SO = D.orders.stateCars, share = k === 'stateCarsCo' ? 1 - SC.cofundShare : 1, nS = E.clamp(scSel[k] || 1, 1, SO.maxTranches);
+      if (E.orderOpen(s, 'stateCars')) blocked = 'State cars are already on order; you can order more once they are delivered.';
+      else if (lv.initiatives.some(function (i) { return i.type === 'stateCarsCo' || i.type === 'stateCarsFull'; })) blocked = 'A state car order is already queued.';
+      else if (k === 'stateCarsCo' && s.meters.states < SC.cofundMinStates) blocked = 'The states will not co-fund cars while relations are below ' + SC.cofundMinStates + ' (now ' + Math.round(s.meters.states) + ').';
+      if (!blocked) {
+        extra = '<select id="sc-n-' + k + '" data-scsel="' + k + '">' + Array.apply(null, Array(SO.maxTranches)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === nS ? ' selected' : '') + '>' + n * SO.units + ' cars: ' + M(E.orderTotal('stateCars', n) * share) + ' to Amtrak' + (share < 1 ? ' (states pay ' + M(E.orderTotal('stateCars', n) * (1 - share)) + ')' : '') + '</option>'; }).join('') + '</select>';
+        var rateS = SO.perQ * E.orderRate(nS);
+        extra += financeSel(k, E.orderTotal('stateCars', nS) * share);
+        extra += '<p class="small">' + esc(SO.describe) + ' ' + Mk(SO.costPer) + ' a car. Deposit now: ' + M(E.orderTotal('stateCars', nS) * share * D.orderRules.depositShare) + '. First cars in ' + SO.firstQ + ' quarters, then about ' + Math.round(rateS) + ' a quarter. ' + (k === 'stateCarsCo' ? 'States +' + SC.cofundMeters.states + '.' : 'States +' + SC.fullMeters.states + '.') + '</p>';
+      }
+    }
+    if (k === 'bond' || k === 'rrif') {
+      var F = D.finance[k], room = E.debtRoom(s), sizes = F.sizes.filter(function (v) { return v <= room; });
+      if (lv.initiatives.some(function (i) { return i.type === k; })) blocked = 'Queued.';
+      else if (!sizes.length) blocked = 'Debt is at the ' + M(D.finance.debtCap) + ' debt limit.';
+      else if (k === 'rrif' && (s.rrifApps || []).length) blocked = 'An application is already with FRA.';
+      else if (k === 'rrif' && s.flags.rrifRetry > s.turn) blocked = 'FRA turned down the last application; you can apply again in ' + E.turnInfo(s.flags.rrifRetry).label + '.';
+      if (!blocked) {
+        var amt = sizes.indexOf(finSel[k]) >= 0 ? finSel[k] : sizes[0], rate = k === 'bond' ? E.bondRate(s) : F.rate;
+        extra = '<select id="fin-' + k + '" data-finsel="' + k + '">' + sizes.map(function (v) { return '<option value="' + v + '"' + (v === amt ? ' selected' : '') + '>' + M(v) + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">' + (rate * 100).toFixed(2) + '% over ' + F.termQ / 4 + ' years: about ' + M(E.firstPayment(amt, rate, F.termQ)) + ' a quarter at first, falling as the balance is paid down. ' + (k === 'bond' ? 'Appropriators ' + F.meters.approps + '.' : 'About ' + pct(E.rrifChance(s)) + ' chance of approval, decision in ' + F.lagQ + ' quarters; if refused, you wait ' + F.retryQ + ' quarters to apply again.') + ' Debt now: ' + M(E.debtOutstanding(s)) + ' of ' + M(D.finance.debtCap) + '.</p>';
+        finSel[k] = amt;
+      }
     }
     if (k === 'hire') {
       var roles = D.executives.filter(function (d) { return !s.execs[d.id] && !lv.initiatives.some(function (i) { return i.type === 'hire' && i.role === d.id; }); });
@@ -669,7 +716,12 @@
     out += extra + (blocked ? '<p class="small warn">' + blocked + '</p>' : '<button data-queue="' + k + '"' + (slots < 1 || pcLeft < x.pc ? ' disabled' : '') + '>Queue</button>');
     return out + '</div>';
   }
-  var capSel = {}, sgSel = {}, ordSel = {};
+  var capSel = {}, sgSel = {}, ordSel = {}, scSel = {}, finSel = {};
+  // pay for an order in cash or with an operating lease
+  function financeSel(k, total) {
+    var L = D.finance.lease, v = finSel['pay-' + k] || 'cash';
+    return '<p class="small"><select id="pay-' + k + '" data-finsel="pay-' + k + '"><option value="cash"' + (v === 'cash' ? ' selected' : '') + '>Pay cash: ' + M(total * D.orderRules.depositShare) + ' deposit, the rest on delivery</option><option value="lease"' + (v === 'lease' ? ' selected' : '') + '>Operating lease: ' + M(total * L.upfront) + ' up front, then about ' + M(total * L.rateQ) + ' a quarter once all units arrive</option></select>' + (v === 'lease' ? ' Lease payments count as operating costs and continue for the rest of the game.' : '') + '</p>';
+  }
   // keep old equipment in service when new units arrive, pool by pool
   function keepOldPanel(s) {
     var K = D.orderRules.keepOld, kept = s.keptOld || {};
@@ -887,7 +939,10 @@
       if (it.type === 'ldCut') { if (!$('#ldcut-route')) return; it.route = $('#ldcut-route').value; it.option = $('#ldcut-opt').value; }
       if (it.type === 'ldRestore') { if (!$('#ldres-route')) return; it.route = $('#ldres-route').value; }
       if (it.type === 'order') { if (!$('#order-kind') || !$('#order-kind').value) return; it.kind = $('#order-kind').value; it.tranches = E.clamp(Math.round(num($('#order-n'))) || 1, 1, D.orders[it.kind].maxTranches || 1); ordSel = {}; }
+      if (it.type === 'order' || it.type === 'stateCarsCo' || it.type === 'stateCarsFull') { var pay = $('#pay-' + it.type); it.finance = pay && pay.value === 'lease' ? 'lease' : 'cash'; delete finSel['pay-' + it.type]; }
+      if (it.type === 'bond' || it.type === 'rrif') { var fs = $('#fin-' + it.type); if (!fs) return; it.amount = +fs.value; delete finSel[it.type]; }
       if (it.type === 'lifeExt') { if (!$('#le-pool') || !$('#le-pool').value) return; it.pool = $('#le-pool').value; if (lv.initiatives.some(function (i) { return i.type === 'lifeExt' && i.pool === it.pool; })) return; }
+      if (it.type === 'stateCarsCo' || it.type === 'stateCarsFull') { var sel = $('#sc-n-' + it.type); if (!sel) return; it.tranches = E.clamp(Math.round(num(sel)) || 1, 1, D.orders.stateCars.maxTranches); scSel = {}; }
       if (it.type === 'hire') { if (!$('#hire-role') || !$('#hire-role').value) return; it.role = $('#hire-role').value; }
       if (it.type === 'stopgap') { it.pool = $('#sg-pool').value; it.kind = $('#sg-kind').value; it.cars = E.clamp(Math.round(num($('#sg-cars'))), 1, D.stopgap.kinds[it.kind].maxCars); sgSel = { pool: it.pool, kind: it.kind, cars: it.cars }; }
       lv.initiatives.push(it); save(); render();
@@ -900,6 +955,8 @@
       lv.initiatives.push(it); save(); render();
     }); });
     main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
+    main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
+    main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else ordSel.n = +el.value; render(); }); });
     main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });

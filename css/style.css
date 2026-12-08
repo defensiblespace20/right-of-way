@@ -170,3 +170,4 @@ details.assistgrp > summary { cursor: pointer; }
 
 /* equipment orders */
 #order-kind, #order-n { max-width: 100%; margin-bottom: 4px; }
+#sc-n-stateCarsCo, #sc-n-stateCarsFull { max-width: 100%; }

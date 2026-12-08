@@ -329,6 +329,16 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Bigger orders deliver faster, up to twice the rate', p3.perQuarter === 2 * p1.perQuarter);
   check('Tranches beyond the limit are capped', play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'acelaOption', tranches: 9 }); }).pools.acela2.parts.filter(function (p) { return p.orderKind === 'acelaOption'; })[0].target === 15);
   check('A second order of the same kind waits until the first is delivered', E.orderOpen(one, 'airoOption') && one.orders.length === 1);
+  // cars for the state-owned pool, co-funded or bought outright
+  var sco = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsCo', tranches: 2 }); });
+  var sfu = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsFull', tranches: 2 }); });
+  var pco = sco.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0], pfu = sfu.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0];
+  check('State cars can be ordered co-funded or outright', pco && pfu && pco.target === 40 && pfu.target === 40, (pco ? pco.target : 0) + ' and ' + (pfu ? pfu.target : 0) + ' cars');
+  check('Co-funding halves Amtrak\'s cost and costs political capital; buying outright costs none', sco.orders[0].total * 2 === sfu.orders[0].total && RW.initiatives.stateCarsCo.pc > 0 && RW.initiatives.stateCarsFull.pc === 0, '$' + sco.orders[0].total + 'M vs $' + sfu.orders[0].total + 'M');
+  var sdel = play(14, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsFull', tranches: 1 }); });
+  check('Ordered state cars arrive in the state pool', sdel.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0].units === 20);
+  var poor = E.newGame('ord'); poor.meters.states = 30; var lvp = E.clone(poor.levers); lvp.initiatives.push({ type: 'stateCarsCo', tranches: 1 }); poor.inbox.forEach(function (e) { e.choice = 0; });
+  check('States on poor terms will not co-fund', E.resolveTurn(poor, lvp).orders.length === 0);
   // keep old Amfleet I cars as Airo sets arrive
   var kept = play(14, function (s, lv) { lv.keepOld = { amfleet1: 1000, dieselLoco: 1000 }; });
   var norm = play(14);
@@ -343,6 +353,32 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var back = E.clone(kept), lvb = E.clone(back.levers); lvb.keepOld = {}; back.inbox.forEach(function (e) { e.choice = 0; });
   back = E.resolveTurn(back, lvb);
   check('Keeping none retires the kept units', !back.keptOld.amfleet1 && units(back, 'amfleet1', 'amfleet') <= units(norm, 'amfleet1', 'amfleet') + 1, 'Amfleet I ' + units(back, 'amfleet1', 'amfleet'));
+})();
+
+// financing: bonds, RRIF loans and operating leases
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var a0 = E.newGame('fin'), b0 = E.clone(a0);
+  var a1 = step(a0), b1 = step(b0, [{ type: 'bond', amount: 500 }]);
+  check('Bonds add cash to working capital and leave the operating result alone', b1.money.reserve > a1.money.reserve + 450 && Math.abs(b1.history[0].result - a1.history[0].result) < 1e-6 && b1.debts.length === 1,
+    'reserve ' + Math.round(a1.money.reserve) + ' -> ' + Math.round(b1.money.reserve));
+  var a2 = step(a1), b2 = step(b1);
+  check('Bond payments come out of working capital each quarter', b2.history[1].debtService.principal > 12 && b2.history[1].debtService.interest > 5 && b2.debts[0].balance < 500,
+    'paid ' + (b2.history[1].debtService.principal + b2.history[1].debtService.interest).toFixed(1));
+  check('Bonds sour appropriators', b1.meters.approps < a1.meters.approps);
+  var big = E.newGame('fin'); E.addDebt(big, 'bond', 3900, 0.05, 40);
+  check('Borrowing stops at the debt limit', step(big, [{ type: 'bond', amount: 250 }]).debts.length === 1);
+  check('Rates rise with debt already owed', E.bondRate(big) > E.bondRate(E.newGame('fin')));
+  // RRIF: decided after two quarters; capital only
+  var r = E.newGame('fin'); r.meters.usdot = 100;
+  r = step(r, [{ type: 'rrif', amount: 1000 }]); r = step(r);
+  check('An approved RRIF loan becomes capital-only money', (r.debts.length === 1 && r.debts[0].kind === 'rrif') || r.flags.rrifRetry > 0, r.debts.length ? 'approved, RRIF money ' + Math.round(r.money.rrif) : 'refused');
+  // leases: small payment now, quarterly cost once units arrive
+  var c = E.newGame('fin'), l = E.clone(c);
+  c = step(c, [{ type: 'order', kind: 'alc42Option', tranches: 1 }]); l = step(l, [{ type: 'order', kind: 'alc42Option', tranches: 1, finance: 'lease' }]);
+  check('A leased order costs less up front', l.money.reserve + l.money.nn + l.money.nec + l.money.iija > c.money.reserve + c.money.nn + c.money.nec + c.money.iija);
+  for (var t = 0; t < 7; t++) l = step(l);
+  check('Leased units carry a quarterly lease payment in operating costs', l.history[l.history.length - 1].equipLease > 0 && E.equipLeaseCost(l) > 0, '$' + E.equipLeaseCost(l).toFixed(1) + 'M a quarter');
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

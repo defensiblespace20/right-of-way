@@ -41,12 +41,29 @@ RW.data.orders = {
                   "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet. Each one retires a P42, unless you keep them in service on the Fleet tab."},
   "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 3, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
                   "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
+  "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 5, "pool": "state", "part": {"id": "stateNew", "name": "New state corridor cars (Siemens Venture)", "avail": 0.92}, "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
+                  "describe": "Siemens Venture cars added to the fleet the Midwest, California and North Carolina states own. They can run on any of the 13 routes that use state cars."},
   "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "60 coaches and 30 sleepers", "maxTranches": 3, "multi": [
                     {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6},
                     {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3}],
                   "costPer": 5, "firstQ": 14, "perQ": 6,
                   "describe": "A new design to replace Superliner and Amfleet II cars. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."}
 };
+// Financing. Amtrak's adjusted operating result leaves out interest, so bond and RRIF payments come out of
+// working capital without touching the result; operating-lease payments are an operating cost and do.
+RW.data.finance = {
+  "debtCap": 4000,
+  // bonds: cash now into working capital, repaid in equal principal installments with interest on the balance
+  "bond": {"pc": 3, "sizes": [250, 500, 1000], "rate": 0.05, "ratePerBillion": 0.005, "lowBoardRate": 0.005, "termQ": 40, "meters": {"approps": -3}},
+  // FRA Railroad Rehabilitation and Improvement Financing: cheaper and longer, but for capital work only and
+  // subject to approval (Amtrak used a $2.45B RRIF loan for the NextGen Acela program in 2016)
+  "rrif": {"pc": 4, "sizes": [500, 1000, 2000], "rate": 0.04, "termQ": 100, "lagQ": 2, "chance": 0.45, "usdotSlope": 0.015, "min": 0.1, "max": 0.9, "retryQ": 4, "okMeters": {"usdot": 1}},
+  // operating leases on new equipment: a small payment up front instead of the 10% deposit, nothing on
+  // delivery, then a quarterly payment on every delivered unit for the rest of the game
+  "lease": {"upfront": 0.02, "rateQ": 0.026},
+  "src": ["est", "Rates and terms are game estimates: bonds at about 5% over 10 years, RRIF at about 4% over 25 years, leases paying back about 10% of the price a year. RRIF: FRA's 2016 $2.45B loan to Amtrak for NextGen Acela trainsets and facilities."]
+};
+
 RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2},
   // each extra tranche speeds deliveries by half (a second shift on the line), up to twice the one-tranche rate
   "rateStep": 0.5, "rateMax": 2,
@@ -57,7 +74,10 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
     "dieselLoco": {"part": "p42", "label": "P42 Genesis locomotives", "unit": "locomotive", "costQ": 0.12},
     "airo": {"part": "talgo", "label": "Talgo Series 8 sets", "unit": "set", "costQ": 0.8}
   },
-  "src": ["est", "Tranche limits, faster deliveries for bigger orders and the cost of keeping retiring equipment are game estimates."]};
+  // state-pool cars: co-funded (the states pay half, costs political capital, the states must be willing)
+  // or bought outright by Amtrak (no political capital, full price)
+  "stateCars": {"cofundShare": 0.5, "cofundPc": 4, "cofundMinStates": 40, "cofundMeters": {"states": 1}, "fullMeters": {"states": 3}},
+  "src": ["est", "State car price ($3.5M a car, from recent Siemens Venture orders, rounded), the 50% state share, tranche limits, faster deliveries for bigger orders and the cost of keeping retiring equipment are game estimates."]};
 RW.data.ordersSrc = {"all": ["est", "Unit prices are estimates from published contract totals that include spares and maintenance (Airo, about $7.3B for 83 sets; NextGen Acela, $2.45B for 28 sets with facilities; ALC-42). Lead times follow those programs' order-to-delivery gaps"]};
 
 // ---------- fleet life extension ----------

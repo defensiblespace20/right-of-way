@@ -100,7 +100,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       costIndex: Math.pow(1 + p.costInflationAnnual, p.startLagYears),
       fareIndex: Math.pow(1 + p.fareIndexAnnual, p.startLagYears),
       grants: { nec: D.funding.necGrantAnnual, nn: D.funding.nnGrantAnnual, basis: 'Continuing resolution at the FY26 rate' },
-      money: { nec: 0, nn: 0, iija: D.funding.iijaCarryover, reserve: D.funding.reserve, locked: {} },
+      money: { nec: 0, nn: 0, iija: D.funding.iijaCarryover, rrif: 0, reserve: D.funding.reserve, locked: {} },
+      debts: [], rrifApps: [],
       plan: { riders: D.boardPlan.fy27.riders * DF.plan0.riders, result: D.boardPlan.fy27.result + DF.plan0.result, otp: D.boardPlan.fy27.otp + DF.plan0.otp },
       fyAcc: { riders: 0, result: 0, otpRiders: 0, quarters: 0 },
       lowBcStreak: 0,
@@ -416,9 +417,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // ---------- money helpers ----------
   // capital outlays outside the capital program: grant accounts first, then IIJA carryover, then the reserve
   function chargeCapital(s, amt) {
-    ['nn', 'nec', 'iija', 'reserve'].forEach(function (k) {
+    ['nn', 'nec', 'iija', 'rrif', 'reserve'].forEach(function (k) {
       if (amt <= 0) return;
-      var t = k === 'reserve' ? amt : Math.min(amt, Math.max(0, s.money[k]));
+      var t = k === 'reserve' ? amt : Math.min(amt, Math.max(0, s.money[k] || 0));
       s.money[k] -= t; amt -= t;
     });
   }
@@ -926,7 +927,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc, cost: L.ANCILLARY.expense / 4 * s.costIndex };
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
-    wfCost += acelaKeepCost + keptOldCost(s);
+    var leaseCostQ = equipLeaseCost(s);
+    wfCost += acelaKeepCost + keptOldCost(s) + leaseCostQ;
     if (s.flags.restructureUntil !== undefined) {
       if (s.turn < s.flags.restructureUntil) s.eventOpCost = (s.eventOpCost || 0) + s.flags.restructureCost;
       if (s.turn === s.flags.restructureUntil) {
@@ -952,6 +954,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.money.nn += lineRes.SS + lineRes.LD + ancRes - wfCost - incentives - eventCost;
     ['nec', 'nn'].forEach(function (k) { if (s.money[k] < 0) { s.money.reserve += s.money[k]; s.money[k] = 0; } });
     var cap = allocateCapital(s, lv, R);
+    var debtSvc = debtService(s, R);
 
     // 9. infrastructure
     var outEff = p.outageEfficiency[lv.outage] * (s.flags.trackWindowsUntil > s.turn ? 1.3 : 1);
@@ -1051,7 +1054,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       riders: totRiders, otp: sysOtp, result: opResult,
       lines: { NEC: pick(lines.NEC), SS: pick(lines.SS), LD: pick(lines.LD) },
       execCost: execCost, incidentCost: incidentCost, incidents: s.incidents, labor: clone(s.labor),
-      access: accessRes, ancillary: ancRes, wfCost: wfCost, incentives: incentives, eventCost: eventCost, programCost: programCost, leaseCost: leaseCost, programAncillary: progAnc,
+      access: accessRes, ancillary: ancRes, wfCost: wfCost, debtService: debtSvc, equipLease: leaseCostQ, incentives: incentives, eventCost: eventCost, programCost: programCost, leaseCost: leaseCost, programAncillary: progAnc,
       capital: cap, sogr: s.sogr, safety: s.safety, ada: s.ada, bc: s.bc, bcDelta: bcDelta,
       bcTerms: { otp: otpTerm, finance: finTerm, riders: ridTerm, crises: crisisTerm, usdot: dotTerm, reversion: revert },
       plan: { riders: planQRiders, result: planQResult, otp: s.plan.otp },
@@ -1235,7 +1238,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var p = P();
     var paceK = { aggressive: 1.0, balanced: 0.85, conserve: 0.6 }[lv.capitalPace] || 0.85;
     var iijaAvail = Math.min(s.money.iija, D.funding.iijaQuarterlyDrawCap);
-    var pool = s.money.nec + s.money.nn + iijaAvail;
+    var pool = s.money.nec + s.money.nn + iijaAvail + (s.money.rrif || 0);
     var total = Math.min(p.deliveryCapQ, pool) * paceK;
     var want = {}; Object.keys(lv.capitalSplit).forEach(function (k) { want[k] = total * lv.capitalSplit[k] / 100; });
     var spent = { bt: 0, sogr: 0, fleet: 0, stations: 0, ada: 0, other: 0 };
@@ -1244,13 +1247,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       sources.forEach(function (src) {
         var need = amount - got; if (need <= 0) return;
         if (src === 'iija') { var t = Math.min(need, iijaAvail); iijaAvail -= t; s.money.iija -= t; got += t; }
-        else { var u = Math.min(need, s.money[src]); s.money[src] -= u; got += u; }
+        else { var u = Math.min(need, Math.max(0, s.money[src] || 0)); s.money[src] -= u; got += u; }
       });
       return got;
     }
-    spent.bt = draw(want.bt, ['nec', 'iija']);
-    spent.sogr = draw(want.sogr, ['nec', 'iija']);
-    ['fleet', 'stations', 'ada', 'other'].forEach(function (k) { spent[k] = draw(want[k], ['nn', 'nec', 'iija']); });
+    spent.bt = draw(want.bt, ['nec', 'iija', 'rrif']);
+    spent.sogr = draw(want.sogr, ['nec', 'iija', 'rrif']);
+    ['fleet', 'stations', 'ada', 'other'].forEach(function (k) { spent[k] = draw(want[k], ['nn', 'nec', 'iija', 'rrif']); });
     // locked station grants
     ['wus', 'nyp'].forEach(function (g) { var t = Math.min(25, s.money.locked[g] || 0); s.money.locked[g] -= t; spent.stations += t; });
     // fleet: overhauls first, then any Airo charge beyond the locked grant
@@ -1373,6 +1376,52 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     ];
   }
 
+
+  // ---------- financing ----------
+  function debtOutstanding(s) { return sum(s.debts || [], function (d) { return d.balance; }); }
+  function bondRate(s) {
+    var B = D.finance.bond;
+    return B.rate + B.ratePerBillion * debtOutstanding(s) / 1000 + (s.bc < 50 ? B.lowBoardRate : 0);
+  }
+  function rrifChance(s) { var X = D.finance.rrif; return clamp(X.chance + X.usdotSlope * (s.meters.usdot - 50), X.min, X.max); }
+  function debtRoom(s) { return Math.max(0, D.finance.debtCap - debtOutstanding(s) - sum(s.rrifApps || [], function (a) { return a.amount; })); }
+  // the payment due next quarter on a new loan: principal installment plus interest on the full balance
+  function firstPayment(amount, rate, termQ) { return amount / termQ + amount * rate / 4; }
+  function addDebt(s, kind, amount, rate, termQ) {
+    s.debts = s.debts || [];
+    s.debts.push({ kind: kind, amount: amount, balance: amount, rate: rate, termQ: termQ, start: s.turn });
+  }
+  // interest and principal, paid from working capital (outside the adjusted operating result)
+  function debtService(s, R) {
+    var paid = { interest: 0, principal: 0 };
+    (s.debts || []).forEach(function (d) {
+      if (d.balance <= 0) return;
+      var i = d.balance * d.rate / 4, pr = Math.min(d.balance, d.amount / d.termQ);
+      d.balance -= pr; paid.interest += i; paid.principal += pr;
+    });
+    s.debts = (s.debts || []).filter(function (d) { return d.balance > 0.01; });
+    s.money.reserve -= paid.interest + paid.principal;
+    // RRIF applications that conclude this quarter
+    var X = D.finance.rrif;
+    s.rrifApps = (s.rrifApps || []).filter(function (a) {
+      if (s.turn + 1 < a.resolveTurn) return true;
+      if (rand(s) < a.chance) {
+        addDebt(s, 'rrif', a.amount, X.rate, X.termQ);
+        s.money.rrif = (s.money.rrif || 0) + a.amount;
+        Object.keys(X.okMeters).forEach(function (k) { s.meters[k] = clamp(s.meters[k] + X.okMeters[k], 0, 100); });
+        R.notes.push('FRA approved a $' + a.amount + 'M RRIF loan at ' + (X.rate * 100).toFixed(1) + '%. The money is for capital work only.');
+      } else {
+        s.flags.rrifRetry = s.turn + 1 + X.retryQ;
+        R.notes.push('FRA turned down the $' + a.amount + 'M RRIF loan application.');
+      }
+      return false;
+    });
+    return paid;
+  }
+  // operating-lease payments on delivered leased units ($M a quarter)
+  function equipLeaseCost(s) {
+    return sum(Object.keys(s.pools), function (id) { return sum(s.pools[id].parts, function (pt) { return pt.leaseQ ? pt.units * pt.leaseQ : 0; }); });
+  }
 
   // ---------- equipment orders ----------
   // the quarterly cost of old units kept past retirement ($M)
@@ -1579,7 +1628,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, orderOpen: orderOpen, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, equipLeaseCost: equipLeaseCost, orderOpen: orderOpen, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
     projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
   };
