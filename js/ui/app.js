@@ -507,6 +507,7 @@
   // ---------- new routes ----------
   var nrSel = {};
   function nrQueued(type, id) { return lv.initiatives.some(function (i) { return i.type === type && i.project === id; }); }
+  function nrRemove(type, id) { var i = -1; lv.initiatives.forEach(function (x, k) { if (x.type === type && x.project === id) i = k; }); return i < 0 ? '' : ' <button class="ghost small" data-unqueue="' + i + '">Remove</button>'; }
   function nrFacts(s, pj) {
     if (pj.kind === 'new') { var r = pj.route; return r.miles + ' miles, ' + E.fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day, about ' + Math.round(r.riders25 / 1000) + 'k riders a year when mature' + (r.line === 'LD' ? ' (long-distance)' : ''); }
     var t = routeById(pj.target);
@@ -529,12 +530,12 @@
     if (!st.open && !building && !st.na) {
       var acts = '', dis = function (pc) { return slots < 1 || pcLeft < pc ? ' disabled' : ''; };
       var bp = E.projectBlocked(s, pj, 'plan');
-      if (!st.gates.plan) acts += '<div class="nract">' + (bp ? '<span class="small muted">' + esc(bp) + '</span>' : nrQueued('nrPlan', pj.id) ? '<span class="small">Plan queued.</span>' :
+      if (!st.gates.plan) acts += '<div class="nract">' + (bp ? '<span class="small muted">' + esc(bp) + '</span>' : nrQueued('nrPlan', pj.id) ? '<span class="small">Plan queued for this quarter.</span>' + nrRemove('nrPlan', pj.id) :
         '<button data-nrq="nrPlan" data-nrp="' + pj.id + '"' + dis(X.plan.pc) + '>Pay for the service plan (' + M(E.planCost(pj)) + ', ' + X.plan.pc + ' PC)</button>') + '</div>';
       var bh = E.projectBlocked(s, pj, 'host');
       if (!st.gates.host && !(bh && st.gates.plan === false)) {
         if (bh) acts += '<div class="nract small muted">Host deal: ' + esc(bh) + '</div>';
-        else if (nrQueued('nrHost', pj.id)) acts += '<div class="nract small">Host talks queued.</div>';
+        else if (nrQueued('nrHost', pj.id)) acts += '<div class="nract small">Host talks queued for this quarter.' + nrRemove('nrHost', pj.id) + '</div>';
         else {
           var off = nrSel['o' + pj.id] ? 1 : 0;
           acts += '<div class="nract"><select data-nrsel="o' + pj.id + '"><option value="0"' + (off ? '' : ' selected') + '>No money offered</option><option value="1"' + (off ? ' selected' : '') + '>Offer ' + M(E.hostOfferCost(s, pj)) + ' for track work (paid if signed)</option></select> ' +
@@ -544,7 +545,7 @@
       var bf = E.projectBlocked(s, pj, 'fund');
       if (!st.gates.fund && st.gates.plan) {
         if (bf) acts += '<div class="nract small muted">Funding: ' + esc(bf) + '</div>';
-        else if (nrQueued('nrFund', pj.id)) acts += '<div class="nract small">Funding bid queued.</div>';
+        else if (nrQueued('nrFund', pj.id)) acts += '<div class="nract small">Funding bid queued for this quarter.' + nrRemove('nrFund', pj.id) + '</div>';
         else {
           var sh = +(nrSel['f' + pj.id] || 0);
           acts += '<div class="nract"><select data-nrsel="f' + pj.id + '">' + X.fund.shares.map(function (v) { return '<option value="' + v + '"' + (v === sh ? ' selected' : '') + '>' + (v ? 'Amtrak pays ' + pct(v) + ' (' + M(v * pj.capital) + ' over construction)' : 'No Amtrak share') + '</option>'; }).join('') + '</select> ' +
@@ -564,6 +565,8 @@
     var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
     var out = '<h2>New routes</h2><p class="muted">Every project here comes from Amtrak Connects US (2021) or the FRA Corridor ID program that grew out of it, and starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    var mine = lv.initiatives.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return /^nr/.test(x.it.type); });
+    if (mine.length) out += '<h3>Queued this quarter</h3><div class="card"><table>' + mine.map(function (x) { return '<tr><td>' + esc(initLabel(x.it)) + '</td><td><button data-unqueue="' + x.i + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
     out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
     var defs = D.newRoutes, groups = [
       ['Open', defs.filter(function (pj) { return s.projects[pj.id].open; })],
