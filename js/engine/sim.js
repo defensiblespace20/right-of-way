@@ -673,17 +673,21 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var deliveries = [];
     // old equipment held past retirement goes as soon as the player stops keeping it
     s.keptOld = s.keptOld || {};
+    // the player sets how many units of each retiring type to keep (older saves stored true for "all")
+    function keepCap(id) { var v = lv.keepOld ? lv.keepOld[id] : 0; return v === true ? 1e9 : Math.max(0, Math.round(+v || 0)); }
     Object.keys(s.keptOld).forEach(function (id) {
-      if (lv.keepOld && lv.keepOld[id]) return;
-      var K = D.orderRules.keepOld[id], pt = s.pools[id].parts.filter(function (q) { return q.id === K.part; })[0], n = Math.min(s.keptOld[id], pt ? pt.units : 0);
+      var over = s.keptOld[id] - keepCap(id);
+      if (over <= 0) return;
+      var K = D.orderRules.keepOld[id], pt = s.pools[id].parts.filter(function (q) { return q.id === K.part; })[0], n = Math.min(over, pt ? pt.units : 0);
       if (pt && n > 0) { pt.units -= n; deliveries.push('retired ' + n + ' kept ' + K.label); }
-      delete s.keptOld[id];
+      s.keptOld[id] -= over;
+      if (s.keptOld[id] <= 0) delete s.keptOld[id];
     });
     function retireOld(pl, part, n, floor) {
       var mine = D.orderRules.keepOld[pl.id] && D.orderRules.keepOld[pl.id].part === part.id, held = mine ? (s.keptOld[pl.id] || 0) : 0;
       var can = Math.max(0, Math.min(n, part.units - held - (floor || 0)));
       if (can <= 0) return;
-      if (mine && lv.keepOld && lv.keepOld[pl.id]) { s.keptOld[pl.id] = held + can; return; }
+      if (mine) { var room = Math.max(0, keepCap(pl.id) - held), k = Math.min(room, can); if (k > 0) s.keptOld[pl.id] = held + k; can -= k; }
       part.units -= can;
     }
     Object.keys(s.pools).forEach(function (id) {

@@ -330,14 +330,19 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Tranches beyond the limit are capped', play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'acelaOption', tranches: 9 }); }).pools.acela2.parts.filter(function (p) { return p.orderKind === 'acelaOption'; })[0].target === 15);
   check('A second order of the same kind waits until the first is delivered', E.orderOpen(one, 'airoOption') && one.orders.length === 1);
   // keep old Amfleet I cars as Airo sets arrive
-  var kept = play(14, function (s, lv) { lv.keepOld = { amfleet1: true, dieselLoco: true }; });
+  var kept = play(14, function (s, lv) { lv.keepOld = { amfleet1: 1000, dieselLoco: 1000 }; });
   var norm = play(14);
   check('Keeping old equipment stops the retirements', units(kept, 'amfleet1', 'amfleet') > units(norm, 'amfleet1', 'amfleet') && kept.keptOld.amfleet1 > 0 && units(kept, 'dieselLoco', 'p42') > units(norm, 'dieselLoco', 'p42'),
     'Amfleet I ' + units(kept, 'amfleet1', 'amfleet') + ' vs ' + units(norm, 'amfleet1', 'amfleet') + ', P42 ' + units(kept, 'dieselLoco', 'p42') + ' vs ' + units(norm, 'dieselLoco', 'p42'));
+  var capped = play(14, function (s, lv) { lv.keepOld = { amfleet1: 50 }; });
+  check('Keeping a set number holds exactly that many', capped.keptOld.amfleet1 === 50 && units(capped, 'amfleet1', 'amfleet') === units(norm, 'amfleet1', 'amfleet') + 50, 'kept ' + capped.keptOld.amfleet1);
+  var lower = E.clone(kept), lvl = E.clone(lower.levers); lvl.keepOld = { amfleet1: 20, dieselLoco: 1000 }; lower.inbox.forEach(function (e) { e.choice = 0; });
+  lower = E.resolveTurn(lower, lvl);
+  check('Lowering the number retires the extra units', lower.keptOld.amfleet1 === 20, 'kept ' + lower.keptOld.amfleet1);
   check('Kept old equipment costs money each quarter', E.keptOldCost(kept) > 0, '$' + E.keptOldCost(kept).toFixed(1) + 'M a quarter');
   var back = E.clone(kept), lvb = E.clone(back.levers); lvb.keepOld = {}; back.inbox.forEach(function (e) { e.choice = 0; });
   back = E.resolveTurn(back, lvb);
-  check('Unticking the box retires the kept units', !back.keptOld.amfleet1 && units(back, 'amfleet1', 'amfleet') <= units(norm, 'amfleet1', 'amfleet') + 1, 'Amfleet I ' + units(back, 'amfleet1', 'amfleet'));
+  check('Keeping none retires the kept units', !back.keptOld.amfleet1 && units(back, 'amfleet1', 'amfleet') <= units(norm, 'amfleet1', 'amfleet') + 1, 'Amfleet I ' + units(back, 'amfleet1', 'amfleet'));
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

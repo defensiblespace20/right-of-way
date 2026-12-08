@@ -380,7 +380,6 @@
     });
     out += '</table></div>';
     var a1 = s.pools.acela1;
-    out += '<p>Acela I sets to keep in service: <input type="number" step="1" min="0" max="5" data-keep="1" value="' + (lv.acela1Keep || 0) + '"> <span class="muted small">Acela I retires one set a quarter once 20 Acela II sets are in service. Kept sets add seats for peaks but are less reliable, wear faster, and cost $' + RW.data.params.fleet.acela1.keepCostQ + 'M a quarter each. A retired set cannot come back. Now: ' + a1.parts[0].units + ' in service' + (s.acela1Kept ? ', ' + s.acela1Kept + ' kept past schedule' : '') + '.</span></p>';
     out += keepOldPanel(s);
     out += '<p>New-train acceptance pace (NextGen Acela, Airo, ALC-42): <select data-pace="1">' + [['careful', 'careful: slower, no early faults'], ['standard', 'standard'], ['rush', 'rush: a third faster, more early faults']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.acceptPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     out += '<h3>Where equipment can run</h3><div class="card"><table class="text"><tr><th>Equipment</th><th>Runs on</th><th>Cannot run on</th><th>Why</th></tr>' + D.compat.map(function (c) { return '<tr><td>' + esc(c.equipment) + '</td><td class="small" style="white-space:normal">' + esc(c.where) + '</td><td class="small" style="white-space:normal">' + esc(c.not) + '</td><td class="small" style="white-space:normal">' + esc(c.why) + '</td></tr>'; }).join('') + '</table></div>';
@@ -671,12 +670,18 @@
   // keep old equipment in service when new units arrive, pool by pool
   function keepOldPanel(s) {
     var K = D.orderRules.keepOld, kept = s.keptOld || {};
-    var rows = Object.keys(K).filter(function (id) { return s.pools[id] && s.pools[id].parts.some(function (pt) { return pt.id === K[id].part && pt.units > 0; }); }).map(function (id) {
-      var k = K[id], pt = s.pools[id].parts.filter(function (q) { return q.id === k.part; })[0], n = kept[id] || 0;
-      return '<tr><td>' + esc(k.label) + '</td><td>' + pt.units + '</td><td>' + (n ? n + ' kept past retirement' : '—') + '</td><td><label><input type="checkbox" data-keepold="' + id + '"' + (lv.keepOld && lv.keepOld[id] ? ' checked' : '') + '> keep in service</label></td><td class="small muted">' + Mk(k.costQ) + ' a ' + k.unit + ' a quarter' + (n ? ' (' + Mk(n * k.costQ) + ' now)' : '') + '</td></tr>';
+    var rows = [];
+    var a1 = s.pools.acela1, A1 = RW.data.params.fleet.acela1;
+    if (a1 && a1.parts[0].units > 0) {
+      var ak = s.acela1Kept || 0;
+      rows.push('<tr><td>Acela I sets</td><td>' + a1.parts[0].units + '</td><td>' + (ak || '—') + '</td><td><input type="number" step="1" min="0" max="5" data-keep="1" value="' + (lv.acela1Keep || 0) + '"> of up to 5</td><td class="small muted">' + Mk(A1.keepCostQ) + ' a set a quarter' + (ak ? ' (' + Mk(ak * A1.keepCostQ) + ' now)' : '') + '</td></tr>');
+    }
+    Object.keys(K).filter(function (id) { return s.pools[id] && s.pools[id].parts.some(function (pt) { return pt.id === K[id].part && pt.units > 0; }); }).forEach(function (id) {
+      var k = K[id], pt = s.pools[id].parts.filter(function (q) { return q.id === k.part; })[0], n = kept[id] || 0, v = lv.keepOld ? lv.keepOld[id] : 0, cap = v === true ? pt.units : Math.round(+v || 0);
+      rows.push('<tr><td>' + esc(k.label) + '</td><td>' + pt.units + '</td><td>' + (n || '—') + '</td><td><input type="number" step="1" min="0" max="' + pt.units + '" data-keepold="' + id + '" value="' + cap + '"> of up to ' + pt.units + '</td><td class="small muted">' + Mk(k.costQ) + ' a ' + k.unit + ' a quarter' + (n ? ' (' + Mk(n * k.costQ) + ' now)' : '') + '</td></tr>');
     });
     if (!rows.length) return '';
-    return '<h3>Old equipment being replaced</h3><p class="muted small">New Airo sets, Chargers and Airo options retire the units they replace as they arrive. Tick a box to keep the old units running instead: more seats or spare locomotives, but older pools wear faster, need more mechanics and cost extra to maintain. Untick it and every kept unit retires at the end of the quarter.</p><div class="card"><table><tr><th>Equipment</th><th>In the fleet</th><th>Kept</th><th></th><th>Extra upkeep</th></tr>' + rows.join('') + '</table></div>';
+    return '<h3>Old equipment being replaced</h3><p class="muted small">New equipment retires the units it replaces: Acela I sets go one a quarter once 20 NextGen Acela sets are running, and new Airo sets and Chargers retire Amfleet I cars, Talgo sets and P42s as they arrive. Set how many old units to keep running instead. Kept units add seats or spare locomotives, but they are less reliable, wear their pool faster, need more mechanics and cost extra to maintain. Lower the number and the extra units retire at the end of the quarter; a retired unit cannot come back.</p><div class="card"><table><tr><th>Equipment</th><th>In the fleet</th><th>Kept past retirement</th><th>Units to keep</th><th>Extra upkeep</th></tr>' + rows.join('') + '</table></div>';
   }
 
   VIEWS.history = function () {
@@ -893,7 +898,7 @@
     }); });
     main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else ordSel.n = +el.value; render(); }); });
-    main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = el.checked; save(); render(); }); });
+    main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });
