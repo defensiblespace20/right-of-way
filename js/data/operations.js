@@ -51,6 +51,8 @@ RW.data.orders = {
                   "describe": "A new design to replace Superliner and Amfleet II cars, with the diners and baggage cars to make up whole trains. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."},
   "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
                   "describe": "More single-level diners and baggage cars on the Viewliner II design, so trains switching off Superliners have full support cars. Built on the existing line, so faster than the new long-distance design."},
+  "ldSleeper":   {"name": "Viewliner sleepers", "tranche": "15 cars", "unitWord": "sleepers", "maxTranches": 5, "pool": "vlSleeper", "part": {"id": "vlSleeperNew", "name": "Added Viewliner sleepers", "avail": 0.92}, "units": 15, "costPer": 6, "firstQ": 10, "perQ": 2,
+                  "describe": "More single-level sleepers on the Viewliner II design, for trains switching off Superliners or adding sleeper space. Built on the existing line, so faster than the new long-distance design."},
   "acs64Option": {"name": "ACS-64 electric locomotives (Siemens)", "tranche": "10 locomotives", "unitWord": "locomotives", "maxTranches": 4, "pool": "elecLoco", "part": {"id": "acs64Opt", "name": "ACS-64 (added order)", "avail": 0.93}, "units": 10, "costPer": 7, "firstQ": 6, "perQ": 2,
                   "describe": "More Siemens Sprinter electrics for added Northeast Regional and Keystone trains."}
 };
@@ -110,7 +112,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
     "siemensCorridor": {"name": "Siemens Sacramento car line (Airo, Venture, ACS-64)", "kinds": ["airoOption", "stateCars", "acs64Option"], "parts": ["airoNec", "airoCascades"], "cost": 180, "pc": 3, "lagQ": 4, "mult": 1.5},
     "siemensLoco": {"name": "Siemens Charger locomotive line", "kinds": ["alc42Option"], "parts": ["alc42"], "cost": 90, "pc": 3, "lagQ": 3, "mult": 1.5},
     "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
-    "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
+    "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
   },
   // old equipment the player keeps in service when new units would have retired it: extra heavy maintenance
   // per unit per quarter, $M (est: overage Amfleet I and P42 units need more shop time and scarce parts)

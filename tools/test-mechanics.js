@@ -404,8 +404,9 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
 // new orders and baseline fixes from player feedback
 (function () {
   function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
-  var s = step(E.newGame('ord2'), [{ type: 'order', kind: 'ldSupport', tranches: 1 }, { type: 'order', kind: 'acs64Option', tranches: 1 }]);
+  var s = step(E.newGame('ord2'), [{ type: 'order', kind: 'ldSupport', tranches: 1 }, { type: 'order', kind: 'acs64Option', tranches: 1 }, { type: 'order', kind: 'ldSleeper', tranches: 2 }]);
   check('Long-distance diner and baggage cars can be ordered', E.orderOpen(s, 'ldSupport'));
+  check('Viewliner sleepers can be ordered', E.orderOpen(s, 'ldSleeper'));
   check('More ACS-64 locomotives can be ordered', E.orderOpen(s, 'acs64Option'));
   var mp = RW.data.megaprojects.filter(function (m) { return m.benefit && m.benefit.necSlots; }).map(function (m) { return m.id; });
   // follow-on orders and production lines
