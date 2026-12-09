@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -437,6 +437,52 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
     check('Buying a failed operator\'s cars adds them to the state fleet', E.sum(po.pools.state.parts, function (p) { return p.units; }) >= st0 + 40);
   }
   check('NEC megaprojects add NEC round trips when done', mp.length >= 5, mp.join(', '));
+})();
+
+// special initiatives and the charter program
+(function () {
+  function step(s, its, tweak) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); if (tweak) tweak(lv); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function anc(s) { var h = s.history[s.history.length - 1]; return h; }
+  // excursion: set up in Q2 FY27 (fq 2), the foliage train runs in fq 1 (Oct-Dec) = turn 3
+  var a = E.newGame('sp'), b = E.clone(a);
+  b = step(b, [{ type: 'excursion', train: 'foliage' }]); a = step(a);
+  for (var i = 0; i < 3; i++) { a = step(a); b = step(b); }
+  check('An excursion runs in its season and borrows cars', b.excursions.foliage && b.pools.amfleet1.supply < a.pools.amfleet1.supply, 'Amfleet supply ' + Math.round(a.pools.amfleet1.supply) + ' -> ' + Math.round(b.pools.amfleet1.supply));
+  // fare sale: more riders, worse OTP this quarter
+  var f0 = E.newGame('sp'), f1 = E.clone(f0);
+  f0 = step(f0); f1 = step(f1, [{ type: 'fareSale' }]);
+  var r0 = E.sum(f0.routes, function (r) { return r.q ? r.q.riders : 0; }), r1 = E.sum(f1.routes, function (r) { return r.q ? r.q.riders : 0; });
+  check('A fare sale brings more riders that quarter', r1 > r0 * 1.03, (100 * (r1 / r0 - 1)).toFixed(1) + '%');
+  check('Fare sales cannot run every quarter', step(f1, [{ type: 'fareSale' }]).shocks.filter(function (x) { return x.type === 'yield' && x.value < 0; }).length <= 1);
+  // naming rights
+  var n0 = E.newGame('sp'), n1 = E.clone(n0);
+  n0 = step(n0); n1 = step(n1, [{ type: 'naming', station: 'nyp' }]);
+  check('Naming rights put cash in working capital and annoy states', n1.money.reserve > n0.money.reserve + 120 && n1.meters.states < n0.meters.states);
+  // 110 mph pilot on Amtrak's own track: approved and later faster
+  var h = step(E.newGame('sp'), [{ type: 'hsr', segment: 'hartford' }]);
+  var ok = h.hsr.hartford;
+  check('A 110 mph pilot gets an answer at the end of the quarter', !!ok || h.flags.hsrRetry_hartford > 0);
+  if (ok) {
+    var hx = E.newGame('sp'); hx = step(hx);
+    for (var j = 0; j < 8; j++) { h = step(h); hx = step(hx); }
+    var hr = E.sum(h.routes.filter(function (r) { return r.id === 'hartford'; }), function (r) { return r.q.demand; }), hb = E.sum(hx.routes.filter(function (r) { return r.id === 'hartford'; }), function (r) { return r.q.demand; });
+    check('Faster trains bring more riders once built', hr > hb * 1.03, (100 * (hr / hb - 1)).toFixed(1) + '%');
+  }
+  // overnight sleeper takes Viewliner sleepers
+  var o0 = E.newGame('sp'), o1 = E.clone(o0);
+  o1 = step(o1, [{ type: 'nightSleeper' }]); o0 = step(o0); o0 = step(step(o0)); o1 = step(step(o1));
+  check('The overnight sleeper uses Viewliner sleepers', o1.pools.vlSleeper.supply < o0.pools.vlSleeper.supply - 3);
+  // ride-along changes congressional meters one way or the other
+  var ra0 = E.newGame('sp'), ra1 = E.clone(ra0);
+  ra0 = step(ra0); ra1 = step(ra1, [{ type: 'rideAlong', route: 'acela' }]);
+  check('A congressional ride moves authorizers', Math.abs(ra1.meters.authorizers - ra0.meters.authorizers) >= 2, (ra1.meters.authorizers - ra0.meters.authorizers).toFixed(1));
+  // charter program
+  var c0 = E.newGame('sp'), c1 = E.clone(c0);
+  c0 = step(c0); c1 = step(c1, [], function (lv) { lv.charter = 'suspended'; });
+  var ld = function (s) { var rs = s.routes.filter(function (r) { return r.line === 'LD' && r.q; }); return E.sum(rs, function (r) { return r.q.otp; }) / rs.length; };
+  check('Suspending charters lifts long-distance OTP a little', ld(c1) > ld(c0), ld(c0).toFixed(2) + ' -> ' + ld(c1).toFixed(2));
+  check('Suspending charters costs revenue and goodwill', c1.meters.authorizers < c0.meters.authorizers && E.specialsMoney(c1, { charter: 'suspended' }, 0).rev < E.specialsMoney(c0, { charter: 'standard' }, 0).rev);
+  check('The national parks partnership is an initiative', !!RW.initiatives.prog_parks);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

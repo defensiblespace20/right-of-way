@@ -289,6 +289,8 @@
     var fc = E.forecast(s, lv);
     var PB = D.playbook;
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
+    var CH = D.specials.charter.levels, chk = lv.charter || D.specials.charter['default'], chM = E.specialsMoney({ excursions: {}, nightSleeper: null, fareIndex: state.fareIndex, costIndex: state.costIndex, turn: state.turn }, lv, 0);
+    out += '<h2>Charter and private-car program</h2><p class="muted">Charter trains and privately owned cars carried on long-distance trains. Set the rates, or suspend the program.</p><p><select data-charter="1">' + Object.keys(CH).map(function (k) { return '<option value="' + k + '"' + (chk === k ? ' selected' : '') + '>' + CH[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(CH[chk].describe) + ' About $' + chM.rev.toFixed(1) + 'M a quarter in revenue against $' + chM.cost.toFixed(1) + 'M in costs' + (CH[chk].otp ? '; long-distance OTP ' + CH[chk].otp + ' point' : '') + '.</span></p>';
     out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
     out += poolBanner() + spareCard();
     var PC = E.poolCheck(s, lv);
@@ -513,6 +515,11 @@
     s.programs.forEach(function (pg) { var d = E.programDef(pg.id), v = E.programValue(pg, s.turn); running.push(d.name + ': ' + (s.turn - pg.start < d.lagQ ? 'starts ' + E.turnInfo(pg.start + d.lagQ).label : 'at ' + pct(v) + ' strength')); });
     E.ensureProjects(s);
     D.newRoutes.forEach(function (pj) { var st = s.projects[pj.id]; if (st.pending.host) running.push(pj.name + ': host talks, answer ' + E.turnInfo(st.pending.host.resolveTurn).label); if (st.pending.fund) running.push(pj.name + ': funding bid, decision ' + E.turnInfo(st.pending.fund.resolveTurn).label); if (st.planUntil !== null) running.push(pj.name + ': service plan, done ' + E.turnInfo(st.planUntil).label); });
+    Object.keys(s.hsr || {}).forEach(function (id) { var d = E.hsrSeg(id), x = s.hsr[id]; running.push(d.name + (s.turn < x.buildEnd ? ': under construction, faster schedules from ' + E.turnInfo(x.buildEnd).label : ': done')); });
+    (s.hsrPending || []).forEach(function (a) { running.push(E.hsrSeg(a.id).name + ': waiting for the track owner\'s answer'); });
+    Object.keys(s.excursions || {}).forEach(function (id) { var d = E.excursionDef(id); running.push(d.name + ': runs ' + d.season + ' each year'); });
+    if (s.nightSleeper) running.push('Overnight Boston to Washington sleepers: ' + (s.turn >= s.nightSleeper.from ? 'running' : 'from ' + E.turnInfo(s.nightSleeper.from).label));
+    Object.keys(s.naming || {}).forEach(function (id) { var d = D.specials.naming.stations.filter(function (q) { return q.id === id; })[0]; if (d) running.push(d.name + ': naming rights sold'); });
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {};
     Object.keys(RW.initiatives).forEach(function (k) { var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
@@ -654,6 +661,10 @@
     if (it.type === 'realEstate') { var pq = D.workingCapital.properties.filter(function (d) { return d.id === it.property; })[0]; return (it.deal === 'lease' ? 'Lease: ' : 'Sell: ') + (pq ? pq.name : it.property); }
     if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1) + (it.finance === 'lease' ? ' (leased)' : '');
     if (it.type === 'stateCarsCo' || it.type === 'stateCarsFull') return 'Order ' + E.orderLabel('stateCars', it.tranches || 1) + (it.type === 'stateCarsCo' ? ', co-funded with the states' : ', paid in full') + (it.finance === 'lease' ? ' (leased)' : '');
+    if (it.type === 'excursion') return 'Excursion train: ' + E.excursionDef(it.train).name;
+    if (it.type === 'naming') return 'Naming rights: ' + D.specials.naming.stations.filter(function (d) { return d.id === it.station; })[0].name;
+    if (it.type === 'hsr') return 'Faster trains: ' + E.hsrSeg(it.segment).name;
+    if (it.type === 'rideAlong') return 'Congressional ride on the ' + routeById(it.route).name;
     if (it.type === 'dome') return 'Historic dome cars: ' + routeById(it.route).name;
     if (it.type === 'lineExpand') return 'Expand the ' + D.orderRules.lines[it.line].name;
     if (it.type === 'lifeExt') return 'Life extension: ' + state.pools[it.pool].name;
@@ -663,10 +674,11 @@
   }
   function initCard(k, slots, pcLeft) {
     var s = state, x = RW.initiatives[k], blocked = '', out = '', extra = '';
+    ['excursions', 'hsr', 'naming', 'domes', 'lineExpand'].forEach(function (f) { s[f] = s[f] || {}; });
     if (k === 'restore' && (s.restoreAt !== null || s.routes.some(function (r) { return r.restorable && r.active; }))) blocked = 'Already under way or done.';
     if (k === 'trackWindows' && s.flags.trackWindowsUntil > s.turn) blocked = 'The current agreement runs until ' + E.turnInfo(s.flags.trackWindowsUntil).label + '.';
     if (x.program) blocked = E.programBlocked(s, x.program);
-    if (lv.initiatives.some(function (i) { return i.type === k && ['stb', 'capacity', 'stopgap', 'ldCut', 'ldRestore', 'order', 'lifeExt', 'hire', 'realEstate', 'dome', 'lineExpand'].indexOf(k) < 0; })) blocked = 'Queued.';
+    if (lv.initiatives.some(function (i) { return i.type === k && ['stb', 'capacity', 'stopgap', 'ldCut', 'ldRestore', 'order', 'lifeExt', 'hire', 'realEstate', 'dome', 'lineExpand', 'excursion', 'naming', 'hsr'].indexOf(k) < 0; })) blocked = 'Queued.';
     out += '<div class="card"><h3>' + esc(x.name) + '</h3><p>' + esc(x.describe) + '</p>';
     if (x.program) {
       var d = E.programDef(x.program);
@@ -714,6 +726,53 @@
       if (O0) extra += financeSel('order', E.orderTotal(ok0, nT));
       ordSel.kind = ok0; ordSel.n = nT;
       if (!ok.length) blocked = 'Everything available is on order. You can place a follow-on order once a current one is within ' + D.orderRules.followOnQ + ' quarters of finishing.';
+    }
+    var SPX = D.specials;
+    if (k === 'excursion') {
+      var ex = SPX.excursion.trains.filter(function (d) { return !s.excursions[d.id] && !lv.initiatives.some(function (i) { return i.type === 'excursion' && i.train === d.id; }); });
+      if (!ex.length) blocked = 'Every excursion train is already running.';
+      else {
+        var exSel = ex.some(function (d) { return d.id === finSel.exTrain; }) ? finSel.exTrain : ex[0].id, ed = E.excursionDef(exSel);
+        extra = '<select id="ex-train" data-finsel="exTrain">' + ex.map(function (d) { return '<option value="' + d.id + '"' + (d.id === exSel ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">Runs ' + esc(ed.season) + ' every year. ' + M(ed.setup * s.costIndex) + ' to set up; each season earns about ' + M(ed.revQ) + ' against ' + M(ed.costQ) + ' in costs, with riders and states +1. Uses ' + ed.cars + ' cars from the ' + esc(s.pools[ed.pool].name) + ' while it runs, so regular trains there may run shorter. Estimates.</p>';
+        finSel.exTrain = exSel;
+      }
+    }
+    if (k === 'fareSale') {
+      if (s.flags.fareSaleRetry > s.turn) blocked = 'Another sale this soon would teach riders to wait for one. Next possible in ' + E.turnInfo(s.flags.fareSaleRetry).label + '.';
+      else extra = '<p class="small">This quarter: about ' + pct(SPX.fareSale.riders) + ' more riders on every route, fares ' + pct(-SPX.fareSale.yield) + ' lower, OTP ' + SPX.fareSale.otp + ' point from crowding; riders +' + SPX.fareSale.meters.riders + '. Once a year at most. Usually costs revenue on full trains and gains it on empty ones.</p>';
+    }
+    if (k === 'naming') {
+      var st = SPX.naming.stations.filter(function (d) { return !s.naming[d.id] && !lv.initiatives.some(function (i) { return i.type === 'naming' && i.station === d.id; }); });
+      if (!st.length) blocked = 'Every station\'s name has been sold.';
+      else {
+        extra = '<select id="name-station">' + st.map(function (d) { return '<option value="' + d.id + '">' + esc(d.name) + ': ' + M(d.value * s.costIndex) + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">A 20-year deal, paid up front into working capital. States ' + SPX.naming.meters.states + ', riders ' + SPX.naming.meters.riders + '. Values are estimates.</p>';
+      }
+    }
+    if (k === 'hsr') {
+      var sg = SPX.hsr.segments.filter(function (d) { return !s.hsr[d.id] && !(s.hsrPending || []).some(function (a) { return a.id === d.id; }) && !(s.flags['hsrRetry_' + d.id] > s.turn) && !lv.initiatives.some(function (i) { return i.type === 'hsr' && i.segment === d.id; }); });
+      if (!sg.length) blocked = 'No corridor is available right now.';
+      else {
+        var hsSel = sg.some(function (d) { return d.id === finSel.hsrSeg; }) ? finSel.hsrSeg : sg[0].id, hd = E.hsrSeg(hsSel), hr = routeById(hd.route);
+        extra = '<select id="hsr-seg" data-finsel="hsrSeg">' + sg.map(function (d) { return '<option value="' + d.id + '"' + (d.id === hsSel ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">' + esc(hr ? hr.name : hd.route) + ': trips about ' + pct(hd.speedup) + ' shorter. Total cost ' + M(hd.cost * s.costIndex) + ', of which Amtrak pays ' + pct(SPX.hsr.amtrakShare) + ' if the track owner agrees (about ' + pct(E.hsrChance(s, hd)) + ' chance; ' + M(SPX.hsr.studyCost) + ' for studies either way). Faster schedules ' + SPX.hsr.buildQ + ' quarters after approval; states +' + SPX.hsr.meters.states + ', USDOT +' + SPX.hsr.meters.usdot + '. If refused, wait ' + SPX.hsr.retryQ + ' quarters. Costs are estimates.</p>';
+        finSel.hsrSeg = hsSel;
+      }
+    }
+    if (k === 'nightSleeper') {
+      var NS = SPX.nightSleeper;
+      if (s.nightSleeper) blocked = 'Sleepers ' + (s.turn >= s.nightSleeper.from ? 'are running' : 'start ' + E.turnInfo(s.nightSleeper.from).label) + ' on the overnight train.';
+      else extra = '<p class="small">' + M(NS.setup * s.costIndex) + ' to set up; ready in ' + NS.lagQ + ' quarters. About ' + M(NS.revQ) + ' a quarter in sleeper fares against ' + M(NS.costQ) + ' in costs. Uses ' + NS.cars + ' Viewliner sleepers that long-distance trains then go without; NEC repair slows slightly because of the night trains; riders +' + NS.meters.riders + ', NEC partners ' + NS.meters.necPartners + '. Estimates.</p>';
+    }
+    if (k === 'rideAlong') {
+      if (s.rideAlong) blocked = 'A ride is already planned this quarter.';
+      else if (s.flags.rideAlongRetry > s.turn) blocked = 'Members will not ride again so soon. Next possible in ' + E.turnInfo(s.flags.rideAlongRetry).label + '.';
+      else {
+        var RA = SPX.rideAlong, ra = s.routes.filter(function (q) { return q.active && !q.suspended; });
+        extra = '<select id="ride-route">' + ra.map(function (q) { var o = q.q ? Math.round(q.q.otp) : null; return '<option value="' + q.id + '">' + esc(q.name) + (o !== null ? ' (on time ' + o + '% last quarter)' : '') + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">On time: authorizers and appropriators +' + RA.onTime.approps + '. Late: ' + RA.late.approps + ' each. Stuck for hours (some late trips): ' + RA.stuck.approps + ' each and board ' + RA.stuck.board + '. The chance of an on-time trip is the route\'s OTP this quarter.</p>';
+      }
     }
     if (k === 'dome') {
       var DX = D.domes, qd = lv.initiatives.filter(function (i) { return i.type === 'dome'; });
@@ -1033,6 +1092,10 @@
       if (it.type === 'bond' || it.type === 'rrif') { var fs = $('#fin-' + it.type); if (!fs) return; it.amount = +fs.value; delete finSel[it.type]; }
       if (it.type === 'lifeExt') { if (!$('#le-pool') || !$('#le-pool').value) return; it.pool = $('#le-pool').value; if (lv.initiatives.some(function (i) { return i.type === 'lifeExt' && i.pool === it.pool; })) return; }
       if (it.type === 'stateCarsCo' || it.type === 'stateCarsFull') { var sel = $('#sc-n-' + it.type); if (!sel) return; it.tranches = E.clamp(Math.round(num(sel)) || 1, 1, D.orders.stateCars.maxTranches); scSel = {}; }
+      if (it.type === 'excursion') { if (!$('#ex-train')) return; it.train = $('#ex-train').value; delete finSel.exTrain; }
+      if (it.type === 'naming') { if (!$('#name-station')) return; it.station = $('#name-station').value; }
+      if (it.type === 'hsr') { if (!$('#hsr-seg')) return; it.segment = $('#hsr-seg').value; delete finSel.hsrSeg; }
+      if (it.type === 'rideAlong') { if (!$('#ride-route')) return; it.route = $('#ride-route').value; }
       if (it.type === 'dome') { if (!$('#dome-route') || !$('#dome-route').value) return; it.route = $('#dome-route').value; }
       if (it.type === 'lineExpand') { if (!$('#line-id') || !$('#line-id').value) return; it.line = $('#line-id').value; }
       if (it.type === 'hire') { if (!$('#hire-role') || !$('#hire-role').value) return; it.role = $('#hire-role').value; }
@@ -1047,7 +1110,7 @@
       lv.initiatives.push(it); save(); render();
     }); });
     main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
-    main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-|^reProp$/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
+    main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-|^reProp$|^exTrain$|^hsrSeg$/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
     main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else ordSel.n = +el.value; render(); }); });
     main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
@@ -1059,6 +1122,7 @@
     main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); if (A.on(state, 'inventory')) markMine('sleepers:' + el.dataset.sleep); }); }); });
     main.querySelectorAll('[data-slfare]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.slfare].slFare = E.clamp(num(el), D.sleeper.fareMin, D.sleeper.fareMax); if (A.on(state, 'yield')) markMine('slFare:' + el.dataset.slfare); save(); render(); }); });
     var tr = $('#tips-reset'); if (tr) tr.addEventListener('click', function () { RW.resetTips(); });
+    main.querySelectorAll('[data-charter]').forEach(function (el) { el.addEventListener('change', function () { lv.charter = el.value; save(); render(); }); });
     main.querySelectorAll('[data-playbook]').forEach(function (el) { el.addEventListener('change', function () { lv.playbook = el.value; save(); render(); }); });
     main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extra].extra = +el.value; if (A.on(state, 'inventory')) markMine('extra:' + el.dataset.extra); }); }); });
     main.querySelectorAll('[data-baseeq]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.baseeq].baseEq = el.value; }); }); });

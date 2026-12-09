@@ -113,7 +113,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       capGrowth: 1,
       programs: [], programTried: {}, negotiations: [], slotCap: {}, capRetry: {},
       stopgapSeq: 0, storedStock: D.stopgap.kinds.reactivate.stock,
-      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, lineExpand: {}, domes: {}, orders: [], labor: { status: 'closed' }, incidents: []
+      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, lineExpand: {}, domes: {}, excursions: {}, hsr: {}, hsrPending: [], nightSleeper: null, rideAlong: null, naming: {}, orders: [], labor: { status: 'closed' }, incidents: []
     };
     D.funding.lockedGrants.forEach(function (g) { s.money.locked[g.id] = g.amount; });
     D.stakeholders.forEach(function (m) { s.meters[m.id] = m.start; });
@@ -265,7 +265,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       overhaul: {}, cannibal: {}, acceptPace: 'standard', outage: 'standard', capitalPace: 'balanced',
       capitalSplit: { bt: 30, sogr: 25, fleet: 18, stations: 10, ada: 5, other: 12 },
       megaPace: {}, incentives: {}, trueUp: 'phase', initiatives: [], acela1Keep: 0, keepOld: {},
-      playbook: 'hold', wageOffer: D.labor.baseWage, workRules: 'none' };
+      playbook: 'hold', wageOffer: D.labor.baseWage, workRules: 'none', charter: D.specials.charter['default'] };
     s.routes.forEach(function (r) { lv.routes[r.id] = routeLever(r); });
     Object.keys(s.crafts).forEach(function (id) {
       var c = s.crafts[id];
@@ -761,6 +761,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (le && s.turn < le.shopUntil) pl.mechFactor *= 1 - D.lifeExt.shopAvailCut;
       pl.supply = poolSupply(pl, 'units');
       pl.seats = poolSupply(pl, 'seats');
+      // cars lent to excursion trains in season and to the overnight NEC sleeper
+      var held = heldCars(s, id, fq);
+      if (held > 0 && pl.supply > 0) { var perCar = pl.seats / pl.supply; pl.supply = Math.max(0, pl.supply - held); pl.seats = Math.max(0, pl.seats - held * perCar); }
       var sgU = sum(pl.parts.filter(function (pt) { return pt.stopgap; }), function (pt) { return partUnits(pt) * pt.availNow; });
       pl.sgShare = pl.supply > 0 ? sgU / pl.supply : 0;
       pl.sgPenalty = sgU > 0 ? sum(pl.parts.filter(function (pt) { return pt.stopgap; }), function (pt) { return partUnits(pt) * pt.availNow * pt.yieldPenalty; }) / sgU : 0;
@@ -843,7 +846,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var lateHost = late0 * r.mix.host * Mhost, lateAm = late0 * r.mix.amtrak * Mamtrak, lateTh = late0 * r.mix.third * Mthird;
       var padGain = p.paddingOtpPerPoint * r.pad * (r.pad > 6 ? 0.8 : 1);
       var noise = randn(s) * p.otpNoiseSd;
-      var otpShock = shockSum(s, 'otp', r);
+      var otpShock = shockSum(s, 'otp', r) + (r.line === 'LD' ? charterLevel(lv).otp : 0);
       var otp = clamp(100 - lateHost - lateAm - lateTh + padGain + noise + otpShock, 5, 99);
       var Lx = lines[r.line];
       var w = r.B0;
@@ -858,7 +861,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var tFreq = Math.pow(Math.max(0.01, r.rt / r.rt0), ep.freq[r.line]);
       var tFare = Math.pow(1 + fare, ep.fare[fareKey]);
       var tOtp = 1 + ep.otpPerPoint * (otp - r.otp0);
-      var timeChange = r.pad / 100 + (onNec && r.line === 'NEC' ? nec.tripTime : 0);
+      var timeChange = r.pad / 100 + (onNec && r.line === 'NEC' ? nec.tripTime : 0) - hsrSpeedup(s, r);
       var tTime = 1 - ep.tripTime[r.line] * timeChange;
       var tShock = 1 + shockSum(s, 'riders', r);
       var Sr = r.season ? r.season[fq - 1] : Sq;
@@ -937,7 +940,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var growth = s.demandIndex / 1.03;
     var access = { rev: L.ACCESS.revenue / 4 * (0.95 + 0.1 * s.meters.necPartners / 100) * s.fareIndex, cost: L.ACCESS.expense / 4 * s.costIndex };
     var progAnc = sum(s.programs, function (pg) { return programValue(pg, s.turn) * (programDef(pg.id).ancillaryQ || 0); });
-    var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc + realEstateIncome(s), cost: L.ANCILLARY.expense / 4 * s.costIndex };
+    var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc + realEstateIncome(s) + specialsMoney(s, lv, fq).rev, cost: L.ANCILLARY.expense / 4 * s.costIndex + specialsMoney(s, lv, fq).cost };
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
     var leaseCostQ = equipLeaseCost(s);
@@ -995,6 +998,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     m.approps += D.service.approps * svcScore;
     m.riders += D.service.riders_meter * svcScore;
     m.riders += D.domes.ridersQ * actR.filter(function (r) { return domeOn(s, r); }).length;
+    var chM = charterLevel(lv).meters; Object.keys(chM).forEach(function (k) { m[k] += chM[k]; });
+    if (s.nightSleeper && s.turn >= s.nightSleeper.from) s.sogr = clamp(s.sogr + D.specials.nightSleeper.sogrQ, 0, 100);
     var sgSeat = Math.max.apply(null, D.stopgap.pools.map(function (id) { return s.pools[id].sgShare || 0; }));
     m.riders -= D.stopgap.opinionPerShare * sgSeat;
     var planQRiders = s.plan.riders * Sq;
@@ -1048,6 +1053,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     // new-route projects
     projectStep(s, R, fq);
+    specialsStep(s, R, fq);
 
     // restoration
     if (s.restoreAt !== null && s.turn + 1 >= s.restoreAt) {
@@ -1462,6 +1468,69 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // the quarterly cost of old units kept past retirement ($M)
   function keptOldCost(s) { return sum(Object.keys(s.keptOld || {}), function (id) { return s.keptOld[id] * D.orderRules.keepOld[id].costQ; }); }
   // an order still delivering blocks another of the same kind
+  // ---------- special initiatives ----------
+  var SP = function () { return D.specials; };
+  function excursionDef(id) { return SP().excursion.trains.filter(function (x) { return x.id === id; })[0]; }
+  function excursionRunning(s, id, fq) { var x = (s.excursions || {})[id], d = excursionDef(id); return !!x && !!d && s.turn >= x.from && d.fq === fq; }
+  function heldCars(s, poolId, fq) {
+    var n = 0;
+    Object.keys(s.excursions || {}).forEach(function (id) { var d = excursionDef(id); if (d && d.pool === poolId && excursionRunning(s, id, fq)) n += d.cars; });
+    var ns = SP().nightSleeper;
+    if (s.nightSleeper && s.turn >= s.nightSleeper.from && ns.pool === poolId) n += ns.cars;
+    return n;
+  }
+  function charterLevel(lv) { var L = SP().charter.levels; return L[(lv && lv.charter) || SP().charter['default']] || L.standard; }
+  function hsrSeg(id) { return SP().hsr.segments.filter(function (x) { return x.id === id; })[0]; }
+  function hsrSpeedup(s, r) {
+    return sum(Object.keys(s.hsr || {}), function (id) { var x = s.hsr[id], d = hsrSeg(id); return d && d.route === r.id && x.buildEnd !== null && s.turn >= x.buildEnd ? d.speedup : 0; });
+  }
+  function hsrChance(s, d) {
+    var X = SP().hsr;
+    if (d.chance !== undefined) return d.chance;
+    return clamp(X.baseChance + X.relSlope * ((s.meters[d.host] || 50) - 50), 0.1, 0.8);
+  }
+  // money from excursions, the overnight sleeper and charters this quarter ($M)
+  function specialsMoney(s, lv, fq) {
+    var rev = 0, cost = 0;
+    Object.keys(s.excursions || {}).forEach(function (id) { var d = excursionDef(id); if (d && excursionRunning(s, id, fq)) { rev += d.revQ * s.fareIndex; cost += d.costQ * s.costIndex; } });
+    var ns = SP().nightSleeper;
+    if (s.nightSleeper && s.turn >= s.nightSleeper.from) { rev += ns.revQ * s.fareIndex; cost += ns.costQ * s.costIndex; }
+    var ch = charterLevel(lv); rev += ch.revQ * s.fareIndex; cost += ch.costQ * s.costIndex;
+    return { rev: rev, cost: cost };
+  }
+  // end of quarter: ride-alongs, 110 mph approvals, excursion season notes
+  function specialsStep(s, R, fq) {
+    var X = SP();
+    Object.keys(s.excursions || {}).forEach(function (id) {
+      var d = excursionDef(id);
+      if (d && excursionRunning(s, id, fq)) { Object.keys(d.meters).forEach(function (k) { s.meters[k] = clamp(s.meters[k] + d.meters[k], 0, 100); }); R.notes.push('The ' + d.name + ' ran this season.'); }
+    });
+    var ra = s.rideAlong;
+    if (ra && ra.turn === s.turn) {
+      var r = s.routes.filter(function (q) { return q.id === ra.route; })[0], otp = r && r.q ? r.q.otp : 75, eff, msg;
+      if (rand(s) < otp / 100) { eff = X.rideAlong.onTime; msg = 'The congressional ride on the ' + r.name + ' arrived on time. The members came away impressed.'; }
+      else if (rand(s) < X.rideAlong.stuckShare) { eff = X.rideAlong.stuck; msg = 'The congressional ride on the ' + r.name + ' sat for hours behind a freight train. It made the news.'; }
+      else { eff = X.rideAlong.late; msg = 'The congressional ride on the ' + r.name + ' ran late. The members noticed.'; }
+      Object.keys(eff).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + eff[k]; else s.meters[k] = clamp(s.meters[k] + eff[k], 0, 100); });
+      R.notes.push(msg);
+      s.rideAlong = null;
+    }
+    s.hsrPending = (s.hsrPending || []).filter(function (a) {
+      if (s.turn + 1 < a.resolveTurn) return true;
+      var d = hsrSeg(a.id);
+      if (rand(s) < a.chance) {
+        var c = d.cost * X.hsr.amtrakShare * s.costIndex;
+        chargeCapital(s, c);
+        s.hsr[a.id] = { turn: s.turn, buildEnd: s.turn + 1 + X.hsr.buildQ };
+        Object.keys(X.hsr.meters).forEach(function (k) { s.meters[k] = clamp(s.meters[k] + X.hsr.meters[k], 0, 100); });
+        R.notes.push('The track owner agreed to faster trains: ' + d.name + '. Amtrak pays $' + Math.round(c) + 'M, the state the rest; faster schedules from ' + turnInfo(s.turn + 1 + X.hsr.buildQ).label + '.');
+      } else {
+        s.flags['hsrRetry_' + a.id] = s.turn + 1 + X.hsr.retryQ;
+        R.notes.push('The track owner turned down faster trains: ' + d.name + '.');
+      }
+      return false;
+    });
+  }
   // historic dome cars on a long-distance route
   function domeOn(s, r) { var d = (s.domes || {})[r.id]; return !!d && s.turn >= d.from && r.active && !r.suspended; }
   function domeLift(s, r) { return domeOn(s, r) ? 1 + D.domes.riderLift : 1; }
@@ -1690,7 +1759,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
     projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
   };

@@ -656,6 +656,70 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
       R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + Math.max(O.firstQ, after)).label + (after > O.firstQ ? ', after the current order' : '') + '.');
   }
+  // ---------- special initiatives ----------
+  var SPX = RW.data.specials;
+  function bump(s, meters) { Object.keys(meters || {}).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); }); }
+  // it = { type: 'excursion', train }
+  RW.initiatives.excursion = { name: 'Start a seasonal excursion train', pc: SPX.excursion.pc, group: 'Network',
+    describe: 'Set up a seasonal train that runs every year in its season from next quarter: ski trains, fall foliage specials, summer weekend trains. It earns money and goodwill, but borrows cars from the regular fleet while it runs.',
+    apply: function (s, it, R) {
+      var d = E().excursionDef(it.train); s.excursions = s.excursions || {};
+      if (!d || s.excursions[d.id]) return;
+      E().chargeCapital(s, d.setup * s.costIndex);
+      s.excursions[d.id] = { turn: s.turn, from: s.turn + SPX.excursion.lagQ };
+      R.notes.push('Set up the ' + d.name + '. It runs each year from ' + d.season + ', using ' + d.cars + ' cars from the ' + s.pools[d.pool].name + '.');
+    } };
+  // it = { type: 'fareSale' }
+  RW.initiatives.fareSale = { name: 'Run a network-wide fare sale', pc: SPX.fareSale.pc, group: 'Sales',
+    describe: 'A big, loud sale for one quarter: lots more riders and goodwill, but each ticket earns less and the crowds slow trains down.',
+    apply: function (s, it, R) {
+      var X = SPX.fareSale;
+      if (s.flags.fareSaleRetry > s.turn) return;
+      s.shocks.push({ type: 'riders', value: X.riders, until: s.turn + 1 }, { type: 'yield', value: X.yield, until: s.turn + 1 }, { type: 'otp', value: X.otp, until: s.turn + 1 });
+      bump(s, X.meters); s.flags.fareSaleRetry = s.turn + X.retryQ;
+      R.notes.push('Ran a network-wide fare sale this quarter.');
+    } };
+  // it = { type: 'naming', station }
+  RW.initiatives.naming = { name: 'Sell station naming rights', pc: SPX.naming.pc, group: 'Financing',
+    describe: 'Sell a company the right to put its name on one of Amtrak\'s big stations for 20 years. The money goes straight into working capital; local politicians and riders dislike it.',
+    apply: function (s, it, R) {
+      var d = SPX.naming.stations.filter(function (x) { return x.id === it.station; })[0]; s.naming = s.naming || {};
+      if (!d || s.naming[d.id]) return;
+      var v = d.value * s.costIndex;
+      s.money.reserve += v; s.naming[d.id] = s.turn;
+      bump(s, SPX.naming.meters); bump(s, d.extraMeters);
+      R.notes.push('Sold naming rights to ' + d.name + ' for $' + Math.round(v) + 'M.' + (d.note ? ' ' + d.note : ''));
+    } };
+  // it = { type: 'hsr', segment }
+  RW.initiatives.hsr = { name: 'Pilot faster trains on a state corridor', pc: SPX.hsr.pc, group: 'Network',
+    describe: 'Upgrade track and signals so trains can run at 90 or 110 mph on part of a state corridor. The state pays half and the track owner must agree (the answer comes at the end of the quarter); then construction takes a year and a half. Shorter trips bring more riders.',
+    apply: function (s, it, R) {
+      var X = SPX.hsr, d = E().hsrSeg(it.segment); s.hsr = s.hsr || {};
+      if (!d || s.hsr[d.id] || (s.hsrPending || []).some(function (a) { return a.id === d.id; }) || s.flags['hsrRetry_' + d.id] > s.turn) return;
+      E().chargeCapital(s, X.studyCost * s.costIndex);
+      s.hsrPending = (s.hsrPending || []).concat([{ id: d.id, resolveTurn: s.turn + 1, chance: E().hsrChance(s, d) }]);
+      R.notes.push('Asked the track owner to allow faster trains: ' + d.name + '.');
+    } };
+  // it = { type: 'nightSleeper' }
+  RW.initiatives.nightSleeper = { name: 'Add sleepers to the overnight Boston to Washington train', pc: SPX.nightSleeper.pc, group: 'Network',
+    describe: 'Put Viewliner sleepers back on the overnight Northeast Regional, as on the Night Owl and Twilight Shoreliner until 2003. Business travelers skip a hotel night; the cars come out of the long-distance sleeper pool, and night trains get in the way of overnight track work.',
+    apply: function (s, it, R) {
+      var X = SPX.nightSleeper;
+      if (s.nightSleeper) return;
+      E().chargeCapital(s, X.setup * s.costIndex);
+      s.nightSleeper = { turn: s.turn, from: s.turn + X.lagQ };
+      bump(s, X.meters);
+      R.notes.push('Sleepers return to the overnight Boston to Washington train in ' + E().turnInfo(s.turn + X.lagQ).label + '.');
+    } };
+  // it = { type: 'rideAlong', route }
+  RW.initiatives.rideAlong = { name: 'Invite members of Congress for a ride', pc: SPX.rideAlong.pc, group: 'Hosts and partners',
+    describe: 'Take key authorizers and appropriators on a trip this quarter. If the train is on time they come away fans; if it is late, they remember that instead. The odds follow the route\'s on-time record.',
+    apply: function (s, it, R) {
+      var r = s.routes.filter(function (q) { return q.id === it.route; })[0];
+      if (!r || !r.active || s.rideAlong || s.flags.rideAlongRetry > s.turn) return;
+      s.rideAlong = { route: r.id, turn: s.turn }; s.flags.rideAlongRetry = s.turn + SPX.rideAlong.retryQ;
+      R.notes.push('Members of Congress are riding the ' + r.name + ' this quarter.');
+    } };
   // historic dome cars: it = { type: 'dome', route }
   RW.initiatives.dome = { name: 'Buy and restore historic dome cars', pc: RW.data.domes.pc, group: 'Equipment',
     describe: 'Buy surviving 1950s dome cars from private owners and museums, restore them and add them to a long-distance train. Ready in one quarter. Riders love the view; some in Congress will call it a luxury.',
