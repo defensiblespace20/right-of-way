@@ -70,6 +70,10 @@ RW.data.service = {
 
 // ---------- slot ceilings and track capacity deals ----------
 // Routes that run on the same track share one ceiling: slots can go to any of them, and one deal raises it for all.
+// state routes that can change the equipment they run on (the first option is today's)
+RW.data.baseEquip = {
+  "heartland-flyer": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "single": {"name": "Amfleet I and Airo cars", "pools": ["amfleet1", "dieselLoco"]}}
+};
 RW.data.slotGroups = {
   "nec": {"name": "Northeast Corridor (Acela and Northeast Regional)", "short": "NEC", "routes": ["acela", "ner"], "dealRoute": "acela"}
 };

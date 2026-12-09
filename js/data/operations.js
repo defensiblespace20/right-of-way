@@ -35,19 +35,24 @@ RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches hav
 
 // ---------- new equipment orders ----------
 RW.data.orders = {
-  "airoOption":  {"name": "Airo corridor trainsets (Siemens options)", "tranche": "10 trainsets", "unitWord": "trainsets", "maxTranches": 5, "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
+  "airoOption":  {"name": "Airo corridor trainsets (Siemens options)", "tranche": "10 trainsets", "unitWord": "trainsets", "maxTranches": 8, "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
                   "describe": "Options on the Siemens contract, built on the existing Sacramento line. Each set retires six Amfleet I cars, unless you keep them in service on the Fleet tab."},
-  "alc42Option": {"name": "ALC-42 Charger diesels (Siemens options)", "tranche": "25 locomotives", "unitWord": "locomotives", "maxTranches": 4, "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
+  "alc42Option": {"name": "ALC-42 Charger diesels (Siemens options)", "tranche": "25 locomotives", "unitWord": "locomotives", "maxTranches": 6, "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
                   "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet. Each one retires a P42, unless you keep them in service on the Fleet tab."},
-  "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 3, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
+  "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 4, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
                   "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
-  "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 5, "pool": "state", "part": {"id": "stateNew", "name": "New state corridor cars (Siemens Venture)", "avail": 0.92}, "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
+  "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 8, "pool": "state", "part": {"id": "stateNew", "name": "New state corridor cars (Siemens Venture)", "avail": 0.92}, "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
                   "describe": "Siemens Venture cars added to the fleet the Midwest, California and North Carolina states own. They can run on any of the 13 routes that use state cars."},
-  "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "60 coaches and 30 sleepers", "maxTranches": 3, "multi": [
-                    {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6},
-                    {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3}],
+  "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "60 coaches, 30 sleepers and 30 diners and baggage cars", "maxTranches": 5, "multi": [
+                    {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6, "word": "coaches"},
+                    {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3, "word": "sleepers"},
+                    {"pool": "vlSupport", "part": {"id": "ldNewSupport", "name": "New long-distance diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
                   "costPer": 5, "firstQ": 14, "perQ": 6,
-                  "describe": "A new design to replace Superliner and Amfleet II cars. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."}
+                  "describe": "A new design to replace Superliner and Amfleet II cars, with the diners and baggage cars to make up whole trains. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."},
+  "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
+                  "describe": "More single-level diners and baggage cars on the Viewliner II design, so trains switching off Superliners have full support cars. Built on the existing line, so faster than the new long-distance design."},
+  "acs64Option": {"name": "ACS-64 electric locomotives (Siemens)", "tranche": "10 locomotives", "unitWord": "locomotives", "maxTranches": 4, "pool": "elecLoco", "part": {"id": "acs64Opt", "name": "ACS-64 (added order)", "avail": 0.93}, "units": 10, "costPer": 7, "firstQ": 6, "perQ": 2,
+                  "describe": "More Siemens Sprinter electrics for added Northeast Regional and Keystone trains."}
 };
 // Financing. Amtrak's adjusted operating result leaves out interest, so bond and RRIF payments come out of
 // working capital without touching the result; operating-lease payments are an operating cost and do.
@@ -64,9 +69,49 @@ RW.data.finance = {
   "src": ["est", "Rates and terms are game estimates: bonds at about 5% over 10 years, RRIF at about 4% over 25 years, leases paying back about 10% of the price a year. RRIF: FRA's 2016 $2.45B loan to Amtrak for NextGen Acela trainsets and facilities."]
 };
 
+// Working capital. Grant money that is not spent on operations goes to capital, so nothing refills working
+// capital on its own. Two ways to add to it:
+//   reprogram: ask appropriators to let part of the coming grants count as working capital. The money arrives
+//     at the end of the quarter and is taken back from later National Network grant payments (half of each, until covered).
+//   real estate: sell a property for cash now, or lease it for income every quarter (ancillary revenue)
+RW.data.workingCapital = {
+  "reprogram": {"pc": 5, "sizes": [250, 500, 1000], "lagQ": 1, "chance": 0.55, "apropsSlope": 0.012, "min": 0.15, "max": 0.9, "retryQ": 4, "holdShare": 0.5, "okMeters": {"approps": -2}},
+  "realEstate": {"pc": 2, "leaseLagQ": 2, "sellMeters": {"necPartners": -1}, "leaseMeters": {}},
+  "properties": [
+    {"id": "cus", "name": "Chicago Union Station air rights and office space", "sell": 250, "leaseQ": 5},
+    {"id": "phl", "name": "30th Street Station district parcels, Philadelphia", "sell": 300, "leaseQ": 6},
+    {"id": "sunnyside", "name": "Sunnyside Yard air rights, Queens", "sell": 400, "leaseQ": 8},
+    {"id": "wus", "name": "Washington Union Station retail and concourse leases", "sell": 150, "leaseQ": 4},
+    {"id": "surplus", "name": "Surplus land and buildings across the network", "sell": 120, "leaseQ": 2},
+    {"id": "ads", "name": "Station and onboard advertising concession", "sell": 80, "leaseQ": 3}
+  ],
+  "src": ["est", "Property values and lease income are game estimates. Amtrak is master developer of the 30th Street Station District and Chicago Union Station redevelopment, and has studied Sunnyside Yard; commercial and real estate income is part of its ancillary revenue."]
+};
+
+// Historic dome cars: buy and restore privately owned 1950s domes for long-distance trains. A route gets enough
+// for each of its trainsets; the stock of restorable cars is limited. Riders like them; Congress sees luxury.
+RW.data.domes = {"pc": 2, "lagQ": 1, "stock": 12, "perRoute": 4, "costPer": 4, "upkeepQ": 0.25, "riderLift": 0.03,
+  "meters": {"riders": 2, "authorizers": -1, "approps": -1}, "ridersQ": 0.1,
+  "src": ["est", "Amtrak ran ex-Santa Fe and Great Northern Hi-Level and full-length domes on western trains into the 1990s; a handful of private and museum domes survive. Purchase, restoration and upkeep costs are game estimates."]};
+
+// A private intercity operator fails and its single-level cars come up for sale (a rare event). Amtrak can buy
+// them for the state-owned corridor fleet at a discount to new cars.
+RW.data.privateOperator = {"weight": 0.015, "fromTurn": 4, "cars": 40, "age": 6, "avail": 0.9, "pricePer": 2.0, "halfPremium": 1.1,
+  "src": ["est", "Siemens builds Venture cars for both private operators and the state-owned Midwest and California fleets. The price, fleet size and odds of a failure are game estimates."]};
+
 RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2},
   // each extra tranche speeds deliveries by half (a second shift on the line), up to twice the one-tranche rate
   "rateStep": 0.5, "rateMax": 2,
+  // a follow-on order of the same kind can be placed once the current one is this close to done; its deliveries
+  // start when the current order's end
+  "followOnQ": 4,
+  // paying a builder to add a production line: deliveries on that line run faster from lagQ quarters on (est)
+  "lines": {
+    "siemensCorridor": {"name": "Siemens Sacramento car line (Airo, Venture, ACS-64)", "kinds": ["airoOption", "stateCars", "acs64Option"], "parts": ["airoNec", "airoCascades"], "cost": 180, "pc": 3, "lagQ": 4, "mult": 1.5},
+    "siemensLoco": {"name": "Siemens Charger locomotive line", "kinds": ["alc42Option"], "parts": ["alc42"], "cost": 90, "pc": 3, "lagQ": 3, "mult": 1.5},
+    "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
+    "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
+  },
   // old equipment the player keeps in service when new units would have retired it: extra heavy maintenance
   // per unit per quarter, $M (est: overage Amfleet I and P42 units need more shop time and scarce parts)
   "keepOld": {
@@ -77,6 +122,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
   // state-pool cars: co-funded (the states pay half, costs political capital, the states must be willing)
   // or bought outright by Amtrak (no political capital, full price)
   "stateCars": {"cofundShare": 0.5, "cofundPc": 4, "cofundMinStates": 40, "cofundMeters": {"states": 1}, "fullMeters": {"states": 3}},
+  "srcEquip": ["est", "Viewliner II diners and baggage cars at about $4.5M and ACS-64s at about $7M (Amtrak paid $466M for 70 ACS-64s in 2010) are estimates in current dollars."],
   "src": ["est", "State car price ($3.5M a car, from recent Siemens Venture orders, rounded), the 50% state share, tranche limits, faster deliveries for bigger orders and the cost of keeping retiring equipment are game estimates."]};
 RW.data.ordersSrc = {"all": ["est", "Unit prices are estimates from published contract totals that include spares and maintenance (Airo, about $7.3B for 83 sets; NextGen Acela, $2.45B for 28 sets with facilities; ALC-42). Lead times follow those programs' order-to-delivery gaps"]};
 
@@ -143,6 +189,7 @@ RW.data.tips = {
   "capital": "Money comes in colors that cannot be mixed. Bridges, tunnels and NEC repair can only use NEC money and the IIJA carryover, which runs out.",
   "partners": "Host railroads control most long-distance and state-route OTP. Incentive payments and STB complaints are your tools; states pay for their own routes.",
   "initiatives": "Initiatives are one-off moves: five slots a quarter, some needing political capital. Some take quarters to pay off or may fail.",
+  "equipment": "Order new trains, buy stopgap cars, overhaul a fleet or add historic domes. These use the same five initiative slots and political capital as the Initiatives tab.",
   "history": "Every quarter's results, and the decisions you have made.",
   "about": "Where the numbers come from, and what the model leaves out.",
   "guide": "A short overview, a guided tour of your first quarter, and answers to common questions."

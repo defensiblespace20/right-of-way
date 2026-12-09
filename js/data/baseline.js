@@ -75,7 +75,7 @@ RW.data.fleet = [
     ]},
   {"id": "amfleet1", "name": "Amfleet I and Airo (eastern corridors)", "unitLabel": "car-equivalents", "parts": [
       {"id": "amfleet", "name": "Amfleet I cars", "units": 447, "age": 51, "avail": 0.85},
-      {"id": "airoNec", "name": "Airo NEC trainsets (6 car-equivalents each)", "units": 0, "unitsPerSet": 6, "target": 75, "perQuarter": 3, "startTurn": 2, "age": 0, "avail": 0.93, "seatsFactor": 1.1}
+      {"id": "airoNec", "name": "Airo NEC trainsets (6 car-equivalents each)", "units": 0, "unitsPerSet": 6, "target": 75, "perQuarter": 3, "startTurn": 3, "age": 0, "avail": 0.93, "seatsFactor": 1.1}
     ]},
   {"id": "airo", "name": "Airo Cascades trainsets", "unitLabel": "trainsets", "parts": [
       {"id": "airoCascades", "name": "Airo (Cascades)", "units": 4, "target": 8, "perQuarter": 1, "age": 0, "avail": 0.9},
@@ -116,7 +116,7 @@ RW.data.fleetSrc = {
   "units": ["wiki-rolling-stock", "Counts and build years as listed in late 2026; 17th NextGen Acela per inquirer-oct26; ALC-42 79 of 125 delivered in February 2026 (amtrak-ld-fleet)"],
   "airo": ["amtrak-airo", "83 Airo trainsets planned; Cascades 8 sets, Northeast Regional revenue service in 2027"],
   "avail": ["est", "Availability by pool chosen so consist fulfillment starts near 94% (board-dec25: 91% FY25, 96% October 2025)"],
-  "airoNec": ["est", "75 NEC and eastern sets at 3 a quarter from Q4 FY27; each set counted as 6 Amfleet car-equivalents with 10% more seats"],
+  "airoNec": ["est", "75 NEC and eastern sets at 3 a quarter from Q1 FY28 (Northeast Regional service late 2027; other eastern routes 2029 and 2030); each set counted as 6 Amfleet car-equivalents with 10% more seats"],
   "state": ["est", "Pooled count of state-owned equipment; states fund it"]
 };
 
@@ -136,14 +136,15 @@ RW.data.workforceSrc = {
 
 // NEC megaprojects ($M). Figures are estimates until each is sourced in the data pass.
 RW.data.megaprojects = [
-  {"id": "portal", "name": "Portal North Bridge", "budget": 2300, "spent": 2150, "quarterNeed": 40, "benefit": {"sogr": 3, "necDelay": 0.03}},
-  {"id": "ert", "name": "East River Tunnel rehabilitation", "budget": 1600, "spent": 1050, "quarterNeed": 60, "benefit": {"sogr": 3, "necDelay": 0.03}},
-  {"id": "ctriver", "name": "Connecticut River Bridge", "budget": 1300, "spent": 750, "quarterNeed": 50, "benefit": {"sogr": 2, "necDelay": 0.02}},
-  {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 1000, "spent": 250, "quarterNeed": 45, "benefit": {"sogr": 2, "necDelay": 0.02}},
-  {"id": "susquehanna", "name": "Susquehanna River Bridge", "budget": 2700, "spent": 350, "quarterNeed": 110, "benefit": {"sogr": 3, "necDelay": 0.03}},
-  {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02}}
+  {"id": "portal", "name": "Portal North Bridge", "budget": 2300, "spent": 2150, "quarterNeed": 40, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 1}},
+  {"id": "ert", "name": "East River Tunnel rehabilitation", "budget": 1600, "spent": 1050, "quarterNeed": 60, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
+  {"id": "ctriver", "name": "Connecticut River Bridge", "budget": 1300, "spent": 750, "quarterNeed": 50, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
+  {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 1000, "spent": 250, "quarterNeed": 45, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
+  {"id": "susquehanna", "name": "Susquehanna River Bridge", "budget": 2700, "spent": 350, "quarterNeed": 110, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
+  {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}}
 ];
 RW.data.megaprojectsSrc = {
+  "necSlots": ["est", "Round trips added to the NEC ceiling when a project finishes: more for projects that add tracks or restore tunnel capacity (East River Tunnel, Susquehanna, Frederick Douglass Tunnel), one for single bridge replacements."],
   "all": ["est", "Project names from the design doc (NEC Commission, board deck). Budgets, spend to date and pace are rough estimates and are the top item to source next"]
 };
 

@@ -372,6 +372,28 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { rel: { authorizers: -6 }, bc: -1 }
     ] });
 
+  card({ id: 'privateOp', once: true, weight: function (s) { var X = RW.data.privateOperator; return s.turn >= X.fromTurn ? X.weight : 0; }, card: function (s) {
+    var X = RW.data.privateOperator, all = X.cars * X.pricePer * s.costIndex, half = X.cars / 2 * X.pricePer * X.halfPremium * s.costIndex;
+    return {
+    title: 'A private rail operator goes bust',
+    body: 'A privately financed intercity rail company has defaulted on its bonds and stopped running trains. Its bondholders want to sell its ' + X.cars + ' nearly new Siemens Venture cars, the same design the Midwest and California states run, well below the price of new ones.',
+    choices: [
+      { label: 'Buy all ' + X.cars + ' cars', detail: '$' + Math.round(all) + 'M from capital. The cars join the state-owned corridor fleet next quarter. States +4, USDOT +2, authorizers −1.' },
+      { label: 'Buy half', detail: '$' + Math.round(half) + 'M from capital for ' + X.cars / 2 + ' cars, next quarter. States +2.' },
+      { label: 'Pass', detail: 'Another buyer takes them. No effect.' }
+    ] }; },
+    effects: [
+      function (s) { return buyVenture(s, 1); },
+      function (s) { return buyVenture(s, 0.5); },
+      { note: 'Amtrak passed on the private operator\'s cars.' }
+    ] });
+  function buyVenture(s, share) {
+    var X = RW.data.privateOperator, n = Math.round(X.cars * share), cost = n * X.pricePer * (share < 1 ? X.halfPremium : 1) * s.costIndex;
+    E().chargeCapital(s, cost);
+    s.pools.state.parts.push({ id: 'ventureBought', name: 'Venture cars bought from a failed private operator', units: 0, target: n, perQuarter: n, startTurn: s.turn + 1, age: X.age, avail: X.avail, avail0: X.avail });
+    return { rel: share < 1 ? { states: 2 } : { states: 4, usdot: 2, authorizers: -1 }, note: 'Bought ' + n + ' Venture cars from the failed private operator for $' + Math.round(cost) + 'M. They join the state fleet next quarter.' };
+  }
+
   // ---------- queueing ----------
   function queueScheduled(s) {
     Object.keys(SCHED).forEach(function (id) {
@@ -545,7 +567,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // equipment orders: it = { type: 'order', kind }
   RW.initiatives.order = { name: 'Order new equipment', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate. Once an order is delivered you can place another.',
+    describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate. When an order is within a year of its last delivery you can place a follow-on.',
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind];
       if (!O || O.own) return;
@@ -575,6 +597,32 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       Object.keys(FI.bond.meters).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + FI.bond.meters[k], 0, 100); });
       R.notes.push('Issued $' + amt + 'M in bonds at ' + (rate * 100).toFixed(2) + '%, repaid over ' + FI.bond.termQ / 4 + ' years.');
     } };
+  var WC = RW.data.workingCapital;
+  RW.initiatives.reprogram = { name: 'Ask to use grant money as working capital', pc: WC.reprogram.pc, group: 'Financing',
+    describe: 'Ask appropriators to let part of the coming grants count as working capital. If they agree, the money arrives at the end of the quarter and half of each later National Network grant payment is held back until it is covered, so less goes to capital. Odds depend on your standing with appropriators.',
+    apply: function (s, it, R) {
+      var amt = +it.amount;
+      if (WC.reprogram.sizes.indexOf(amt) < 0 || s.reprogramPending || s.flags.reprogramRetry > s.turn) return;
+      s.reprogramPending = { amount: amt, resolveTurn: s.turn + WC.reprogram.lagQ, chance: E().reprogramChance(s) };
+      R.notes.push('Asked appropriators to let $' + amt + 'M of coming grants count as working capital. An answer is due ' + E().turnInfo(s.reprogramPending.resolveTurn).label + '.');
+    } };
+  RW.initiatives.realEstate = { name: 'Sell or lease property', pc: WC.realEstate.pc, group: 'Financing',
+    describe: 'Turn real estate and commercial rights into money: sell for cash in working capital now, or sign a long lease that pays every quarter as ancillary revenue (starting after two quarters). Each property can be used once.',
+    apply: function (s, it, R) {
+      var d = WC.properties.filter(function (q) { return q.id === it.property; })[0];
+      s.property = s.property || {};
+      if (!d || s.property[d.id]) return;
+      if (it.deal === 'sell') {
+        var v = d.sell * s.costIndex;
+        s.property[d.id] = { deal: 'sell', turn: s.turn };
+        s.money.reserve += v;
+        Object.keys(WC.realEstate.sellMeters).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + WC.realEstate.sellMeters[k], 0, 100); });
+        R.notes.push('Sold: ' + d.name + ', for $' + Math.round(v) + 'M into working capital.');
+      } else {
+        s.property[d.id] = { deal: 'lease', turn: s.turn, from: s.turn + WC.realEstate.leaseLagQ };
+        R.notes.push('Leased: ' + d.name + '. About $' + Math.round(d.leaseQ * s.costIndex) + 'M a quarter from ' + E().turnInfo(s.turn + WC.realEstate.leaseLagQ).label + '.');
+      }
+    } };
   RW.initiatives.rrif = { name: 'Apply for an FRA RRIF loan', pc: FI.rrif.pc, group: 'Financing',
     describe: 'A federal Railroad Rehabilitation and Improvement Financing loan: a lower rate and 25 years to repay, but FRA must approve it (better odds with good USDOT relations), it takes two quarters, and the money can only be spent on capital work.',
     apply: function (s, it, R) {
@@ -586,7 +634,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function placeOrder(s, kind, tranches, R, share, meters, how, finance) {
       var lease = finance === 'lease';
       var O = RW.data.orders[kind], rules = RW.data.orderRules, it = { kind: kind };
-      if (!O || E().orderOpen(s, kind)) return;
+      if (!O || E().orderBlocked(s, kind)) return;
+      var after = E().orderLeftQ(s, kind); // a follow-on order starts delivering when the current one ends
       var n = E().clamp(Math.round(+tranches || 1), 1, O.maxTranches || 1), k = E().orderRate(n);
       var seq = s.orders.filter(function (o) { return o.kind === it.kind; }).length;
       var lines = O.multi || [{ pool: O.pool, part: O.part, units: O.units, perQ: O.perQ }];
@@ -594,7 +643,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       lines.forEach(function (ln) {
         var pt = E().clone(ln.part);
         if (seq) { pt.id += '-' + (seq + 1); pt.name += ' (order ' + (seq + 1) + ')'; }
-        pt.units = 0; pt.target = ln.units * n; pt.perQuarter = ln.perQ * k; pt.startTurn = s.turn + O.firstQ; pt.age = 0; pt.avail0 = pt.avail;
+        pt.units = 0; pt.target = ln.units * n; pt.perQuarter = ln.perQ * k; pt.startTurn = s.turn + Math.max(O.firstQ, after); pt.age = 0; pt.avail0 = pt.avail;
         pt.costPer = lease ? 0 : O.costPer * share; pt.orderKind = it.kind;
         if (lease) { pt.leaseQ = O.costPer * share * FI.lease.rateQ; pt.leased = true; } if (O.retires) pt.retires = O.retires;
         s.pools[ln.pool].parts.push(pt);
@@ -602,11 +651,36 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         total += ln.units * n * O.costPer * share;
       });
       E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare));
-      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + O.firstQ, total: total, tranches: n, parts: parts, share: share, lease: lease });
+      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + Math.max(O.firstQ, after), total: total, tranches: n, parts: parts, share: share, lease: lease });
       if (lease) how = (how ? how + ', ' : '') + 'on an operating lease';
       Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
-      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + O.firstQ).label + '.');
+      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + Math.max(O.firstQ, after)).label + (after > O.firstQ ? ', after the current order' : '') + '.');
   }
+  // historic dome cars: it = { type: 'dome', route }
+  RW.initiatives.dome = { name: 'Buy and restore historic dome cars', pc: RW.data.domes.pc, group: 'Equipment',
+    describe: 'Buy surviving 1950s dome cars from private owners and museums, restore them and add them to a long-distance train. Ready in one quarter. Riders love the view; some in Congress will call it a luxury.',
+    apply: function (s, it, R) {
+      var X = RW.data.domes, r = s.routes.filter(function (q) { return q.id === it.route; })[0];
+      s.domes = s.domes || {};
+      if (!r || r.line !== 'LD' || !r.active || s.domes[r.id] || E().domesLeft(s) < X.perRoute) return;
+      var cost = X.perRoute * X.costPer * s.costIndex;
+      E().chargeCapital(s, cost);
+      s.domes[r.id] = { turn: s.turn, from: s.turn + X.lagQ };
+      Object.keys(X.meters).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + X.meters[k], 0, 100); });
+      R.notes.push('Bought ' + X.perRoute + ' historic dome cars for the ' + r.name + ' ($' + Math.round(cost) + 'M). They join the train in ' + E().turnInfo(s.turn + X.lagQ).label + '.');
+    } };
+  // production-line expansion: it = { type: 'lineExpand', line }
+  RW.initiatives.lineExpand = { name: 'Pay to expand a production line', pc: 3, group: 'Equipment',
+    describe: 'Pay a builder to add a second line or shift. Once it is running, every order on that line, including ones already placed, delivers half again as fast.',
+    apply: function (s, it, R) {
+      var L = RW.data.orderRules.lines[it.line];
+      s.lineExpand = s.lineExpand || {};
+      if (!L || s.lineExpand[it.line]) return;
+      var cost = L.cost * s.costIndex;
+      E().chargeCapital(s, cost);
+      s.lineExpand[it.line] = { turn: s.turn, from: s.turn + L.lagQ };
+      R.notes.push('Paid ' + '$' + Math.round(cost) + 'M to expand the ' + L.name + '. Faster deliveries from ' + E().turnInfo(s.turn + L.lagQ).label + '.');
+    } };
   // fleet life extension: it = { type: 'lifeExt', pool }
   RW.initiatives.lifeExt = { name: 'Fleet life-extension program', pc: RW.data.lifeExt.pc, group: 'Equipment',
     describe: 'Send a pool through heavy overhauls: availability dips 8% for two quarters, then condition rises 12 points and wear halves for three years.',
@@ -642,7 +716,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push('Hired ' + name + ' as ' + d.title + '.');
     } };
 
-  RW.events = { queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED };
+  RW.events = { queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED, make: function (s, id) { var d = find(id); return d ? inst(d, s, d.setup ? d.setup(s) : {}) : null; } };
 })(RW);
 
 if (typeof module !== 'undefined') module.exports = RW;

@@ -101,7 +101,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       fareIndex: Math.pow(1 + p.fareIndexAnnual, p.startLagYears),
       grants: { nec: D.funding.necGrantAnnual, nn: D.funding.nnGrantAnnual, basis: 'Continuing resolution at the FY26 rate' },
       money: { nec: 0, nn: 0, iija: D.funding.iijaCarryover, rrif: 0, reserve: D.funding.reserve, locked: {} },
-      debts: [], rrifApps: [],
+      debts: [], rrifApps: [], reprogramOwed: 0, reprogramPending: null, property: {},
       plan: { riders: D.boardPlan.fy27.riders * DF.plan0.riders, result: D.boardPlan.fy27.result + DF.plan0.result, otp: D.boardPlan.fy27.otp + DF.plan0.otp },
       fyAcc: { riders: 0, result: 0, otpRiders: 0, quarters: 0 },
       lowBcStreak: 0,
@@ -113,7 +113,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       capGrowth: 1,
       programs: [], programTried: {}, negotiations: [], slotCap: {}, capRetry: {},
       stopgapSeq: 0, storedStock: D.stopgap.kinds.reactivate.stock,
-      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, orders: [], labor: { status: 'closed' }, incidents: []
+      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, lineExpand: {}, domes: {}, orders: [], labor: { status: 'closed' }, incidents: []
     };
     D.funding.lockedGrants.forEach(function (g) { s.money.locked[g.id] = g.amount; });
     D.stakeholders.forEach(function (m) { s.meters[m.id] = m.start; });
@@ -309,7 +309,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var x = lv.routes[r.id] || {}, q = { id: r.id, name: r.name, line: r.line, miles: r.miles, rt: +x.rt, cars: +x.cars || r.cars,
         support: r.support, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
       if (r.line === 'LD') { q.coaches = +x.coaches; q.sleepers = +x.sleepers; q.cars = q.coaches + q.sleepers + q.support; q.pools = routePools(q); }
-      else { q.pools = r.ownPools ? r.ownPools.slice() : r.pools.slice(); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); }
+      else { q.pools = D.baseEquip[r.id] && D.baseEquip[r.id][x.baseEq] ? D.baseEquip[r.id][x.baseEq].pools.slice() : r.ownPools ? r.ownPools.slice() : r.pools.slice(); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); }
       return q;
     });
     var out = {};
@@ -353,6 +353,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var x = { rt: r.rt, pad: r.pad || 0, cars: r.cars, svc: r.svc || 0, fare: r.fare || 0 };
     if (r.line === 'LD') { x.coaches = r.coaches; x.sleepers = r.sleepers; x.family = r.family; x.slFare = r.slFare || 0; }
     if (D.corridorOptions[r.id]) { x.extra = r.extra || 0; x.extraType = r.extraType; }
+    if (D.baseEquip[r.id]) x.baseEq = r.baseEq || Object.keys(D.baseEquip[r.id])[0];
     return x;
   }
 
@@ -555,6 +556,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         r.pools = routePools(r);
       } else {
         r.cars = clamp(+x.cars, 2, 20);
+        var BE = D.baseEquip[r.id];
+        if (BE) {
+          var be = BE[x.baseEq] ? x.baseEq : Object.keys(BE)[0];
+          if (r.active && be !== (r.baseEq || Object.keys(BE)[0])) R.notes.push(r.name + ' now runs on ' + BE[be].name + '.');
+          r.baseEq = be; r.ownPools = BE[be].pools.slice(); r.pools = r.ownPools.slice();
+        }
         var opts = D.corridorOptions[r.id];
         if (opts) {
           var ex = Math.round(clamp(+x.extra || 0, 0, D.corridorEquip.max)), et = opts.indexOf(x.extraType) >= 0 ? x.extraType : opts[0];
@@ -638,6 +645,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // 1. funding arrives
     s.money.nec += s.grants.nec / 4;
     s.money.nn += s.grants.nn / 4;
+    // reprogrammed grant money already paid into working capital is taken back from new grant payments
+    if (s.reprogramOwed > 0) {
+      var hold = Math.min(s.reprogramOwed, D.workingCapital.reprogram.holdShare * s.grants.nn / 4);
+      s.money.nn -= hold; s.reprogramOwed -= hold;
+    }
 
     // 2. workforce
     var trainMilesPlan = sum(s.routes.filter(function (r) { return r.active; }), function (r) { return r.rt * 2 * r.miles * DAYS_Q; });
@@ -696,7 +708,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       pl.parts.forEach(function (pt) {
         if (pt.target && pt.units < pt.target && s.turn >= (pt.startTurn || 0)) {
           var slip = s.flags['delay_' + pt.id] && s.flags['delay_' + pt.id] > s.turn ? 0.5 : 1;
-          var add = pt.perQuarter * paceK * slip;
+          var add = pt.perQuarter * paceK * slip * lineMult(s, pt);
           pt.frac = (pt.frac || 0) + add;
           var whole = Math.floor(pt.frac); pt.frac -= whole;
           whole = Math.min(whole, pt.target - pt.units);
@@ -863,7 +875,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var tSvc = 1 + (r.svc || 0) * svcK;
         var mk = programEffect(s, r, g.k);
         var noiseG = s.forecastMode ? 0 : randn(s) * (g.k === 'sleeper' ? p.demandNoiseSd.sleeper : p.demandNoiseSd[r.line]);
-        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * delivered * Math.max(0.5, 1 + noiseG);
+        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * delivered * domeLift(s, r) * Math.max(0.5, 1 + noiseG);
         var carsK, seatPools;
         if (g.k === 'all') {
           carsK = fixedSets ? 1 : r.cars / r.cars0;
@@ -900,6 +912,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var svcCost = 1 + SV.costShare[r.line] * ((r.svc || 0) > 0 ? r.svc * SV.costPerLevel.up : (r.svc || 0) * SV.costPerLevel.down);
       var cost = (r.cost0 / 4) * s.costIndex * (p.fixedCostShare + (1 - p.fixedCostShare) * tmQ / (r.trainMiles0 / 4) * consistF) * svcCost * otMult * (1 + 0.1 * Math.max(0, 1 - condF)) * (1 + shockSum(s, 'cost', r));
       if (r.switching) cost += D.familySwitch.costOnce;
+      if (domeOn(s, r)) cost += D.domes.perRoute * D.domes.upkeepQ * s.costIndex;
       var statePay = r.line === 'SS' ? Math.max(0, cost - rev) * stateShare : 0;
       if (r.line === 'SS' && s.flags['stateBalk_' + r.id] && s.flags['stateBalk_' + r.id] > s.turn) statePay *= 0.5;
       r.q = { otp: otp, riders: riders, demand: demand, cap: cap, rev: rev, cost: cost, statePay: statePay, delivered: delivered, result: rev + statePay - cost, fleetF: fleetF, seg: segQ, stopgapPenalty: sgPen };
@@ -924,7 +937,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var growth = s.demandIndex / 1.03;
     var access = { rev: L.ACCESS.revenue / 4 * (0.95 + 0.1 * s.meters.necPartners / 100) * s.fareIndex, cost: L.ACCESS.expense / 4 * s.costIndex };
     var progAnc = sum(s.programs, function (pg) { return programValue(pg, s.turn) * (programDef(pg.id).ancillaryQ || 0); });
-    var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc, cost: L.ANCILLARY.expense / 4 * s.costIndex };
+    var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc + realEstateIncome(s), cost: L.ANCILLARY.expense / 4 * s.costIndex };
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
     var leaseCostQ = equipLeaseCost(s);
@@ -981,6 +994,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var svcScore = sum(actR, function (r) { return (r.svc || 0) * D.service.weight[r.line]; });
     m.approps += D.service.approps * svcScore;
     m.riders += D.service.riders_meter * svcScore;
+    m.riders += D.domes.ridersQ * actR.filter(function (r) { return domeOn(s, r); }).length;
     var sgSeat = Math.max.apply(null, D.stopgap.pools.map(function (id) { return s.pools[id].sgShare || 0; }));
     m.riders -= D.stopgap.opinionPerShare * sgSeat;
     var planQRiders = s.plan.riders * Sq;
@@ -1280,7 +1294,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       m.spent += got; m.lastFunding = got;
       if (m.spent >= m.budget) {
         m.done = true; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
-        R.notes.push(m.name + ' is complete.');
+        var add = (D.megaprojects.filter(function (d) { return d.id === m.id; })[0] || m).benefit.necSlots || 0;
+        if (add && s.slotCap.nec !== undefined) s.slotCap.nec += add;
+        R.notes.push(m.name + ' is complete.' + (add ? ' The NEC can take ' + add + ' more round trip' + (add > 1 ? 's' : '') + ' a day.' : ''));
       }
     });
     var btLeftover = Math.max(0, spent.bt - needT * k);
@@ -1416,8 +1432,27 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       }
       return false;
     });
+    // grant reprogramming requests that conclude this quarter
+    var P = s.reprogramPending, RP = D.workingCapital.reprogram;
+    if (P && s.turn + 1 >= P.resolveTurn) {
+      s.reprogramPending = null;
+      if (rand(s) < P.chance) {
+        s.money.reserve += P.amount; s.reprogramOwed = (s.reprogramOwed || 0) + P.amount;
+        Object.keys(RP.okMeters).forEach(function (k) { s.meters[k] = clamp(s.meters[k] + RP.okMeters[k], 0, 100); });
+        R.notes.push('Appropriators let $' + P.amount + 'M of coming grants count as working capital. It is in working capital now; half of each grant payment is held back until it is covered.');
+      } else {
+        s.flags.reprogramRetry = s.turn + 1 + RP.retryQ;
+        R.notes.push('Appropriators turned down the request to use $' + P.amount + 'M of grant money as working capital.');
+      }
+    }
     return paid;
   }
+  // income from leased property ($M a quarter)
+  function realEstateIncome(s) {
+    var P0 = D.workingCapital.properties;
+    return sum(Object.keys(s.property || {}), function (id) { var x = s.property[id], d = P0.filter(function (q) { return q.id === id; })[0]; return x.deal === 'lease' && s.turn >= x.from && d ? d.leaseQ * s.costIndex : 0; });
+  }
+  function reprogramChance(s) { var X = D.workingCapital.reprogram; return clamp(X.chance + X.apropsSlope * (s.meters.approps - 50), X.min, X.max); }
   // operating-lease payments on delivered leased units ($M a quarter)
   function equipLeaseCost(s) {
     return sum(Object.keys(s.pools), function (id) { return sum(s.pools[id].parts, function (pt) { return pt.leaseQ ? pt.units * pt.leaseQ : 0; }); });
@@ -1427,6 +1462,33 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // the quarterly cost of old units kept past retirement ($M)
   function keptOldCost(s) { return sum(Object.keys(s.keptOld || {}), function (id) { return s.keptOld[id] * D.orderRules.keepOld[id].costQ; }); }
   // an order still delivering blocks another of the same kind
+  // historic dome cars on a long-distance route
+  function domeOn(s, r) { var d = (s.domes || {})[r.id]; return !!d && s.turn >= d.from && r.active && !r.suspended; }
+  function domeLift(s, r) { return domeOn(s, r) ? 1 + D.domes.riderLift : 1; }
+  function domesLeft(s) { return D.domes.stock - D.domes.perRoute * Object.keys(s.domes || {}).length; }
+  // production lines: the line a part is built on, and the speed-up once an expansion is done
+  function lineOf(pt) {
+    var L = D.orderRules.lines;
+    return Object.keys(L).filter(function (k) { return (pt.orderKind && L[k].kinds.indexOf(pt.orderKind) >= 0) || L[k].parts.indexOf(pt.id) >= 0; })[0];
+  }
+  function lineMult(s, pt) { var k = lineOf(pt), x = k && (s.lineExpand || {})[k]; return x && s.turn >= x.from ? D.orderRules.lines[k].mult : 1; }
+  function lineForKind(kind) { var L = D.orderRules.lines; return Object.keys(L).filter(function (k) { return L[k].kinds.indexOf(kind) >= 0; })[0]; }
+  // quarters until every undelivered unit of this kind of order is in (0 when nothing is on order)
+  function orderLeftQ(s, kind) {
+    var q = 0;
+    s.orders.forEach(function (o) {
+      if (o.kind !== kind || !o.parts) return;
+      o.parts.forEach(function (x) {
+        var pt = s.pools[x.pool].parts.filter(function (p) { return p.id === x.id; })[0];
+        if (!pt || pt.units >= pt.target) return;
+        var rate = pt.perQuarter * lineMult(s, pt);
+        q = Math.max(q, Math.max(0, (pt.startTurn || 0) - s.turn) + Math.ceil((pt.target - pt.units - (pt.frac || 0)) / rate));
+      });
+    });
+    return q;
+  }
+  // a new order of this kind waits until the current one is nearly done
+  function orderBlocked(s, kind) { return orderLeftQ(s, kind) > D.orderRules.followOnQ; }
   function orderOpen(s, kind) {
     return s.orders.some(function (o) {
       if (o.kind !== kind) return false;
@@ -1436,7 +1498,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   function orderUnitsText(O, n) {
     var lines = O.multi || [{ units: O.units }];
-    if (O.multi) return n * O.multi[0].units + ' coaches and ' + n * O.multi[1].units + ' sleepers';
+    if (O.multi) { var ws = O.multi.map(function (l) { return n * l.units + ' ' + (l.word || 'cars'); }); return ws.length > 1 ? ws.slice(0, -1).join(', ') + ' and ' + ws[ws.length - 1] : ws[0]; }
     return n * lines[0].units + ' ' + (O.unitWord || 'units');
   }
   function orderLabel(kind, n) { var O = D.orders[kind]; n = n || 1; return O.name + ': ' + orderUnitsText(O, n) + (n > 1 ? ' (' + n + ' tranches)' : ''); }
@@ -1628,7 +1690,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, equipLeaseCost: equipLeaseCost, orderOpen: orderOpen, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
     projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
   };

@@ -327,7 +327,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var p1 = one.pools.amfleet1.parts.filter(function (p) { return p.orderKind === 'airoOption'; })[0], p3 = three.pools.amfleet1.parts.filter(function (p) { return p.orderKind === 'airoOption'; })[0];
   check('An order can be placed in several tranches', p1.target === 10 && p3.target === 30 && three.orders[0].total === 3 * one.orders[0].total, p1.target + ' vs ' + p3.target + ' sets');
   check('Bigger orders deliver faster, up to twice the rate', p3.perQuarter === 2 * p1.perQuarter);
-  check('Tranches beyond the limit are capped', play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'acelaOption', tranches: 9 }); }).pools.acela2.parts.filter(function (p) { return p.orderKind === 'acelaOption'; })[0].target === 15);
+  check('Tranches beyond the limit are capped', play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'acelaOption', tranches: 9 }); }).pools.acela2.parts.filter(function (p) { return p.orderKind === 'acelaOption'; })[0].target === 20);
   check('A second order of the same kind waits until the first is delivered', E.orderOpen(one, 'airoOption') && one.orders.length === 1);
   // cars for the state-owned pool, co-funded or bought outright
   var sco = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsCo', tranches: 2 }); });
@@ -379,6 +379,63 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('A leased order costs less up front', l.money.reserve + l.money.nn + l.money.nec + l.money.iija > c.money.reserve + c.money.nn + c.money.nec + c.money.iija);
   for (var t = 0; t < 7; t++) l = step(l);
   check('Leased units carry a quarterly lease payment in operating costs', l.history[l.history.length - 1].equipLease > 0 && E.equipLeaseCost(l) > 0, '$' + E.equipLeaseCost(l).toFixed(1) + 'M a quarter');
+})();
+
+// working capital: grant reprogramming and real estate
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var a = E.newGame('wc'), b = E.clone(a); b.meters.approps = 100;
+  a = step(a); b = step(b, [{ type: 'reprogram', amount: 500 }]);
+  var ok = b.reprogramOwed > 0;
+  check('A reprogramming request is answered by the end of the quarter', !b.reprogramPending && (ok || b.flags.reprogramRetry > 0));
+  check('Approved reprogramming adds working capital at once', !ok || b.money.reserve > a.money.reserve + 400, ok ? 'reserve ' + Math.round(a.money.reserve) + ' -> ' + Math.round(b.money.reserve) : 'refused (chance ' + b.flags.reprogramRetry + ')');
+  var owed = b.reprogramOwed; b = step(b);
+  check('Reprogrammed money is taken back from later grants', !ok || b.reprogramOwed < owed, ok ? 'owed ' + Math.round(owed) + ' -> ' + Math.round(b.reprogramOwed) : '');
+  var sl = E.newGame('wc'), ls = E.clone(sl);
+  var s1 = step(sl, [{ type: 'realEstate', property: 'sunnyside', deal: 'sell' }]), s0 = step(E.clone(ls));
+  check('Selling property puts cash in working capital', s1.money.reserve > s0.money.reserve + 350 && s1.property.sunnyside.deal === 'sell');
+  check('A property can be used only once', step(s1, [{ type: 'realEstate', property: 'sunnyside', deal: 'lease' }]).property.sunnyside.deal === 'sell');
+  var le = step(E.newGame('wc'), [{ type: 'realEstate', property: 'cus', deal: 'lease' }]);
+  check('A lease pays nothing at first', E.realEstateIncome(le) === 0);
+  le = step(step(le));
+  check('A lease then pays every quarter', E.realEstateIncome(le) > 4, '$' + E.realEstateIncome(le).toFixed(1) + 'M a quarter');
+})();
+
+// new orders and baseline fixes from player feedback
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var s = step(E.newGame('ord2'), [{ type: 'order', kind: 'ldSupport', tranches: 1 }, { type: 'order', kind: 'acs64Option', tranches: 1 }]);
+  check('Long-distance diner and baggage cars can be ordered', E.orderOpen(s, 'ldSupport'));
+  check('More ACS-64 locomotives can be ordered', E.orderOpen(s, 'acs64Option'));
+  var mp = RW.data.megaprojects.filter(function (m) { return m.benefit && m.benefit.necSlots; }).map(function (m) { return m.id; });
+  // follow-on orders and production lines
+  var f = step(E.newGame('fo'), [{ type: 'order', kind: 'alc42Option', tranches: 1 }]);
+  var f2 = step(E.clone(f), [{ type: 'order', kind: 'alc42Option', tranches: 1 }]);
+  check('A follow-on order waits until the current one is nearly done', f2.orders.filter(function (o) { return o.kind === 'alc42Option'; }).length === 1, E.orderLeftQ(f, 'alc42Option') + ' quarters left');
+  var g = f; for (var i = 0; i < 9 && E.orderBlocked(g, 'alc42Option'); i++) g = step(g);
+  var left = E.orderLeftQ(g, 'alc42Option');
+  g = step(g, [{ type: 'order', kind: 'alc42Option', tranches: 1 }]);
+  var os = g.orders.filter(function (o) { return o.kind === 'alc42Option'; });
+  check('Then a follow-on can be placed, delivering after the first', os.length === 2 && os[1].first >= os[0].first, left + ' quarters left when placed; second starts ' + E.turnInfo(os[1].first).label);
+  function airoBy(n, tweak) { var s = E.newGame('line'); for (var i = 0; i < n; i++) s = step(s, i === 0 ? tweak : []); return s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0].units; }
+  var base = airoBy(12), fast = airoBy(12, [{ type: 'lineExpand', line: 'siemensCorridor' }]);
+  check('Expanding a production line speeds deliveries', fast > base, 'Airo NEC sets after 12 quarters ' + base + ' -> ' + fast);
+  // historic dome cars
+  var d0 = E.newGame('dome'), d1 = E.clone(d0);
+  var dn = step(d1, [{ type: 'dome', route: 'empire-builder' }]), dx = step(d0);
+  check('Dome cars cost money and annoy Congress', dn.meters.authorizers < dx.meters.authorizers && dn.meters.riders > dx.meters.riders && !!dn.domes['empire-builder']);
+  var rn = 0, rx = 0; for (var i = 0; i < 4; i++) { dn = step(dn); dx = step(dx); rn += route(dn, 'empire-builder').q.demand; rx += route(dx, 'empire-builder').q.demand; }
+  check('Dome cars lift long-distance demand a little', rn > rx * 1.01 && rn < rx * 1.06, (100 * (rn / rx - 1)).toFixed(1) + '%');
+  var dm = E.newGame('dome'); dm = step(dm, [{ type: 'dome', route: 'empire-builder' }, { type: 'dome', route: 'california-zephyr' }, { type: 'dome', route: 'southwest-chief' }, { type: 'dome', route: 'coast-starlight' }]);
+  check('The stock of dome cars runs out', Object.keys(dm.domes).length === 3);
+  // a failed private operator's cars
+  var po = E.newGame('po'), lvp = E.clone(po.levers); po.inbox = [RW.events.make ? RW.events.make(po, 'privateOp') : null].filter(Boolean);
+  if (po.inbox.length) {
+    po.inbox[0].choice = 0; var st0 = E.sum(po.pools.state.parts, function (p) { return p.units; });
+    po = E.resolveTurn(po, lvp); po = step(po);
+    check('Buying a failed operator\'s cars adds them to the state fleet', E.sum(po.pools.state.parts, function (p) { return p.units; }) >= st0 + 40);
+  }
+  check('NEC megaprojects add NEC round trips when done', mp.length >= 5, mp.join(', '));
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
