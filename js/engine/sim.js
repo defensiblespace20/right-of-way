@@ -1632,7 +1632,18 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function ensureProjects(s) {
     if (!s.projects) { initProjects(s); return; }
     s.corridor.round2 = s.corridor.round2 || { open: false, pending: null, retry: 0 };
-    (D.newRoutes || []).forEach(function (pj) { if (!s.projects[pj.id]) s.projects[pj.id] = projectState(s, pj); });
+    // a save from before the second-round routes were added has no route objects for them: rebuild the
+    // game's starting state from the same seed (route calibration depends only on today's network) and take them
+    var miss = (D.newRoutes || []).filter(function (pj) { return pj.round2 && pj.kind === 'new' && !routeOf(s, pj.id); });
+    if (miss.length && s.routes && s.levers) {
+      var fresh = newGame(s.seed, { difficulty: s.difficulty });
+      miss.forEach(function (pj) { var r = routeOf(fresh, pj.id); if (r) s.routes.push(clone(r)); });
+    }
+    (D.newRoutes || []).forEach(function (pj) {
+      var st = s.projects[pj.id];
+      if (!st) s.projects[pj.id] = projectState(s, pj);
+      else if (pj.round2 && st.na && routeOf(s, pj.kind === 'new' ? pj.id : pj.target)) delete st.na;
+    });
   }
   // ---- a second Corridor ID round, for the Connects US routes FRA passed over
   function round2Chance(s) {

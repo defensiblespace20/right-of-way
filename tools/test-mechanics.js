@@ -339,7 +339,10 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // a save from before the second round gains the new projects (marked unusable, as no route object exists)
   var old = E.newGame('r2f'); RW.data.newRoutes.filter(function (pj) { return pj.round2; }).forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.round2;
   old.routes = old.routes.filter(function (r) { return r.id !== 'la-vegas'; }); E.ensureProjects(old);
-  check('Old saves gain second-round projects safely', old.corridor.round2 && old.projects['la-vegas'].na && old.projects['allentown'].dormant);
+  var lvRef = route(E.newGame('r2f'), 'la-vegas');
+  check('Old saves gain second-round routes and projects', old.corridor.round2 && !old.projects['la-vegas'].na && old.projects['la-vegas'].dormant && route(old, 'la-vegas') && route(old, 'la-vegas').y0 === lvRef.y0 && !route(old, 'la-vegas').active);
+  var old2 = E.newGame('r2g'); old2.routes = old2.routes.filter(function (r) { return r.id !== 'allentown'; }); old2.projects.allentown.na = true; E.ensureProjects(old2);
+  check('Saves opened during the first release are repaired too', !old2.projects.allentown.na && route(old2, 'allentown'));
 })();
 
 // equipment orders in tranches, and keeping old equipment
