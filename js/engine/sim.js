@@ -113,7 +113,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       capGrowth: 1,
       programs: [], programTried: {}, negotiations: [], slotCap: {}, capRetry: {},
       stopgapSeq: 0, storedStock: D.stopgap.kinds.reactivate.stock,
-      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, lineExpand: {}, domes: {}, excursions: {}, hsr: {}, hsrPending: [], nightSleeper: null, rideAlong: null, naming: {}, orders: [], labor: { status: 'closed' }, incidents: []
+      ldCuts: {}, ldRestore: {}, execs: {}, lifeExt: {}, lineExpand: {}, domes: {}, phaseOut: null, acelaConv: null, excursions: {}, hsr: {}, hsrPending: [], nightSleeper: null, rideAlong: null, naming: {}, orders: [], labor: { status: 'closed' }, incidents: []
     };
     D.funding.lockedGrants.forEach(function (g) { s.money.locked[g.id] = g.amount; });
     D.stakeholders.forEach(function (m) { s.meters[m.id] = m.start; });
@@ -458,6 +458,21 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return '';
   }
   function E_label(t) { return turnInfo(t).label; }
+  // programs the player keeps running: renewed at full cost once a renewal would bring them back to full
+  // strength (after the repeat window and the hold), without an initiative slot
+  function renewQ(d) { return Math.max(D.programRules.repeatWindowQ, d.lagQ + d.rampQ + d.holdQ); }
+  function renewPrograms(s, lv, R) {
+    Object.keys(lv.programKeep || {}).forEach(function (id) {
+      if (!lv.programKeep[id]) return;
+      var d = programDef(id); if (!d || !d.halfLifeQ) return;
+      var runs = s.programs.filter(function (pg) { return pg.id === id; }); if (!runs.length) return;
+      var last = runs[runs.length - 1];
+      if (s.turn - last.start < renewQ(d)) return;
+      if (d.kind === 'op') s.programOpCost = (s.programOpCost || 0) + d.cost; else chargeCapital(s, d.cost);
+      s.programs.push({ id: id, start: s.turn, mult: 1, renewed: true });
+      R.notes.push(d.name + ': renewed automatically ($' + d.cost + 'M).');
+    });
+  }
 
   function poolObj(s, id) { return s.pools[id] || s.groups[id]; }
   // Pools that share one service (Acela I and II) are combined into a group the routes draw on.
@@ -534,6 +549,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.inbox = [];
     lv.initiatives.forEach(function (it) { stream('init|' + JSON.stringify(it)); RW.initiatives[it.type].apply(s, it, R); s.pc -= RW.initiatives[it.type].pc || 0; });
     lv.initiatives = [];
+    renewPrograms(s, lv, R);
     stream('operations');
 
     // route levers
@@ -1317,7 +1333,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     cash: { name: 'Cash crunch', start: function (s) { return s.money.reserve < 300; }, clear: function (s) { return s.money.reserve > 500; }, measure: function (s) { return 'Working capital $' + Math.round(s.money.reserve) + 'M, clears above $500M'; } },
     backlog: { name: 'NEC backlog emergency', start: function (s) { return s.sogr < 40; }, clear: function (s) { return s.sogr >= 45; }, measure: function (s) { return 'NEC SOGR ' + s.sogr.toFixed(1) + ', clears at 45'; } }
   };
-  function minAvail(s) { return Math.min.apply(null, Object.keys(s.pools).filter(function (id) { var pl = s.pools[id]; return !pl.surge && sum(pl.parts, partUnits) > 0 && pl.availability !== undefined; }).map(function (id) { return s.pools[id].availability; })); }
+  // availability measured against need: a pool with cars to spare counts as better off than its raw availability,
+  // and pools under an announced phase-out are left out
+  function minAvail(s) {
+    var ids = Object.keys(s.pools).filter(function (id) { var pl = s.pools[id]; return !pl.surge && sum(pl.parts, partUnits) > 0 && pl.availability !== undefined && !phasedOut(s, id); });
+    if (!ids.length) return 1;
+    return Math.min.apply(null, ids.map(function (id) { var pl = s.pools[id]; return Math.min(1, pl.availability * Math.max(1, pl.ratio || 1)); }));
+  }
+  function acelaShort(s) { return sum(s.pools.acela2.parts.filter(function (pt) { return /^nextgen/.test(pt.id) && pt.id !== 'nextgen12'; }), function (pt) { return pt.units; }); }
+  function phasedOut(s, id) { var P = s.phaseOut; return !!P && s.turn < P.until && D.phaseOut.pools.indexOf(id) >= 0; }
   function updateCrises(s, L, sysOtp) {
     s.crisisText = {};
     Object.keys(CRISES).forEach(function (k) {
@@ -1477,6 +1501,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     Object.keys(s.excursions || {}).forEach(function (id) { var d = excursionDef(id); if (d && d.pool === poolId && excursionRunning(s, id, fq)) n += d.cars; });
     var ns = SP().nightSleeper;
     if (s.nightSleeper && s.turn >= s.nightSleeper.from && ns.pool === poolId) n += ns.cars;
+    // NextGen Acela sets in the shop for lengthening this quarter
+    var ac = s.acelaConv;
+    if (poolId === 'acela2' && ac && s.turn >= ac.start && ac.done < ac.target) n += Math.min(ac.perQ, ac.target - ac.done, acelaShort(s));
     return n;
   }
   function charterLevel(lv) { var L = SP().charter.levels; return L[(lv && lv.charter) || SP().charter['default']] || L.standard; }
@@ -1498,9 +1525,18 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ch = charterLevel(lv); rev += ch.revQ * s.fareIndex; cost += ch.costQ * s.costIndex;
     return { rev: rev, cost: cost };
   }
-  // end of quarter: ride-alongs, 110 mph approvals, excursion season notes
+  // end of quarter: ride-alongs, 110 mph approvals, excursion season notes, Acela lengthening
   function specialsStep(s, R, fq) {
     var X = SP();
+    var ac = s.acelaConv;
+    if (ac && s.turn >= ac.start && ac.done < ac.target) {
+      var n = Math.min(ac.perQ, ac.target - ac.done), pl = s.pools.acela2, A = D.acelaLengthen, moved = 0;
+      var long = pl.parts.filter(function (pt) { return pt.id === 'nextgen12'; })[0];
+      if (!long) { long = { id: 'nextgen12', name: 'NextGen Acela lengthened to 12 cars', units: 0, seats: A.seats, age: 1, avail: 0.85, avail0: 0.85 }; pl.parts.push(long); }
+      pl.parts.forEach(function (pt) { if (moved >= n || pt === long || !/^nextgen/.test(pt.id)) return; var k = Math.min(n - moved, pt.units - 0); if (pt.target) k = Math.min(k, pt.units); if (k <= 0) return; pt.units -= k; if (pt.target) pt.target -= k; long.units += k; long.age = pt.age; moved += k; });
+      if (moved > 0) { chargeCapital(s, moved * A.costPer * s.costIndex); ac.done += moved; R.notes.push('Lengthened ' + moved + ' NextGen Acela set' + (moved > 1 ? 's' : '') + ' to 12 cars (' + ac.done + ' of ' + ac.target + ').'); }
+      else if (!s.pools.acela2.parts.some(function (pt) { return /^nextgen/.test(pt.id) && pt.target && pt.units < pt.target; })) ac.target = ac.done;
+    }
     Object.keys(s.excursions || {}).forEach(function (id) {
       var d = excursionDef(id);
       if (d && excursionRunning(s, id, fq)) { Object.keys(d.meters).forEach(function (k) { s.meters[k] = clamp(s.meters[k] + d.meters[k], 0, 100); }); R.notes.push('The ' + d.name + ' ran this season.'); }
@@ -1577,20 +1613,63 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // ---------- new routes (Connects US and Corridor ID projects) ----------
   function NR() { return D.newRouteRules; }
   function projectDef(id) { return (D.newRoutes || []).filter(function (x) { return x.id === id; })[0]; }
+  function projectState(s, pj) {
+    var st = { gates: { plan: false, host: false, fund: false }, buildEnd: null, open: false, pending: {}, retry: {}, planUntil: null, share: 0, paid: 0 };
+    pj.done.forEach(function (g) { st.gates[g] = true; });
+    if (pj.opens !== undefined) st.buildEnd = pj.opens;
+    // routes Corridor ID passed over wait for a second round
+    if (pj.round2 && !(s.corridor && s.corridor.round2 && s.corridor.round2.open)) st.dormant = true;
+    // a save from before new routes (or before this project) has no route object to open
+    if (pj.kind === 'new' && !routeOf(s, pj.id)) st.na = true;
+    if (pj.kind !== 'new' && !routeOf(s, pj.target)) st.na = true;
+    return st;
+  }
   function initProjects(s) {
     s.projects = {};
-    s.corridor = { paused: !!(NR() && NR().paused) };
-    (D.newRoutes || []).forEach(function (pj) {
-      var st = { gates: { plan: false, host: false, fund: false }, buildEnd: null, open: false, pending: {}, retry: {}, planUntil: null, share: 0, paid: 0 };
-      pj.done.forEach(function (g) { st.gates[g] = true; });
-      if (pj.opens !== undefined) st.buildEnd = pj.opens;
-      // a save from before new routes has no route object to open
-      if (pj.kind === 'new' && !routeOf(s, pj.id)) st.na = true;
-      if (pj.kind !== 'new' && !routeOf(s, pj.target)) st.na = true;
-      s.projects[pj.id] = st;
-    });
+    s.corridor = { paused: !!(NR() && NR().paused), round2: { open: false, pending: null, retry: 0 } };
+    (D.newRoutes || []).forEach(function (pj) { s.projects[pj.id] = projectState(s, pj); });
   }
-  function ensureProjects(s) { if (!s.projects) initProjects(s); }
+  function ensureProjects(s) {
+    if (!s.projects) { initProjects(s); return; }
+    s.corridor.round2 = s.corridor.round2 || { open: false, pending: null, retry: 0 };
+    (D.newRoutes || []).forEach(function (pj) { if (!s.projects[pj.id]) s.projects[pj.id] = projectState(s, pj); });
+  }
+  // ---- a second Corridor ID round, for the Connects US routes FRA passed over
+  function round2Chance(s) {
+    var X = NR().round2, m = s.meters;
+    return clamp(X.base + X.usdot * (m.usdot - 50) + X.approps * (m.approps - 50) + X.authorizers * (m.authorizers - 50) - (s.corridor.paused ? X.pausedPenalty : 0), X.min, X.max);
+  }
+  function round2Blocked(s) {
+    ensureProjects(s);
+    var r2 = s.corridor.round2;
+    if (r2.open) return 'The second round is open.';
+    if (r2.pending) return 'Waiting for Congress and FRA (' + turnInfo(r2.pending.resolveTurn).label + ').';
+    if (r2.retry > s.turn) return 'Turned down; you can try again in ' + turnInfo(r2.retry).label + '.';
+    return '';
+  }
+  function round2Apply(s, it, R) {
+    if (round2Blocked(s)) return;
+    var X = NR().round2;
+    s.corridor.round2.pending = { resolveTurn: s.turn + X.lagQ, chance: round2Chance(s) };
+    R.notes.push('Amtrak is pressing FRA and Congress for a second Corridor ID round for the Connects US routes passed over in 2023. An answer is due ' + turnInfo(s.corridor.round2.pending.resolveTurn).label + '.');
+  }
+  function round2Step(s, R, now) {
+    var r2 = s.corridor.round2, X = NR().round2, pd = r2.pending;
+    if (!pd || now < pd.resolveTurn) return;
+    r2.pending = null;
+    if (rand(s) < pd.chance) {
+      r2.open = true; r2.openedTurn = now;
+      bumpMeters(s, X.okMeters);
+      var n = 0;
+      (D.newRoutes || []).forEach(function (pj) { var st = s.projects[pj.id]; if (pj.round2 && st && st.dormant) { delete st.dormant; n++; } });
+      var wasPaused = s.corridor.paused; s.corridor.paused = false;
+      R.notes.push('Congress directed FRA to open a second Corridor ID round' + (wasPaused ? ', and the program is running again' : '') + '. ' + n + ' Connects US routes passed over in 2023 can now be planned, negotiated and funded on the New routes tab.');
+    } else {
+      r2.retry = now + X.retryQ;
+      bumpMeters(s, X.failMeters);
+      R.notes.push('Congress and FRA declined to open a second Corridor ID round for now. You can try again in ' + turnInfo(r2.retry).label + '.');
+    }
+  }
   // ridership builds after opening; an extension's added riders build the same way
   function rampMult(s, r) {
     if (r.openedTurn === undefined) return 1;
@@ -1628,6 +1707,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var st = s.projects[pj.id];
     if (!st || st.na) return 'Start a new game to use this project.';
     if (st.open) return 'Open.';
+    if (st.dormant) return 'Needs a second Corridor ID round first.';
     if (st.gates[kind]) return 'Done.';
     if (kind === 'plan') return st.planUntil !== null ? 'Plan under way, done ' + turnInfo(st.planUntil).label + '.' : '';
     if (!st.gates.plan) return 'Needs a finished service plan first.';
@@ -1665,9 +1745,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.corridor.paused = false;
       R.notes.push('FRA has restarted the Corridor ID program: service plans move faster and federal grants are easier to win.');
     }
+    round2Step(s, R, now);
     (D.newRoutes || []).forEach(function (pj) {
       var st = s.projects[pj.id];
-      if (!st || st.na || st.open) return;
+      if (!st || st.na || st.open || st.dormant) return;
       var pace = pj.pace || {};
       // talks and applications that conclude this quarter
       ['host', 'fund'].forEach(function (k) {
@@ -1759,9 +1840,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderTotal: orderTotal, orderRate: orderRate,
     projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
-    hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult
+    hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply
   };
 })(RW);
 

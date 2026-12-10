@@ -64,16 +64,24 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { bc: -2, flags: { restructure: 'none' } }
     ] });
 
-  sched({ id: 'grantRequest', turns: [0], every: 4, card: function (s) { var fy = E().turnInfo(s.turn).fy + 1; return {
+  // the President's request for Amtrak varies by year and by administration: before 2029 the current one asks
+  // for cuts; after each election (see newAdmin) a friendly one may ask for more, a hostile one for deeper cuts
+  function presRequest(s) {
+    var pending = (s.inbox || []).filter(function (e) { return e.id === 'newAdmin'; })[0];
+    var f = pending ? pending.ctx.friendly : s.flags.adminFriendly, x = E().rand(s);
+    var lo = f === true ? -0.01 : f === false ? -0.08 : -0.06, hi = f === true ? 0.05 : f === false ? -0.02 : -0.01;
+    return Math.round((lo + x * (hi - lo)) * 1000) / 1000;
+  }
+  sched({ id: 'grantRequest', turns: [0], every: 4, setup: function (s) { return { pres: presRequest(s) }; }, card: function (s, ctx) { var fy = E().turnInfo(s.turn).fy + 1, pr = ctx.pres === undefined ? -0.03 : ctx.pres; return {
     title: 'The FY' + String(fy).slice(2) + ' grant and legislative request',
     body: 'Each February Amtrak sends Congress its request. The ask sets expectations with appropriators and the board. Grants under the CR now run $' + s.grants.nec + 'M NEC and $' + s.grants.nn + 'M National Network a year.',
     choices: [
-      { label: 'Lean: match the President\'s budget', detail: 'USDOT +4, appropriators −3. Next year\'s grants trend about 3% lower.' },
+      { label: 'Match the President\'s budget', detail: 'The President asks for ' + (pr >= 0 ? (pr === 0 ? 'flat funding' : 'about ' + Math.round(pr * 100) + '% more') : 'about ' + Math.round(-pr * 100) + '% less') + '. USDOT +4' + (pr < 0 ? ', appropriators −3' : '') + '. Next year\'s grants trend toward the President\'s number.' },
       { label: 'Match current funding', detail: 'No change in the odds.' },
       { label: 'Ambitious: ask Congress to restore multiyear capital money', detail: '10 political capital. Appropriators and labor +5, USDOT −4. Next year\'s grants trend about 3% higher.' }
     ] }; },
     effects: [
-      { rel: { usdot: 4, approps: -3 }, flags: { requestStance: -1 } },
+      function (s, ctx) { var pr = ctx.pres === undefined ? -0.03 : ctx.pres; return { rel: pr < 0 ? { usdot: 4, approps: -3 } : { usdot: 4 }, flags: { requestStance: -1, presTrend: pr } }; },
       { flags: { requestStance: 0 } },
       { pc: -10, rel: { approps: 5, labor: 5, usdot: -4 }, flags: { requestStance: 1 } }
     ] });
@@ -90,9 +98,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     choices: [{ label: 'Noted', detail: 'Funding updates from this quarter.' }] }; },
     effects: [function (s, ctx) { return { grants: { nec: ctx.pick.nec, nn: ctx.pick.nn, basis: 'FY27 ' + ctx.pick.label } }; }] });
 
-  sched({ id: 'airoLaunch', turns: [2], card: function () { return {
+  sched({ id: 'airoLaunch', turns: [3], card: function () { return {
     title: 'Airo on the Northeast Regional',
-    body: 'The first Airo trainsets for the Northeast Regional have finished testing. Mechanical says two more months of shakedown would catch more faults; marketing wants them in service for the summer peak.',
+    body: 'The first Airo trainsets for the Northeast Regional have finished testing. Mechanical says two more months of shakedown would catch more faults; marketing wants them in service for the Thanksgiving and holiday peak.',
     choices: [
       { label: 'Launch now', detail: 'Riders and advocates +4. NEC OTP −2 for two quarters from early faults.' },
       { label: 'Finish the shakedown first', detail: 'No early faults. Board −1 for the visible delay.' }
@@ -140,17 +148,26 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { rel: { riders: -3 }, shocks: [{ type: 'riders', value: 0.10, routes: ['surfliner'] }] }
     ] });
 
-  sched({ id: 'newAdmin', turns: [8], kind: 'info', setup: function (s) { return { friendly: E().rand(s) < 0.5 }; }, card: function (s, ctx) { return {
+  sched({ id: 'newAdmin', turns: [8, 24, 40, 56, 72, 88, 104, 120, 136, 152, 168, 184, 200], kind: 'info', setup: function (s) { return { friendly: E().rand(s) < 0.5 }; }, card: function (s, ctx) { return {
     title: 'A new administration',
     body: ctx.friendly ? 'The new Transportation Secretary calls intercity rail a priority and wants a fresh grant agreement.' : 'The new Transportation Secretary wants Amtrak to cut its federal operating support and review long-distance routes.',
     choices: [{ label: 'Noted', detail: ctx.friendly ? 'USDOT resets to 60.' : 'USDOT resets to 40; next grants trend lower.' }] }; },
     effects: [function (s, ctx) { var e = { rel: {} }; e.rel.usdot = (ctx.friendly ? 60 : 40) - s.meters.usdot; e.flags = { adminFriendly: ctx.friendly }; return e; }] });
 
-  sched({ id: 'adaDeadline', turns: [11], kind: 'info', card: function (s) { var ok = s.ada >= 95; return {
+  // the 2029 ADA deadline: the reaction scales with how close Amtrak came (about 200 stations are its responsibility)
+  var ADA_TIERS = [
+    { min: 99, rel: { riders: 5, oversight: 5 }, bc: 0, text: 'Amtrak met its goal of full ADA compliance at the stations it is responsible for.' },
+    { min: 95, rel: { riders: 2, oversight: 1 }, bc: 0, text: 'A handful of stations are substantially but not finally complete. Advocates grumble in the trade press, but most agree Amtrak got there.' },
+    { min: 90, rel: { riders: -2, oversight: -3 }, bc: 0, text: 'Around twenty stations are still not compliant. Advocates are unhappy and the OIG takes note.' },
+    { min: 80, rel: { riders: -5, oversight: -7 }, bc: -1, text: 'Dozens of stations are still not compliant. Advocates and the OIG are asking why.' },
+    { min: 0, rel: { riders: -10, oversight: -12 }, bc: -4, text: 'Amtrak is far from its goal. Advocates are talking about lawsuits and Congress wants answers.' }
+  ];
+  function adaTier(v) { for (var i = 0; i < ADA_TIERS.length; i++) if (v >= ADA_TIERS[i].min) return ADA_TIERS[i]; return ADA_TIERS[ADA_TIERS.length - 1]; }
+  sched({ id: 'adaDeadline', turns: [11], kind: 'info', setup: function (s) { return { ada: s.ada }; }, card: function (s, ctx) { var v = ctx.ada !== undefined ? ctx.ada : s.ada, T = adaTier(v); var fx = Object.keys(T.rel).map(function (k) { return { riders: 'Riders', oversight: 'oversight' }[k] + ' ' + (T.rel[k] > 0 ? '+' : '') + T.rel[k]; }).join(', ') + (T.bc ? ', board ' + T.bc : ''); return {
     title: 'The 2029 ADA station deadline',
-    body: ok ? 'Amtrak met its goal of full ADA compliance at the stations it is responsible for.' : 'Amtrak missed its 2029 ADA goal: ' + s.ada.toFixed(0) + '% of its stations comply. Advocates and the OIG are asking why.',
-    choices: [{ label: 'Noted', detail: ok ? 'Riders +5, oversight +5.' : 'Riders −8, oversight −10, board −3.' }] }; },
-    effects: [function (s) { return s.ada >= 95 ? { rel: { riders: 5, oversight: 5 } } : { rel: { riders: -8, oversight: -10 }, bc: -3 }; }] });
+    body: v.toFixed(0) + '% of Amtrak\'s stations comply. ' + T.text,
+    choices: [{ label: 'Noted', detail: fx + '.' }] }; },
+    effects: [function (s, ctx) { var T = adaTier(ctx.ada !== undefined ? ctx.ada : s.ada); return { rel: T.rel, bc: T.bc }; }] });
 
   // ---------- random deck ----------
   var DECK = [];
@@ -182,16 +199,20 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s) { var bad = E().rand(s) < 0.3; return { shocks: [{ type: 'cancel', value: 0.08, routes: ['silver-meteor', 'palmetto', 'floridian', 'auto-train', 'silver-star', 'carolinian-piedmont'] }], opCost: bad ? 14 : 0, note: bad ? 'A trainset was caught by flooding; repairs cost $14M.' : 'Trains cleared the storm\'s path.' }; }
     ] });
 
-  card({ id: 'winter', weight: function (s, fq) { return fq === 2 ? 0.35 : 0; }, card: function () { return {
-    title: 'A polar vortex',
-    body: 'Subzero cold is freezing switches and brake lines from Chicago to the Northeast.',
-    choices: [
+  // spare long-distance cars on hand (coaches and sleepers of either family), for the polar vortex
+  function ldSpare(s) {
+    try { var pc = E().poolCheck(s, s.levers); return E().sum(['slCoach', 'slSleeper', 'amfleet2', 'vlSleeper'], function (id) { return pc[id] ? Math.max(0, Math.floor(pc[id].spare)) : 0; }); } catch (e) { return 0; }
+  }
+  card({ id: 'winter', weight: function (s, fq) { return fq === 2 ? 0.35 : 0; }, setup: function (s) { return { spare: ldSpare(s) }; }, card: function (s, ctx) { var ch = [
       { label: 'Pre-emptively shorten long-distance consists and add mechanics', detail: '$5M. Weather delay +10% this quarter.' },
       { label: 'Run the normal schedule', detail: 'Weather delay +30% on long-distance and state routes this quarter.' }
-    ] }; },
+    ];
+    if (ctx.spare >= 6) ch.push({ label: 'Protect trains out of Chicago with spare equipment', detail: '$8M. You have ' + ctx.spare + ' spare long-distance cars: extra cars ride along so frozen ones can be cut out, even Superliners on Viewliner trains. Weather delay +5% on long distance, +10% on state routes; riders +1.' });
+    return { title: 'A polar vortex', body: 'Subzero cold is freezing switches and brake lines from Chicago to the Northeast.', choices: ch }; },
     effects: [
       { opCost: 5, shocks: [{ type: 'weather', key: 'LD', value: 1.1 }, { type: 'weather', key: 'SS', value: 1.1 }] },
-      { shocks: [{ type: 'weather', key: 'LD', value: 1.3 }, { type: 'weather', key: 'SS', value: 1.3 }] }
+      { shocks: [{ type: 'weather', key: 'LD', value: 1.3 }, { type: 'weather', key: 'SS', value: 1.3 }] },
+      { opCost: 8, rel: { riders: 1 }, shocks: [{ type: 'weather', key: 'LD', value: 1.05 }, { type: 'weather', key: 'SS', value: 1.1 }] }
     ] });
 
   card({ id: 'tunnelFault', weight: function (s) { var ert = s.megaprojects.filter(function (m) { return m.id === 'ert'; })[0]; return 0.06 + (ert && !ert.done ? 0.06 : 0); }, card: function () { return {
@@ -387,16 +408,56 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s) { return buyVenture(s, 0.5); },
       { note: 'Amtrak passed on the private operator\'s cars.' }
     ] });
+  // follow-up: the failed operator's line itself
+  card({ id: 'privateOpTrack', once: true, weight: function (s) { return s.flags.privateOpBought !== undefined && s.turn > s.flags.privateOpBought ? 0.5 : 0; }, card: function (s) {
+    var X = RW.data.privateOperator.track;
+    return {
+    title: 'Trackage rights on the failed operator\'s line',
+    body: 'The bankrupt rail company\'s bondholders also want to sell rights to run on its fast, mostly double-tracked line between Orlando and Miami. Amtrak\'s Silver Service trains could use it instead of slower freight track, and Florida is weighing whether to fund local trains on it.',
+    choices: [
+      { label: 'Buy the trackage rights', detail: '$' + Math.round(X.cost * s.costIndex) + 'M from capital. Silver Meteor and Silver Star trips get faster (riders +' + Math.round(X.ldRiders * 100) + '%). About ' + Math.round(100 * Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)))) + '% chance Florida pays for Miami to Orlando corridor trains (states +5, riders +2).' },
+      { label: 'Pass', detail: 'No effect.' }
+    ] }; },
+    effects: [
+      function (s) {
+        var X = RW.data.privateOperator.track, cost = X.cost * s.costIndex;
+        E().chargeCapital(s, cost);
+        var fl = E().rand(s) < Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)));
+        s.flags.privateOpTrack = true;
+        var sh = [{ type: 'riders', value: X.ldRiders, routes: ['silver-meteor', 'silver-star'], quarters: 999 }];
+        if (fl) s.flags.floridaCorridor = true;
+        return { shocks: sh, rel: fl ? { states: 5, riders: 2 } : { states: 1 }, note: 'Bought trackage rights between Orlando and Miami ($' + Math.round(cost) + 'M).' + (fl ? ' Florida agreed to pay for corridor trains on the line.' : ' Florida declined to fund corridor trains for now.') };
+      },
+      { note: 'Amtrak passed on the trackage rights.' }
+    ] });
+  // VIA Rail Canada is replacing its long-distance fleet: Amtrak can join the order (once)
+  card({ id: 'viaOrder', once: true, weight: function (s) { var V = RW.data.viaOrder; return s.turn >= V.fromTurn && !s.orders.some(function (o) { return o.kind === 'ldFleet' || o.kind === 'viaFleet'; }) ? V.weight : 0; }, card: function (s) {
+    var O = RW.data.orders.viaFleet;
+    return {
+    title: 'Join VIA Rail\'s long-distance car order?',
+    body: 'VIA Rail Canada is buying a new long-distance fleet and has offered to let Amtrak add cars to its order. Joining means taking VIA\'s design as it is, but the builder\'s line is already set up, so cars come sooner and a little cheaper than a design of Amtrak\'s own.',
+    choices: [
+      { label: 'Join with two tranches', detail: E().orderLabel('viaFleet', 2) + ' for about $' + Math.round(E().orderTotal('viaFleet', 2)) + 'M; first cars in ' + O.firstQ + ' quarters (Amtrak\'s own design takes 14). Authorizers −1 (a foreign design), USDOT +2.' },
+      { label: 'Join with one tranche', detail: E().orderLabel('viaFleet', 1) + ' for about $' + Math.round(E().orderTotal('viaFleet', 1)) + 'M. Same terms.' },
+      { label: 'Decline', detail: 'Amtrak keeps the option of its own design.' }
+    ] }; },
+    effects: [
+      function (s, ctx, R) { placeOrder(s, 'viaFleet', 2, R || { notes: [] }, 1, { authorizers: -1, usdot: 2 }, 'joining VIA Rail\'s order'); return {}; },
+      function (s, ctx, R) { placeOrder(s, 'viaFleet', 1, R || { notes: [] }, 1, { authorizers: -1, usdot: 2 }, 'joining VIA Rail\'s order'); return {}; },
+      { note: 'Amtrak declined to join VIA Rail\'s order.' }
+    ] });
   function buyVenture(s, share) {
     var X = RW.data.privateOperator, n = Math.round(X.cars * share), cost = n * X.pricePer * (share < 1 ? X.halfPremium : 1) * s.costIndex;
     E().chargeCapital(s, cost);
+    s.flags.privateOpBought = s.turn;
     s.pools.state.parts.push({ id: 'ventureBought', name: 'Venture cars bought from a failed private operator', units: 0, target: n, perQuarter: n, startTurn: s.turn + 1, age: X.age, avail: X.avail, avail0: X.avail });
     return { rel: share < 1 ? { states: 2 } : { states: 4, usdot: 2, authorizers: -1 }, note: 'Bought ' + n + ' Venture cars from the failed private operator for $' + Math.round(cost) + 'M. They join the state fleet next quarter.' };
   }
 
   // ---------- queueing ----------
   function queueScheduled(s) {
-    Object.keys(SCHED).forEach(function (id) {
+    // a new administration is announced before that February's grant request is drawn up
+    Object.keys(SCHED).sort(function (a, b) { return (b === 'newAdmin') - (a === 'newAdmin'); }).forEach(function (id) {
       var d = SCHED[id];
       if ((d.turns && d.turns.indexOf(s.turn) >= 0) || (d.every && s.turn > 0 && s.turn % d.every === 0 && (!d.turns || d.turns.indexOf(s.turn) < 0))) {
         var ctx = d.setup ? d.setup(s) : {};
@@ -431,7 +492,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var d = find(e.id);
     if (!d) return;
     var eff = d.effects[e.choice] || d.effects[0];
-    if (typeof eff === 'function') eff = eff(s, e.ctx || {});
+    if (typeof eff === 'function') eff = eff(s, e.ctx || {}, R);
     apply(s, eff, R);
     s.log.push(s.info.label + ': ' + e.title + ' — ' + (e.choices[e.choice] ? e.choices[e.choice].label : ''));
   }
@@ -457,7 +518,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       choices: [{ label: 'Noted', detail: 'Board confidence ' + (d >= 0 ? '+' : '') + d + '.' }] };
     // appropriations for the new year
     var m = s.meters, g = s.grants;
-    var drift = 0.0 + 0.03 * (s.flags.requestStance || 0) + 0.002 * (m.approps - 50) + (s.flags.authBump ? 0.03 : 0) + (s.flags.adminFriendly === false ? -0.04 : 0) + (s.flags.adminFriendly ? 0.02 : 0) + (s.flags.grantRisk ? -0.03 : 0);
+    var stance = s.flags.requestStance || 0;
+    var drift = 0.0 + (stance === -1 ? (s.flags.presTrend !== undefined ? s.flags.presTrend : -0.03) : 0.03 * stance) + 0.002 * (m.approps - 50) + (s.flags.authBump ? 0.03 : 0) + (s.flags.adminFriendly === false ? -0.04 : 0) + (s.flags.adminFriendly ? 0.02 : 0) + (s.flags.grantRisk ? -0.03 : 0);
     drift += (E().rand(s) - 0.5) * 0.04;
     var nec = Math.round(g.nec * (1 + drift)), nn = Math.round(g.nn * (1 + drift));
     var fy = last.fy + 1;
@@ -720,6 +782,42 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.rideAlong = { route: r.id, turn: s.turn }; s.flags.rideAlongRetry = s.turn + SPX.rideAlong.retryQ;
       R.notes.push('Members of Congress are riding the ' + r.name + ' this quarter.');
     } };
+  // lengthen NextGen Acela sets: it = { type: 'acelaLengthen', sets }
+  RW.initiatives.acelaLengthen = { name: 'Lengthen NextGen Acela sets to 12 cars', pc: RW.data.acelaLengthen.pc, group: 'Equipment',
+    describe: 'Add three cars to NextGen Acela trainsets, about a third more seats each. Sets go through the shop two at a time and are out of service that quarter. Paid as each set is converted.',
+    apply: function (s, it, R) {
+      var A = RW.data.acelaLengthen, n = Math.round(+it.sets || 0);
+      if (s.acelaConv && s.acelaConv.done < s.acelaConv.target) return;
+      if (n <= 0) return;
+      var prev = s.acelaConv ? s.acelaConv.done : 0;
+      E().chargeCapital(s, n * A.costPer * A.depositShare * s.costIndex);
+      s.acelaConv = { target: prev + n, done: prev, perQ: A.perQ, start: s.turn + A.firstQ };
+      R.notes.push('Ordered cars to lengthen ' + n + ' NextGen Acela sets to 12 cars. Conversions start ' + E().turnInfo(s.turn + A.firstQ).label + '.');
+    } };
+  // add tranches to an order still being delivered: it = { type: 'orderExtend', kind, tranches }
+  RW.initiatives.orderExtend = { name: 'Extend an open order', pc: RW.data.orderRules.pc, group: 'Equipment',
+    describe: 'Add tranches to an order that is still being delivered. Deliveries simply carry on at the same pace and price, with no new lead time.',
+    apply: function (s, it, R) {
+      var O = RW.data.orders[it.kind], rules = RW.data.orderRules;
+      var o = s.orders.filter(function (x) { return x.kind === it.kind && x.parts; }).filter(function (x) { return x.parts.some(function (p) { var pt = s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; return pt && pt.units < pt.target; }); })[0];
+      if (!O || !o) return;
+      var n = E().clamp(Math.round(+it.tranches || 1), 1, O.maxTranches || 1);
+      var lines = O.multi || [{ pool: O.pool, units: O.units }], add = 0;
+      lines.forEach(function (ln, i) { var p = o.parts[i], pt = p && s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; if (!pt) return; pt.target += ln.units * n; add += ln.units * n * O.costPer * (o.share || 1); });
+      E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare));
+      o.tranches = (o.tranches || 1) + n; o.total += add;
+      R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
+    } };
+  // formal Superliner phase-out: it = { type: 'phaseOut' }
+  RW.initiatives.phaseOut = { name: 'Announce a Superliner phase-out', pc: RW.data.phaseOut.pc, group: 'Equipment',
+    describe: 'Once new long-distance cars are on order, announce that the Superliners are being retired. For five years their breakdowns no longer count as a fleet crisis: the public and Congress know replacements are coming. Riders and authorizers are not pleased to hear the old cars will soldier on.',
+    apply: function (s, it, R) {
+      var P = RW.data.phaseOut;
+      if (s.phaseOut || !s.orders.some(function (o) { return P.needs.indexOf(o.kind) >= 0; })) return;
+      s.phaseOut = { turn: s.turn, until: s.turn + 4 * P.years };
+      bump(s, P.meters);
+      R.notes.push('Announced the Superliner phase-out. Superliner availability will not count as a fleet crisis until ' + E().turnInfo(s.phaseOut.until).label + '.');
+    } };
   // historic dome cars: it = { type: 'dome', route }
   RW.initiatives.dome = { name: 'Buy and restore historic dome cars', pc: RW.data.domes.pc, group: 'Equipment',
     describe: 'Buy surviving 1950s dome cars from private owners and museums, restore them and add them to a long-distance train. Ready in one quarter. Riders love the view; some in Congress will call it a luxury.',
@@ -766,6 +864,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.initiatives.nrFund = { name: 'Seek construction funding for a new route', pc: RW.data.newRouteRules.fund.pc, group: 'New routes',
     describe: 'Back the sponsor\'s application for a federal grant. Odds follow USDOT, appropriators and the states; offering an Amtrak share of the cost helps.',
     apply: function (s, it, R) { E().projectApply(s, it, R); } };
+  // a second Corridor ID round: it = { type: 'cidRound2' }
+  RW.initiatives.cidRound2 = { name: 'Lobby for a second Corridor ID round', pc: RW.data.newRouteRules.round2.pc, group: 'New routes',
+    describe: 'Press FRA and Congress to open a new Corridor ID round for the Connects US routes passed over in 2023. Odds follow USDOT, appropriators and authorizers. If it works, those routes join the New routes tab and a paused program restarts; if not, authorizers and USDOT cool on you.',
+    apply: function (s, it, R) { E().round2Apply(s, it, R); } };
   // executive hires: it = { type: 'hire', role }
   RW.initiatives.hire = { name: 'Hire an executive', pc: RW.data.execRules.pc, group: 'Leadership',
     describe: 'Bring in your own pick for a senior post. Effects start the quarter after the hire. Good people can be poached.',

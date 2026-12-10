@@ -30,6 +30,11 @@ RW.data.newRouteRules = {
   // federal grant odds: IIJA expired on September 30, 2026, so the base is modest (big-sky-step1)
   fund: { pc: 3, lagQ: 2, base: 0.22, usdot: 0.006, approps: 0.006, states: 0.004, shareK: 0.9, shares: [0, 0.2, 0.5], retryQ: 2, min: 0.05, max: 0.9 },
   slipChanceQ: 0.05,
+  // a second Corridor ID round: routes Amtrak proposed in Connects US that FRA did not select in December 2023
+  // ("round2" projects below) stay dormant until the player lobbies FRA and Congress into opening one.
+  // Opening a round also restarts a paused program.
+  round2: { pc: 12, lagQ: 3, base: 0.25, usdot: 0.008, approps: 0.006, authorizers: 0.008, pausedPenalty: 0.08,
+    retryQ: 4, failMeters: { authorizers: -2, usdot: -1 }, okMeters: { states: 3, authorizers: 1 }, min: 0.05, max: 0.85 },
   openMeters: { states: 2, authorizers: 1 },
   openMetersLD: { authorizers: 3, approps: 1 },
   src: ['est', 'Gate chances, ramp and meter effects are game balance. Ramp-up over about 18 months follows the pattern of recent starts such as the Borealis (2024) and the second Pennsylvanian (2026).']
@@ -128,5 +133,59 @@ RW.data.newRoutes = [
   { id: 'daily-sunset', name: 'Daily Sunset Limited', kind: 'daily', target: 'sunset-limited', rt: 1, sponsor: 'Amtrak', connects: 'Amtrak Corridor ID entry; FRA Daily Long-Distance Study',
     equip: 'none', done: ['plan', 'fund'], build: 2, capital: 300, pace: {},
     status: 'Recommended by the FRA Daily Long-Distance Service Study. Amtrak and Union Pacific have settled their Sunset Limited dispute; daily service needs UP\'s agreement and cars from Amtrak\'s own fleet.',
-    src: ['ld-study', 'est'], note: 'Host-improvement cost is an estimate.' }
+    src: ['ld-study', 'est'], note: 'Host-improvement cost is an estimate.' },
+
+  // ---- Connects US routes FRA did not select for Corridor ID (December 2023). Dormant until a second round opens.
+  { id: 'la-vegas', name: 'Los Angeles to Las Vegas', kind: 'new', round2: true, sponsor: 'Nevada and California', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 12, capital: 1200, planCost: 6, pace: { plan: 0.03, host: 0.01, fund: 0.01 },
+    route: { id: 'la-vegas', name: 'Desert Wind', line: 'SS', sponsor: 'Nevada and California', hosts: { UP: 0.75, BNSF: 0.1, COMM: 0.15 }, miles: 330, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 6, riders25: 300000, otp26: [72, 72] },
+    status: 'Connects US proposed two daily round trips on Union Pacific\'s line through Cajon Pass and Barstow. Corridor ID selected only the separate Brightline West high-speed line, so this conventional service has no sponsor plan.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Route-miles, riders and capital are estimates. Amtrak\'s Desert Wind ran this way until 1997.' },
+
+  { id: 'la-phx', name: 'Los Angeles to Phoenix', kind: 'new', round2: true, sponsor: 'Arizona and California', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 12, capital: 1000, planCost: 5, pace: { plan: 0.02, host: 0.01, fund: 0.01 },
+    route: { id: 'la-phx', name: 'Los Angeles to Phoenix', line: 'SS', sponsor: 'Arizona and California', hosts: { UP: 0.85, COMM: 0.15 }, miles: 400, rt: 1, rt0: 1, pools: ['amfleet1', 'dieselLoco'], cars: 6, riders25: 150000, otp26: [72, 72] },
+    status: 'Connects US proposed one daytime round trip. Corridor ID took Phoenix to Tucson but not the Los Angeles link; today only the Sunset Limited stops near Phoenix, at Maricopa.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Route-miles, riders and capital are estimates.' },
+
+  { id: 'tx-i35', name: 'San Antonio to Dallas and Fort Worth via Austin', kind: 'new', round2: true, sponsor: 'Texas', connects: 'Connects US new route (Texas Triangle); not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 10, capital: 700, planCost: 5, pace: { plan: 0.02, host: 0.01, fund: 0.005 },
+    route: { id: 'tx-i35', name: 'I-35 corridor', line: 'SS', sponsor: 'Texas', hosts: { UP: 0.9, COMM: 0.1 }, miles: 300, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 350000, otp26: [72, 72] },
+    status: 'Connects US proposed two round trips on top of the Texas Eagle. Corridor ID took Houston to Dallas and Houston to San Antonio, but not this leg of the triangle.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Riders and capital are estimates. Union Pacific\'s line is busy with freight.' },
+
+  { id: 'rockford', name: 'Chicago to Rockford', kind: 'new', round2: true, sponsor: 'Illinois', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 8, capital: 300, planCost: 3, pace: { plan: 0.05, host: 0.03, fund: 0.03 },
+    route: { id: 'rockford', name: 'Rockford', line: 'SS', sponsor: 'Illinois', hosts: { COMM: 0.5, UP: 0.5 }, miles: 90, rt: 2, rt0: 2, pools: ['state'], cars: 4, riders25: 150000, otp26: [80, 80] },
+    status: 'Illinois\'s 2019 capital plan set money aside for Rockford service, but the project stalled and was not entered in Corridor ID.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Hosts, riders and capital are estimates; the game treats the 2019 money as no longer available.' },
+
+  { id: 'chi-cin', name: 'Chicago to Cincinnati via Indianapolis', kind: 'new', round2: true, sponsor: 'Indiana and Ohio', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 12, capital: 1100, planCost: 5, pace: { plan: 0.03, host: 0.015, fund: 0.01 },
+    route: { id: 'chi-cin', name: 'Chicago to Cincinnati', line: 'SS', sponsor: 'Indiana and Ohio', hosts: { CSX: 0.7, NS: 0.15, COMM: 0.15 }, miles: 300, rt: 4, rt0: 4, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 400000, otp26: [75, 75] },
+    status: 'Connects US proposed four round trips. Corridor ID took Chicago to Indianapolis but not the run on to Cincinnati, which today sees only the Cardinal in the middle of the night.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Riders and capital are estimates.' },
+
+  { id: 'nh-capitol', name: 'Boston to Concord via Manchester', kind: 'new', round2: true, sponsor: 'New Hampshire', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 8, capital: 400, planCost: 3, pace: { plan: 0.03, host: 0.02, fund: 0.005 },
+    route: { id: 'nh-capitol', name: 'New Hampshire Capitol Corridor', line: 'SS', sponsor: 'New Hampshire', hosts: { COMM: 0.35, CSX: 0.65 }, miles: 73, rt: 5, rt0: 5, pools: ['amfleet1', 'dieselLoco'], cars: 4, riders25: 250000, otp26: [82, 82] },
+    status: 'Connects US proposed five round trips. New Hampshire studied the line, but state leaders have not backed it and no one applied to Corridor ID.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Riders and capital are estimates. The line runs over the MBTA Lowell Line and the former Pan Am route that CSX bought in 2022.' },
+
+  { id: 'allentown', name: 'New York to Allentown', kind: 'new', round2: true, hostName: 'Norfolk Southern and NJ Transit', sponsor: 'Pennsylvania and New Jersey', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 10, capital: 600, planCost: 4, pace: { plan: 0.03, host: 0.015, fund: 0.01 },
+    route: { id: 'allentown', name: 'Lehigh Valley', line: 'SS', sponsor: 'Pennsylvania and New Jersey', hosts: { NS: 0.45, COMM: 0.55 }, miles: 90, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 250000, otp26: [80, 80] },
+    status: 'Connects US proposed two round trips. Scranton and Reading are in Corridor ID but Allentown is not. It needs Norfolk Southern\'s line and NJ Transit\'s Raritan Valley Line.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Riders and capital are estimates.' },
+
+  { id: 'pgh-cle', name: 'Pennsylvanian to Cleveland', kind: 'extend', round2: true, target: 'pennsylvanian', sponsor: 'Ohio and Pennsylvania', connects: 'Connects US new route; not selected for Corridor ID',
+    addMiles: 135, riderGain: 0.15, equip: 'sponsor', done: [], build: 6, capital: 250, planCost: 3, pace: { plan: 0.03, host: 0.02, fund: 0.01 },
+    status: 'Connects US proposed running a Pennsylvanian through to Cleveland over Norfolk Southern. Corridor ID took a separate Chicago to Pittsburgh corridor via Columbus, but not this link.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Rider gain and capital are estimates.' },
+
+  { id: 'atl-mgm', name: 'Atlanta to Montgomery', kind: 'new', round2: true, sponsor: 'Georgia and Alabama', connects: 'Connects US new route; not selected for Corridor ID',
+    equip: 'sponsor', done: [], build: 12, capital: 800, planCost: 4, pace: { plan: 0.02, host: 0.01, fund: 0.005 },
+    route: { id: 'atl-mgm', name: 'Atlanta to Montgomery', line: 'SS', sponsor: 'Georgia and Alabama', hosts: { CSX: 0.9, NS: 0.1 }, miles: 175, rt: 3, rt0: 3, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 200000, otp26: [76, 76] },
+    status: 'Connects US proposed three round trips. Neither state entered it in Corridor ID; Montgomery has had no passenger trains since 1995.',
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Hosts, riders and capital are estimates.' }
 ];

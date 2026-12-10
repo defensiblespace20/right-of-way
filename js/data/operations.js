@@ -49,6 +49,12 @@ RW.data.orders = {
                     {"pool": "vlSupport", "part": {"id": "ldNewSupport", "name": "New long-distance diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
                   "costPer": 5, "firstQ": 14, "perQ": 6,
                   "describe": "A new design to replace Superliner and Amfleet II cars, with the diners and baggage cars to make up whole trains. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."},
+  "viaFleet":    {"name": "Long-distance cars on VIA Rail's order", "own": true, "tranche": "60 coaches, 30 sleepers and 30 diners and baggage cars", "maxTranches": 2, "multi": [
+                    {"pool": "amfleet2", "part": {"id": "viaCoach", "name": "VIA-design long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6, "word": "coaches"},
+                    {"pool": "vlSleeper", "part": {"id": "viaSleeper", "name": "VIA-design long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3, "word": "sleepers"},
+                    {"pool": "vlSupport", "part": {"id": "viaSupport", "name": "VIA-design diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
+                  "costPer": 4.5, "firstQ": 10, "perQ": 6,
+                  "describe": "Cars added to VIA Rail Canada's long-distance order, built to VIA's design."},
   "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
                   "describe": "More single-level diners and baggage cars on the Viewliner II design, so trains switching off Superliners have full support cars. Built on the existing line, so faster than the new long-distance design."},
   "ldSleeper":   {"name": "Viewliner sleepers", "tranche": "15 cars", "unitWord": "sleepers", "maxTranches": 5, "pool": "vlSleeper", "part": {"id": "vlSleeperNew", "name": "Added Viewliner sleepers", "avail": 0.92}, "units": 15, "costPer": 6, "firstQ": 10, "perQ": 2,
@@ -99,7 +105,21 @@ RW.data.domes = {"pc": 2, "lagQ": 1, "stock": 12, "perRoute": 4, "costPer": 4, "
 // A private intercity operator fails and its single-level cars come up for sale (a rare event). Amtrak can buy
 // them for the state-owned corridor fleet at a discount to new cars.
 RW.data.privateOperator = {"weight": 0.015, "fromTurn": 4, "cars": 40, "age": 6, "avail": 0.9, "pricePer": 2.0, "halfPremium": 1.1,
+  "track": {"cost": 60, "ldRiders": 0.05, "flChance": 0.45, "flSlope": 0.01},
   "src": ["est", "Siemens builds Venture cars for both private operators and the state-owned Midwest and California fleets. The price, fleet size and odds of a failure are game estimates."]};
+
+// Lengthen NextGen Acela sets from 9 to 12 cars (the Avelia Liberty design allows it). Sets go through the shop
+// a few at a time, out of service that quarter; a 12-car set seats about a third more.
+RW.data.acelaLengthen = {"pc": 3, "costPer": 15, "seats": 515, "perQ": 2, "firstQ": 4, "depositShare": 0.1,
+  "src": ["est", "Amtrak and Alstom have said the NextGen Acela trainsets can be lengthened to 12 cars. The conversion cost and pace are game estimates."]};
+// Announce a formal Superliner phase-out once replacement long-distance cars are on order: for the phase-out years
+// low Superliner availability no longer counts as a fleet crisis (the public knows the cars are going), at a cost
+// in goodwill.
+RW.data.phaseOut = {"pc": 3, "years": 5, "pools": ["slCoach", "slSleeper", "slSupport"], "needs": ["ldFleet", "viaFleet"], "meters": {"riders": -3, "authorizers": -2}};
+
+// VIA Rail Canada's long-distance fleet order, which Amtrak may join once (a random event)
+RW.data.viaOrder = {"weight": 0.03, "fromTurn": 4,
+  "src": ["est", "VIA Rail Canada is replacing its long-distance fleet. Whether Amtrak could join the order, and on what terms, is a game assumption."]};
 
 RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2},
   // each extra tranche speeds deliveries by half (a second shift on the line), up to twice the one-tranche rate
@@ -109,8 +129,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
   "followOnQ": 4,
   // paying a builder to add a production line: deliveries on that line run faster from lagQ quarters on (est)
   "lines": {
-    "siemensCorridor": {"name": "Siemens Sacramento car line (Airo, Venture, ACS-64)", "kinds": ["airoOption", "stateCars", "acs64Option"], "parts": ["airoNec", "airoCascades"], "cost": 180, "pc": 3, "lagQ": 4, "mult": 1.5},
-    "siemensLoco": {"name": "Siemens Charger locomotive line", "kinds": ["alc42Option"], "parts": ["alc42"], "cost": 90, "pc": 3, "lagQ": 3, "mult": 1.5},
+    "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
     "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
     "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
   },

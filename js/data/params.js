@@ -23,7 +23,7 @@ RW.data.params = {
   "capacityHeadroom": {"acela": 1.06, "NEC": 1.08, "SS": 1.3, "LD": 1.12},   // seats in the peak quarter over that quarter's average demand at FY26 levels
   "demandCv": {"NEC": 0.3, "SS": 0.25, "LD": 0.3},                         // day-to-day and train-to-train variation in demand; drives sell-outs
   "scarcityYieldMax": 0.06,
-  "fareMin": -20, "fareMax": 20,                  // route fare lever, percent against the baseline fare path
+  "fareMin": -20, "fareMax": 30,                  // route fare lever, percent against the baseline fare path
   "demandNoiseSd": {"NEC": 0.03, "SS": 0.04, "LD": 0.05, "sleeper": 0.06},       // quarter-to-quarter luck in demand by route
   "forecastErrorSd": {"NEC": 0.03, "SS": 0.04, "LD": 0.05, "sleeper": 0.07},     // planning department's error on next quarter's demand
   "delayMix": {                                   // share of lateness by cause when the route has freight hosts

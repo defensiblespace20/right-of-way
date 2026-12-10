@@ -20,6 +20,10 @@
   function live(r) { return r.active && !r.suspended; }
   function load(seg) { return seg && seg.cap > 0 ? seg.demand / seg.cap : null; }
 
+  // move a fare by a step without pulling a fare the player set outside the assist's range back into it
+  function fareMove(cur, d, lo, hi) { cur = +cur || 0; if (d > 0) return Math.min(cur + d, Math.max(hi, cur)); if (d < 0) return Math.max(cur + d, Math.min(lo, cur)); return cur; }
+  // load targets for the inventory assist (percent): add a car above the target, drop one below target - 10
+  function target(lv, k) { var t = lv.loadTarget || {}; return (k === 'sleepers' ? +t.sleeper || 75 : +t.seat || 75) / 100; }
   // fare step from a load: bigger moves when far from the sweet spot
   function fareStep(l) { return l === null ? 0 : l > 0.95 ? 5 : l > 0.85 ? 3 : l < 0.4 ? -5 : l < 0.5 ? -3 : 0; }
 
@@ -72,8 +76,11 @@
       var ok = d > 0 ? tryAdd(s, lv, m.r.id, function () { x[m.k] = v + d; }, function () { x[m.k] = v; }) : (x[m.k] = v + d, true);
       if (ok && net(m.r.id) <= before + 0.05) x[m.k] = v;
     }
-    moves.filter(function (m) { return m.l < INV.shed; }).sort(function (a, b) { return a.l - b.l; }).forEach(function (m) { step(m, -1); });
-    moves.filter(function (m) { return m.l > INV.add; }).sort(function (a, b) { return b.l - a.l; }).forEach(function (m) { step(m, 1); });
+    var custom = !!lv.loadTarget;
+    function addAt(m) { return custom ? target(lv, m.k) : INV.add; }
+    function shedAt(m) { return custom ? target(lv, m.k) - 0.10 : INV.shed; }
+    moves.filter(function (m) { return m.l < shedAt(m); }).sort(function (a, b) { return a.l - b.l; }).forEach(function (m) { step(m, -1); });
+    moves.filter(function (m) { return m.l > addAt(m); }).sort(function (a, b) { return b.l - a.l; }).forEach(function (m) { step(m, 1); });
   }
 
   function yieldMgmt(s, lv, base) {
@@ -83,9 +90,9 @@
       if (!live(r)) return;
       var x = lv.routes[r.id], f = fc[r.id]; if (!f || !f.cap) return;
       if (r.line === 'LD') {
-        if (!mine(lv, 'fare:' + r.id)) x.fare = E.clamp(x.fare + fareStep(load(f.seg.coach)), -10, 15);
-        if (r.sleepers0 > 0 && f.seg.sleeper && !mine(lv, 'slFare:' + r.id)) x.slFare = E.clamp((x.slFare || 0) + fareStep(load(f.seg.sleeper)), Math.max(-15, D.sleeper.fareMin), Math.min(30, D.sleeper.fareMax));
-      } else if (!mine(lv, 'fare:' + r.id)) x.fare = E.clamp(x.fare + fareStep(f.demand / f.cap), Math.max(-10, P.fareMin), Math.min(15, P.fareMax));
+        if (!mine(lv, 'fare:' + r.id)) x.fare = fareMove(x.fare, fareStep(load(f.seg.coach)), -10, 20);
+        if (r.sleepers0 > 0 && f.seg.sleeper && !mine(lv, 'slFare:' + r.id)) x.slFare = fareMove(x.slFare, fareStep(load(f.seg.sleeper)), Math.max(-15, D.sleeper.fareMin), Math.min(30, D.sleeper.fareMax));
+      } else if (!mine(lv, 'fare:' + r.id)) x.fare = fareMove(x.fare, fareStep(f.demand / f.cap), Math.max(-10, P.fareMin), Math.min(20, P.fareMax));
     });
   }
 

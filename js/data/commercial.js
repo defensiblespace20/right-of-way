@@ -97,7 +97,7 @@ RW.data.capacity = {
   "stateCofund": 0.5,              // share the state pays on its own routes when relations are 45 or better
   "stbWonBonus": 0.10, "stbPendingPenalty": 0.15, "mergerBonus": 0.10,
   "studyCost": 1.0, "retryWaitQ": 2, "failMeter": -3,
-  "pc": 4,
+  "pc": 2,
   "src": {
     "freightCostPerMile": ["gulf-coast-crisi", "$178.4M of corridor work for two daily Mobile trains over about 145 miles of CSX: about $0.6M a mile per round trip. Colorado's 2026 BNSF term sheet prices three Denver to Fort Collins round trips at about $330M (front-range-bnsf), about $1.7M a mile per round trip on a denser line. Long routes need sidings only on congested pieces, hence the lower rate beyond 150 miles (est)"],
     "chance": ["est", "Ordering follows host delay records (fra-fy26q2) and recent deals: CPKC agreed Borealis quickly; UP and CSX fought Gulf Coast and Sunset cases"],

@@ -316,6 +316,30 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   sd.projects['daily-cardinal'].gates.host = true;
   for (var t2 = 0; t2 < 4; t2++) { var lv2 = E.clone(sd.levers); sd.inbox.forEach(function (e) { e.choice = 0; }); sd = E.resolveTurn(sd, lv2); }
   check('The daily Cardinal runs daily once open', sd.projects['daily-cardinal'].open && route(sd, 'cardinal').rt === 1 && E.validateLevers(sd, E.clone(sd.levers)).filter(function (e) { return e.indexOf('Decide') !== 0; }).length === 0);
+  // a second Corridor ID round: passed-over Connects US routes wait for it, then use the same gates
+  var r2d = RW.data.newRoutes.filter(function (pj) { return pj.round2; });
+  check('Passed-over routes start dormant and cannot be planned', r2d.length >= 8 && r2d.every(function (pj) { return s0.projects[pj.id].dormant && E.projectBlocked(s0, pj, 'plan'); }));
+  var rz = run(8, null, 'r2a').s;
+  check('Without lobbying, passed-over routes stay dormant', r2d.every(function (pj) { return rz.projects[pj.id].dormant && !rz.projects[pj.id].gates.plan; }));
+  var rq = run(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'cidRound2' }); }, 'r2b').s;
+  check('Lobbying for a second round waits for an answer', rq.corridor.round2.pending && !rq.corridor.round2.open);
+  var sm = E.newGame('r2c'); sm.meters.usdot = 80; sm.meters.approps = 80; sm.meters.authorizers = 80; var cHi = E.round2Chance(sm);
+  sm.meters.usdot = 30; sm.meters.approps = 30; sm.meters.authorizers = 30;
+  check('Better relations raise second-round odds', cHi > E.round2Chance(sm) + 0.2, E.round2Chance(sm).toFixed(2) + ' to ' + cHi.toFixed(2));
+  var so = E.newGame('r2d'); so.corridor.round2.pending = { resolveTurn: 1, chance: 1 };
+  var lvo = E.clone(so.levers); so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, lvo);
+  check('A successful round wakes the passed-over routes and restarts the program', so.corridor.round2.open && !so.corridor.paused && r2d.every(function (pj) { return !so.projects[pj.id].dormant; }) && !E.projectBlocked(so, E.projectDef('allentown'), 'plan'));
+  var sf = E.newGame('r2e'); sf.corridor.round2.pending = { resolveTurn: 1, chance: 0 }; var au = sf.meters.authorizers;
+  var lvf = E.clone(sf.levers); sf.inbox.forEach(function (e) { e.choice = 0; }); sf = E.resolveTurn(sf, lvf);
+  check('A refusal makes you wait and costs with authorizers', !sf.corridor.round2.open && E.round2Blocked(sf) && sf.corridor.round2.retry > sf.turn && sf.meters.authorizers < au + 3);
+  // once open, a passed-over route goes through plan, host and funding like any other
+  so.projects['allentown'].gates = { plan: true, host: true, fund: true };
+  for (var t3 = 0; t3 < 14 && !so.over; t3++) { var lv3 = E.clone(so.levers); so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, lv3); }
+  check('A passed-over route opens through the usual gates', so.projects.allentown.open && route(so, 'allentown').active, 'opened ' + so.projects.allentown.openedTurn);
+  // a save from before the second round gains the new projects (marked unusable, as no route object exists)
+  var old = E.newGame('r2f'); RW.data.newRoutes.filter(function (pj) { return pj.round2; }).forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.round2;
+  old.routes = old.routes.filter(function (r) { return r.id !== 'la-vegas'; }); E.ensureProjects(old);
+  check('Old saves gain second-round projects safely', old.corridor.round2 && old.projects['la-vegas'].na && old.projects['allentown'].dormant);
 })();
 
 // equipment orders in tranches, and keeping old equipment
@@ -483,6 +507,49 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Suspending charters lifts long-distance OTP a little', ld(c1) > ld(c0), ld(c0).toFixed(2) + ' -> ' + ld(c1).toFixed(2));
   check('Suspending charters costs revenue and goodwill', c1.meters.authorizers < c0.meters.authorizers && E.specialsMoney(c1, { charter: 'suspended' }, 0).rev < E.specialsMoney(c0, { charter: 'standard' }, 0).rev);
   check('The national parks partnership is an initiative', !!RW.initiatives.prog_parks);
+})();
+
+// feedback round 2
+(function () {
+  function step(s, its, tweak) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); if (tweak) tweak(lv); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  // yield assist leaves a +20% fare alone when trains are full
+  var g = E.newGame('y2', { assists: { yield: 1 } }); var lv = E.clone(g.levers); lv.routes.acela.fare = 20; g.levers = lv;
+  var lv2 = E.clone(g.levers); RW.assists.apply(g, lv2);
+  check('The yield assist does not pull a higher fare back to +15%', lv2.routes.acela.fare >= 15 && (lv2.routes.acela.fare >= 20 || E.forecast(g, lv2).acela.demand / E.forecast(g, lv2).acela.cap < 0.85), 'Acela fare ' + lv2.routes.acela.fare);
+  // load targets: a high sleeper target stops the assist dropping sleepers
+  var a = E.newGame('lt', { assists: { inventory: 1 } }), la = E.clone(a.levers), lb = E.clone(a.levers); la.loadTarget = { seat: 75, sleeper: 95 }; lb.loadTarget = { seat: 75, sleeper: 55 };
+  RW.assists.apply(a, la); RW.assists.apply(a, lb);
+  var sl = function (l) { return E.sum(a.routes.filter(function (r) { return r.line === 'LD'; }), function (r) { return +l.routes[r.id].sleepers || 0; }); };
+  check('A lower sleeper load target keeps more sleepers on', sl(lb) > sl(la), sl(la) + ' vs ' + sl(lb));
+  // order extension
+  var o = step(E.newGame('ox'), [{ type: 'order', kind: 'alc42Option', tranches: 1 }]);
+  var tgt0 = o.pools.dieselLoco.parts.filter(function (p) { return p.orderKind === 'alc42Option'; })[0].target;
+  o = step(o, [{ type: 'orderExtend', kind: 'alc42Option', tranches: 2 }]);
+  check('Extending an order adds to it without a new order', o.pools.dieselLoco.parts.filter(function (p) { return p.orderKind === 'alc42Option'; })[0].target === tgt0 + 50 && o.orders.filter(function (x) { return x.kind === 'alc42Option'; }).length === 1);
+  // Acela lengthening
+  var ac = step(E.newGame('al'), [{ type: 'acelaLengthen', sets: 4 }]);
+  var seats0 = ac.pools.acela2.seats;
+  for (var i = 0; i < 6; i++) ac = step(ac);
+  var long = ac.pools.acela2.parts.filter(function (p) { return p.id === 'nextgen12'; })[0];
+  check('Lengthened Acela sets carry more seats', long && long.units === 4 && ac.acelaConv.done === 4, long ? long.units + ' sets' : 'none');
+  // phase-out needs an order and keeps Superliners out of the crisis test
+  var p0 = step(E.newGame('po2'), [{ type: 'phaseOut' }]);
+  check('A phase-out needs new long-distance cars on order', !p0.phaseOut);
+  var p1 = step(step(E.newGame('po2'), [{ type: 'order', kind: 'ldFleet', tranches: 1 }]), [{ type: 'phaseOut' }]);
+  check('Then Superliners leave the fleet crisis test', !!p1.phaseOut && E.phasedOut(p1, 'slCoach'));
+  // President's request varies
+  var reqs = {}; for (var k = 0; k < 30; k++) { var s = E.newGame('pr' + k); var c = s.inbox.filter(function (e) { return e.id === 'grantRequest'; })[0]; if (c) reqs[c.ctx.pres < 0 ? 'cut' : 'up'] = 1; }
+  check('Before 2029 the President asks for a cut', reqs.cut && !reqs.up);
+  // marketing kept running renews itself
+  var m = step(E.newGame('mk'), [{ type: 'prog_adLeisure' }], function (l) { l.programKeep = { adLeisure: true }; });
+  for (var q = 0; q < 8; q++) m = step(m);
+  check('A program kept running renews itself', m.programs.filter(function (pg) { return pg.id === 'adLeisure'; }).length >= 2);
+  // VIA order event places an order
+  var v = E.newGame('via'); v.inbox = [RW.events.make(v, 'viaOrder')]; v.inbox[0].choice = 0; v = E.resolveTurn(v, E.clone(v.levers));
+  check('Joining VIA Rail\'s order places a long-distance car order', v.orders.some(function (x) { return x.kind === 'viaFleet'; }));
+  // ADA tiers
+  var d1 = E.newGame('ada'); d1.ada = 96; var c1 = RW.events.make(d1, 'adaDeadline');
+  check('Missing the ADA goal narrowly is not punished like missing it badly', /substantially/.test(c1.body));
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

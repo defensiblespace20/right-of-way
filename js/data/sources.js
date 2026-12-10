@@ -4,6 +4,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.sources = {
   "connects-us": {"title": "Amtrak Connects US: full report (2021)", "url": "https://media.amtrak.com/?p=7232", "accessed": "2026-12-08"},
+  "connects-vision": {"title": "Amtrak Connects US: 2021 Corridor Vision (route-by-route tables)", "url": "https://assets.amtrakconnectsus.com/uploads/2021/06/Amtrak-2021-Corridor-Vision_2021-06-01_web-HR-maps-2.pdf", "accessed": "2026-12-10"},
+  "cid-pipeline": {"title": "FRA: Corridor ID Project Pipeline Report (2024), list of the 69 corridors selected in December 2023", "url": "https://railroads.fra.dot.gov/sites/fra.dot.gov/files/2024-04/FY2024%20Corridor%20Identification%20%26%20Development%20Project%20Pipeline%20Report.pdf", "accessed": "2026-12-10"},
   "t4a-cid-pause": {"title": "FRA Corridor ID obligation status report (March 31, 2026) and coverage of the 2026 program pause", "url": "https://railroads.dot.gov/elibrary/fras-corridor-id-obligation-status-report", "accessed": "2026-12-08"},
   "big-sky-step1": {"title": "Mass Transit (Jamestown Sun): Big Sky Passenger Rail Authority completes first phase of Corridor ID (Oct. 29, 2026)", "url": "https://www.masstransitmag.com/rail/news/55415189/nd-big-sky-passenger-rail-authority-completes-first-phase-of-corridor-id-for-big-sky-north-coast-corridor", "accessed": "2026-12-08"},
   "nrv-vt": {"title": "Virginia Tech News: New River Valley breaks ground on passenger rail (May 2025)", "url": "https://news.vt.edu/articles/2025/05/groundbreaking-passenger-rail.html", "accessed": "2026-12-08"},
