@@ -25,7 +25,7 @@
   function savePrefs(x) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(x)); } catch (e) { } }
   function save() { assistRun(); try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
   function load() {
-    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; E.ensureSlotGroups(state); state.assists = state.assists || {}; state.assistsUsed = state.assistsUsed || {}; return true; } } catch (e) { }
+    try { var x = JSON.parse(localStorage.getItem(SAVE_KEY)); if (x && x.state && x.state.version === 5) { state = x.state; lv = x.lv; E.ensureSlotGroups(state); E.necEnsure(state); E.necLevers(state, lv); state.assists = state.assists || {}; state.assistsUsed = state.assistsUsed || {}; return true; } } catch (e) { }
     return false;
   }
   function randomSeed() { return String(Math.floor(Math.random() * 900000) + 100000); }
@@ -56,12 +56,12 @@
     out += '<div class="startopt"><button' + (has ? '' : ' class="primary"') + ' id="st-random">New game</button><span class="small muted">A random seed.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
     out += '<div class="startopt"><span class="seedrow"><input id="st-seed" type="text" placeholder="Seed, e.g. 482913" aria-label="Seed"> <button id="st-seeded">New game with this seed</button></span><span class="small muted">The same seed replays the same events and luck, so games can be shared and compared.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
     var pf = prefs();
-    out += '<div class="startopt gameopts"><div><strong>Options for a new game</strong> <span class="small muted">Saved for next time. Assists can also be switched on or off during a game, on the Timetable and Fleet tabs.</span></div>';
+    out += '<div class="startopt gameopts"><div><strong>Options for a new game</strong> <span class="small muted">Saved for next time. Assists can also be switched on or off during a game, on the National timetable and Fleet tabs.</span></div>';
     out += '<div class="optrow"><span>Difficulty</span>' + Object.keys(D.difficulty).map(function (k) { return '<label title="' + esc(D.difficulty[k].describe) + '"><input type="radio" name="st-diff" value="' + k + '"' + (pf.difficulty === k ? ' checked' : '') + '> ' + D.difficulty[k].name + '</label>'; }).join('') + '</div>';
     out += '<div class="small muted" id="st-diffdesc">' + esc((D.difficulty[pf.difficulty] || D.difficulty.standard).describe) + '</div>';
     out += '<div class="optrow"><span>Length</span><label title="Five years, then the board decides on your contract"><input type="radio" name="st-len" value="term"' + (pf.endless ? '' : ' checked') + '> One term (20 quarters)</label><label title="No contract review: play until the board fires you, Congress takes over, or you retire"><input type="radio" name="st-len" value="endless"' + (pf.endless ? ' checked' : '') + '> Endless</label></div>';
     out += '<div class="optrow"><span>Assists</span>' + A.list.map(function (a) { return '<label title="' + esc(a.describe) + '"><input type="checkbox" data-stassist="' + a.id + '"' + (pf.assists[a.id] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div></div>';
-    out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Thirteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
+    out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Sixteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
     out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
     out += '<div class="startopt"><button id="st-contact">Contact us</button><span class="small muted">Send comments, bug reports or corrections to the developer.</span></div>';
     out += '</div><div id="st-contactbox" hidden><h2>Contact us</h2>' + contactForm('sc') + '</div><div id="st-faqbox" hidden><h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div></div>';
@@ -137,7 +137,7 @@
   var VIEWS = {};
   VIEWS.guide = function () {
     var out = '<h2>How to play</h2>' + D.quickStart.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Thirteen short steps through the tabs. You can leave it at any point.</span></p>';
+    out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Sixteen short steps through the tabs. You can leave it at any point.</span></p>';
     out += '<h2>Frequently asked questions</h2><div class="faq">' + D.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('') + '</div>';
     return out;
   };
@@ -187,7 +187,7 @@
       out += '<h2>Your first quarter</h2><p>FY26 closed with a record 37.1 million trips and an adjusted operating loss of $492.7 million. The board\'s FY27 plan asks for ' + (s.plan.riders / 1e6).toFixed(1) + 'M riders, a result of ' + M(s.plan.result) + ' and ' + s.plan.otp + '% customer OTP.</p>';
       out += '<p>Federal money: $' + s.grants.nec + 'M a year for the NEC and $' + s.grants.nn + 'M for the National Network under the continuing resolution. IIJA\'s $4.4 billion a year of advance capital money ended with FY26; about ' + M(s.money.iija) + ' of it is left. Capital spending was $5.5 billion in FY25.</p>';
       out += '<p>Set your levers in the tabs above, decide the inbox, then end the quarter. Every result will show what pushed it.</p>';
-      out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Thirteen short steps through the tabs. The How to play tab has the tour and answers to common questions.</span></p>';
+      out += '<p><button class="primary" data-tour-start="1">Take the guided tour</button> <span class="small muted">Sixteen short steps through the tabs. The How to play tab has the tour and answers to common questions.</span></p>';
     } else {
       out += '<h2>' + h.label + ' results <span class="muted small">' + h.months + '</span></h2>';
       out += '<div class="card"><table><tr><th>Measure</th><th>Result</th><th>Plan</th><th>Gap</th></tr>';
@@ -284,7 +284,7 @@
     var s = state; if (!A.any(s) || s.over) return '';
     var ch = A.changes(s, lv), n = {}; ch.forEach(function (c) { n[c.assist] = (n[c.assist] || 0) + 1; });
     var parts = A.list.filter(function (a) { return n[a.id]; }).map(function (a) { return n[a.id] + ' ' + a.short; });
-    return '<div class="assistbrief">Assists are on. This quarter they set ' + (parts.length ? parts.join(', ') : 'nothing new') + '. <button class="ghost small" data-goto="network">Review them on the Timetable</button></div>';
+    return '<div class="assistbrief">Assists are on. This quarter they set ' + (parts.length ? parts.join(', ') : 'nothing new') + '. <button class="ghost small" data-goto="network">Review them on the National timetable</button></div>';
   }
   var assistOpen = null, assistGroupOpen = {};
 
@@ -295,11 +295,19 @@
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
     var CH = D.specials.charter.levels, chk = lv.charter || D.specials.charter['default'], chM = E.specialsMoney({ excursions: {}, nightSleeper: null, fareIndex: state.fareIndex, costIndex: state.costIndex, turn: state.turn }, lv, 0);
     out += '<h2>Charter and private-car program</h2><p class="muted">Charter trains and privately owned cars carried on long-distance trains. Set the rates, or suspend the program.</p><p><select data-charter="1">' + Object.keys(CH).map(function (k) { return '<option value="' + k + '"' + (chk === k ? ' selected' : '') + '>' + CH[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(CH[chk].describe) + ' About $' + chM.rev.toFixed(1) + 'M a quarter in revenue against $' + chM.cost.toFixed(1) + 'M in costs' + (CH[chk].otp ? '; long-distance OTP ' + CH[chk].otp + ' point' : '') + '.</span></p>';
-    out += '<h2>Timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Acela and the Northeast Regional run on the same track, so they share one NEC ceiling, shown as trips in use over the ceiling: you can shift trips between them freely, and one deal raises the ceiling for both. Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: Acela −0.4, Northeast Regional −0.6, state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
+    out += '<h2>National timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
     out += poolBanner() + spareCard();
+    out += '<p class="small">Routes marked <strong>NEC</strong> also run on the Northeast Corridor. This table sets their round trips, cars, fares and service, and "Max" is the ceiling off the corridor. Where each one starts or ends on the NEC, and the corridor slots it takes, are set on the NEC timetable, along with Acela and the Northeast Regional. <button class="ghost small" data-goto="nec">Open the NEC timetable</button></p>';
+    out += timetableTable(s, ['SS', 'LD'], fc);
+    out += viewLdEquipment();
+    return out;
+  };
+
+  function timetableTable(s, lines, fc) {
+    var out = '';
     var PC = E.poolCheck(s, lv);
     out += '<div class="card"><table><tr><th>Route</th><th>Round trips</th><th>Max</th><th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th><th class="fc">Forecast riders</th><th class="fc">Season</th><th class="fc">Load</th><th class="fc">Turned away</th><th>Riders (last qtr)</th><th>OTP</th><th>Result</th></tr>';
-    ['NEC', 'SS', 'LD'].forEach(function (line) {
+    lines.forEach(function (line) {
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="30" data-linefare="' + line + '"' + lock('yield') + ' placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
       s.routes.filter(function (r) { return r.line === line && (r.active || (s.restoreAt !== null && r.restorable)); }).forEach(function (r) {
         var x = lv.routes[r.id], q = r.q;
@@ -309,15 +317,23 @@
         var seas = r.season ? r.season[s.info.fq - 1] * 4 - 1 : 0;
         var peakQ = r.season ? r.season.indexOf(Math.max.apply(null, r.season)) : -1;
         var fixedCars = r.pools[0] === 'acela' || r.pools[0] === 'airo';
-        out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span>' + (r.active ? '' : ' <span class="muted small">(starts soon)</span>') + '</td>';
+        var bd = r.line !== 'NEC' && E.branchDef(r.id), necTag = '';
+        if (bd && lv.nec) {
+          var alT = lv.nec.alloc[r.id] || {}, endTxt = Object.keys(bd.opts).filter(function (k) { return alT[k] > 0; }).map(function (k) { return alT[k] + ' to ' + bd.opts[k].name; }).join(', ');
+          necTag = ' <button class="ghost small necflag" data-goto="nec" title="This train also runs on the Northeast Corridor. Round trips, cars, fares and service are set here; where it starts or ends on the NEC, and the NEC slots it uses, are set on the NEC timetable. On the NEC now: ' + esc(endTxt) + '.">NEC</button>';
+        }
+        out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span>' + necTag + (r.active ? '' : ' <span class="muted small">(starts soon)</span>') + '</td>';
         var cutP = s.ldCuts[r.id], restP = s.ldRestore[r.id];
         if (r.suspended || cutP || restP) out += '<td class="small warn">' + (r.suspended ? (restP ? 'returns ' + E.turnInfo(restP).label : 'suspended') : (cutP.target === 0 ? 'suspends ' : '3/week from ') + E.turnInfo(cutP.effTurn).label) + '</td>';
+        else if (r.line === 'NEC') out += '<td title="Set by the service patterns below"><strong>' + x.rt + '</strong></td>';
         else out += '<td><input type="number" step="' + (r.rt < 1 ? '0.14' : '1') + '" min="0" max="40" data-rt="' + r.id + '" value="' + x.rt + '"></td>';
+        if (r.line === 'NEC') { out += '<td class="small muted">by segment</td>'; } else {
         var ck = E.capKey(r), grp = D.slotGroups[ck], neg = s.negotiations.filter(function (n) { return n.route === ck; })[0];
         var capTip = grp ? 'Shared with ' + grp.routes.filter(function (id) { return id !== r.id; }).map(function (id) { return routeById(id).name; }).join(' and ') + ': ' + E.fmtRt(E.capUsed(s, ck, lv)) + ' of ' + E.fmtRt(s.slotCap[ck]) + ' round trips in use. Move trips between them freely.' : '';
         if (neg) capTip += (capTip ? ' ' : '') + 'Talks under way, answer in ' + E.turnInfo(neg.resolveTurn).label + '.';
         var over = grp ? E.capUsed(s, ck, lv) > s.slotCap[ck] + 1e-6 : x.rt > s.slotCap[ck];
         out += '<td class="small' + (over ? ' bad' : '') + '" title="' + esc(capTip) + '">' + (grp ? E.fmtRt(E.capUsed(s, ck, lv)) + '/' + E.fmtRt(s.slotCap[ck]) + ' <span class="muted">' + esc(grp.short) + '</span>' : E.fmtRt(s.slotCap[ck])) + (neg ? ' …' : '') + '</td>';
+        }
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '', BE = D.baseEquip[r.id];
         if (BE) eqSel += '<div class="small addcars" title="The cars this state route runs on">on <select data-baseeq="' + r.id + '">' + Object.keys(BE).map(function (k) { return '<option value="' + k + '"' + ((x.baseEq || Object.keys(BE)[0]) === k ? ' selected' : '') + '>' + esc(BE[k].name) + '</option>'; }).join('') + '</select></div>';
@@ -342,10 +358,8 @@
       });
     });
     out += '</table><p class="cite">Ridership: Amtrak FY25 fact sheet, scaled to FY26. Seasonal profiles: FRA quarterly reports for FY25 (route deboardings), with long-distance profiles estimated to match FRA\'s line totals (see the data workbook). Base OTP: FRA FY26 Q1 and Q2 reports. Route results split each line\'s FY26 budget result by train-miles, so treat route-level profit as indicative.</p></div>';
-    out += viewLdEquipment();
     return out;
-  };
-
+  }
   function viewLdEquipment() {
     var s = state, out = '';
     out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
@@ -370,6 +384,24 @@
     return out;
   }
 
+  // surplus equipment the player can retire this quarter: spare units beyond what the timetable needs,
+  // or a whole pool no route uses
+  function retirePanel(s) {
+    var pc = E.poolCheck(s, lv), rows = [];
+    Object.keys(s.pools).forEach(function (id) {
+      var pl = s.pools[id];
+      if (pl.group || pl.stateOwned || id === 'acela1') return;
+      var total = Math.round(E.sum(pl.parts, function (pt) { return pt.stopgap ? 0 : pt.units; })), x = pc[id];
+      if (total < 1) return;
+      var idle = !x || !x.routes.length, max = idle ? total : Math.floor(Math.max(0, x.spare) / Math.max(0.01, pl.availability || 1) + 1e-6);
+      if (max < 1) return;
+      var oldest = pl.parts.filter(function (pt) { return pt.units > 0 && !pt.stopgap; }).sort(function (a, b) { return b.age - a.age; })[0];
+      var v = Math.min(max, Math.round(+(lv.retire || {})[id] || 0));
+      rows.push('<tr><td>' + esc(pl.name) + (idle ? ' <span class="small warn">no route uses it</span>' : '') + '</td><td>' + total + '</td><td>' + max + '</td><td class="small">' + esc(oldest ? oldest.name : '') + '</td><td><input type="number" min="0" max="' + max + '" step="1" data-retire="' + id + '" value="' + v + '"></td></tr>');
+    });
+    if (!rows.length) return '';
+    return '<h3>Retire surplus equipment</h3><div class="card"><p class="small muted">Units you no longer need still take overhaul money and mechanical staff. Retire them here, oldest first; they go at the end of the quarter. You can retire spare units beyond what your timetable needs, or a whole pool no route uses.' + (s.phaseOut ? ' When the Superliner phase-out ends, any Superliner pool no route still uses is retired automatically.' : '') + '</p><table><tr><th>Pool</th><th>Units</th><th>Can retire</th><th>Oldest first</th><th>Retire this quarter</th></tr>' + rows.join('') + '</table></div>';
+  }
   VIEWS.fleet = function () {
     var s = state, out = assistPanel();
     out += '<h2>Fleet</h2><p class="muted">Availability falls as condition drops; overhauls are paid from fleet capital. Cannibalizing parts adds 3 points of availability now and wears the pool faster. "Coverage" is supply against what your timetable asks of the pool; below 100% trains run short or are cancelled.</p>';
@@ -387,7 +419,7 @@
     });
     out += '</table></div>';
     var a1 = s.pools.acela1;
-    out += keepOldPanel(s);
+    out += keepOldPanel(s) + retirePanel(s);
     out += '<p>New-train acceptance pace (NextGen Acela, Airo, ALC-42): <select data-pace="1">' + [['careful', 'careful: slower, no early faults'], ['standard', 'standard'], ['rush', 'rush: a third faster, more early faults']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.acceptPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     out += '<h3>Where equipment can run</h3><div class="card"><table class="text"><tr><th>Equipment</th><th>Runs on</th><th>Cannot run on</th><th>Why</th></tr>' + D.compat.map(function (c) { return '<tr><td>' + esc(c.equipment) + '</td><td class="small" style="white-space:normal">' + esc(c.where) + '</td><td class="small" style="white-space:normal">' + esc(c.not) + '</td><td class="small" style="white-space:normal">' + esc(c.why) + '</td></tr>'; }).join('') + '</table></div>';
     var sgParts = []; Object.keys(s.pools).forEach(function (id) { s.pools[id].parts.forEach(function (pt) { if (pt.stopgap) sgParts.push(s.pools[id].name + ': ' + pt.name + (pt.expires !== null ? ', leaves after ' + E.turnInfo(pt.expires - 1).label : ', permanent')); }); });
@@ -398,14 +430,14 @@
     var leTxt = Object.keys(s.lifeExt).filter(function (id) { return s.lifeExt[id].until > s.turn; }).map(function (id) { var x = s.lifeExt[id]; return s.pools[id].name + (s.turn < x.shopUntil ? ' in the shops until ' + E.turnInfo(x.shopUntil).label : ' extended until ' + E.turnInfo(x.until).label); });
     if (ordersTxt.length || leTxt.length) out += '<p class="small">' + (ordersTxt.length ? 'On order: ' + esc(ordersTxt.join('; ')) + '. ' : '') + (leTxt.length ? 'Life extension: ' + esc(leTxt.join('; ')) + '.' : '') + '</p>';
     out += viewLabor();
-    out += '<h2>Crews</h2><p class="muted">Hires join after a qualification lag (engineers 3 quarters, conductors and mechanics 2, onboard 1); 85% graduate. Coverage is staff against what the timetable needs. Overtime fills gaps up to the cap, costs a 50% premium and raises attrition above 5%.</p>';
+    out += '<h2>Crews</h2><p class="muted">Hires join after a qualification lag (engineers 3 quarters, conductors and mechanics 2, onboard 1); 85% graduate. Each craft can take up to 6% of its size in new hires a quarter (at least 600). Coverage is staff against what the timetable needs. Overtime fills gaps up to the cap, costs a 50% premium and raises attrition above 5%.</p>';
     out += '<div class="card"><table><tr><th>Craft</th><th>Staff</th><th>Needed</th><th>Coverage</th><th>Overtime</th><th>In training</th><th>Hires per quarter</th></tr>';
     Object.keys(s.crafts).forEach(function (id) {
       var c = s.crafts[id];
       var cov = c.cov !== undefined ? c.cov : c.staff / c.required;
       out += '<tr><td>' + esc(c.name) + '</td><td>' + Math.round(c.staff).toLocaleString() + '</td><td>' + Math.round(c.required).toLocaleString() + '</td>';
       out += '<td class="' + (cov < 0.95 ? 'bad' : cov >= 1 ? 'good' : '') + '">' + pct(cov) + '</td><td>' + pct(c.ot || 0, 1) + '</td><td>' + Math.round(E.sum(c.pipeline, function (q) { return q.n; })) + '</td>';
-      out += '<td><input type="number" step="5" min="0" max="600" data-hire="' + id + '"' + lock('crews', 'hiring:' + id) + ' value="' + lv.hiring[id] + '"></td></tr>';
+      out += '<td><input type="number" step="5" min="0" max="' + E.hireCap(s, id) + '" data-hire="' + id + '"' + lock('crews', 'hiring:' + id) + ' value="' + lv.hiring[id] + '"></td></tr>';
     });
     out += '</table></div>';
     out += '<p>Overtime cap: <input type="number" step="1" min="0" max="20" data-otcap="1" value="' + Math.round(lv.otCap * 100) + '">% of hours</p>';
@@ -433,6 +465,19 @@
     if (lease) out += '<p class="small">Equipment lease payments: ' + M(lease) + ' a quarter on units delivered so far, counted in operating costs.</p>';
     return out + '</div>';
   }
+  // last quarter's flows through the two grant accounts: why NEC profits do not pile up
+  function moneyFlow(s) {
+    var h = s.last, f = h && h.flow;
+    var out = '<h3>Where last quarter\'s money went</h3><p class="small"><strong>Operating</strong> money runs the trains: fares, food and state payments in; crews, fuel, maintenance and host fees out. <strong>Capital</strong> money builds things that last: track, bridges, tunnels, stations and equipment. The NEC\'s operating surplus stays in the NEC account, and the capital program spends that account first on NEC bridges, tunnels and repair, so the balance seldom builds up. National Network grants cover state and long-distance losses first; what is left goes to capital.</p>';
+    if (!f) return out + '<p class="small muted">The table appears after your first quarter.</p>';
+    var row = function (k, name) {
+      var end = h.money[k], other = end - f.start[k] - f.grant[k] - f.ops[k] + f.capital[k];
+      return '<tr><td>' + name + '</td><td>' + M(f.start[k]) + '</td><td>+' + M(f.grant[k]) + '</td><td class="' + (f.ops[k] < 0 ? 'bad' : 'good') + '">' + (f.ops[k] < 0 ? '' : '+') + M(f.ops[k]) + '</td><td>−' + M(f.capital[k]) + '</td><td>' + (Math.abs(other) < 0.5 ? '' : (other > 0 ? '+' : '') + M(other)) + '</td><td>' + M(end) + '</td></tr>';
+    };
+    out += '<table><tr><th>Account</th><th>Start</th><th>Grant</th><th>Operating result</th><th>Capital spent</th><th>Other</th><th>End</th></tr>' + row('nec', 'NEC') + row('nn', 'National Network') + '</table>';
+    out += '<p class="small muted">"Other" is a loss moved to the working-capital reserve when an account ran dry, plus debt service and similar transfers. Capital also draws on IIJA carryover and loans; ' + M(f.capital.total) + ' was spent in all.</p>';
+    return out;
+  }
   VIEWS.capital = function () {
     var s = state, h = s.last, out = '';
     out += '<div class="grid"><div><h2>Money by color</h2><div class="card"><table><tr><th>Account</th><th>Balance</th><th>Can pay for</th></tr>';
@@ -443,7 +488,7 @@
     out += '<tr><td>Station awards (WUS, Penn)</td><td>' + M(s.money.locked.wus + s.money.locked.nyp) + '</td><td class="small">those stations only</td></tr>';
     if (s.money.rrif || (s.debts || []).some(function (d) { return d.kind === 'rrif'; })) out += '<tr><td>RRIF loan money</td><td>' + M(s.money.rrif || 0) + '</td><td class="small">capital only</td></tr>';
     out += '<tr><td>Working-capital reserve</td><td>' + M(s.money.reserve) + '</td><td class="small">absorbs losses the grants do not cover</td></tr></table>';
-    out += '<p class="small">Annual grants: ' + M(s.grants.nec) + ' NEC and ' + M(s.grants.nn) + ' National Network (' + esc(s.grants.basis) + '). Grant accounts are separate by law; capital money cannot plug an operating hole.</p></div>' + debtPanel(s) + '</div>';
+    out += '<p class="small">Annual grants: ' + M(s.grants.nec) + ' NEC and ' + M(s.grants.nn) + ' National Network (' + esc(s.grants.basis) + '). Grant accounts are separate by law; capital money cannot plug an operating hole.</p>' + moneyFlow(s) + '</div>' + debtPanel(s) + '</div>';
     out += '<div><h2>NEC infrastructure</h2><div class="card"><table>';
     out += '<tr><td>State-of-good-repair index</td><td>' + s.sogr.toFixed(1) + '</td></tr><tr><td>Safety index</td><td>' + s.safety.toFixed(0) + '</td></tr><tr><td>ADA-compliant stations (goal 100% by 2029)</td><td>' + s.ada.toFixed(0) + '%</td></tr></table>';
     out += '<p>Outage intensity: <select data-outage="1">' + [['light', 'light: little track time, half the repair productivity'], ['standard', 'standard'], ['heavy', 'heavy: 1.5x productivity, NEC OTP and commuter partners suffer']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.outage === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p></div></div></div>';
@@ -543,6 +588,55 @@
     out += '<p class="small">Equipment orders, stopgap cars, life extensions and dome cars are on the Equipment management tab. <button class="ghost small" data-goto="equipment">Open it</button></p>';
     out += '<p class="small">New-route projects (service plans, host deals and funding bids) are queued from the New routes tab. <button class="ghost small" data-goto="newroutes">Open it</button></p>';
     out += '<p class="muted small">Marketing costs and effects are game estimates; each card says how its effect builds and fades. Running a program again while it is still working tops it back up to full strength; runs never add up to more than one full-strength program.</p>';
+    return out;
+  };
+
+
+  // ---------- NEC timetable ----------
+  function necBar(u, cap) {
+    var kinds = [['acela', 'Acela'], ['ner', 'Regional'], ['state', 'State branch'], ['ld', 'Long-distance']], w = Math.max(cap, u.total);
+    return '<div class="necbar" title="' + kinds.map(function (k) { return k[1] + ' ' + E.fmtRt(u[k[0]]); }).join(', ') + '">' + kinds.map(function (k) { return u[k[0]] > 0 ? '<i class="nk-' + k[0] + '" style="width:' + (100 * u[k[0]] / w).toFixed(1) + '%"></i>' : ''; }).join('') + (cap < w ? '' : '<b style="left:' + (100 * cap / w).toFixed(1) + '%"></b>') + '</div>';
+  }
+  VIEWS.nec = function () {
+    var s = state, out = assistPanel(), N = D.nec, fc = E.forecast(s, lv);
+    E.necLevers(s, lv);
+    var u = E.necUse(s, lv);
+    out += '<h2>NEC timetable</h2><p class="muted">The Northeast Corridor runs as four segments, each with its own ceiling: the trains a day its owners have agreed to. Acela and the Northeast Regional are set by service pattern, so every train stays whole end to end; for the state and long-distance trains that use the corridor, you choose how many of each route\'s trains end at each point. Each segment counts every train that runs on it. Riders follow city pairs: a train that stops short loses the trips it no longer serves, and about a third of riders on a train cut back ride the Regional instead. Branch and long-distance trains count half toward Regional markets.</p>';
+    out += '<div class="card"><table><tr><th style="text-align:left">Segment</th><th>In use</th><th>Ceiling</th><th style="text-align:left;width:45%">Acela · Regional · state · long-distance</th><th></th></tr>';
+    N.segments.forEach(function (g) {
+      var x = u[g.id], cap = s.slotCap[g.id], neg = s.negotiations.filter(function (n) { return n.route === g.id; })[0];
+      out += '<tr><td style="text-align:left">' + esc(g.name) + ' <span class="small muted">' + (g.owner === 'COMM' ? 'Metro-North and Connecticut' : 'Amtrak') + '</span></td><td class="' + (x.total > cap + 1e-6 ? 'bad' : x.total > cap - 1 ? 'warn' : '') + '">' + E.fmtRt(x.total) + '</td><td>' + E.fmtRt(cap) + (neg ? ' <span class="small muted">talks, answer ' + E.turnInfo(neg.resolveTurn).label + '</span>' : '') + '</td><td style="text-align:left">' + necBar(x, cap) + '</td><td><button class="ghost small" data-capseg="' + g.id + '">More capacity</button></td></tr>';
+    });
+    out += '</table><p class="small"><span class="nkey nk-acela"></span> Acela <span class="nkey nk-ner"></span> Regional <span class="nkey nk-state"></span> state branch <span class="nkey nk-ld"></span> long-distance. Portal North and Sawtooth raise Philadelphia–New York, the East River Tunnel raises New York–New Haven, the Connecticut River Bridge raises New Haven–Boston, and the Susquehanna Bridge and Frederick Douglass Tunnel raise Washington–Philadelphia.</p></div>';
+    // patterns
+    out += '<h3>Acela and Northeast Regional service patterns</h3><div class="grid">';
+    [['acela', 'Acela'], ['ner', 'Northeast Regional']].forEach(function (p) {
+      var tot = 0;
+      out += '<div class="card"><h3>' + p[1] + '</h3><table><tr><th style="text-align:left">Pattern</th><th>Miles</th><th>Round trips</th></tr>';
+      N.patterns[p[0]].forEach(function (pt) { var v = lv.nec[p[0]][pt.id] || 0; tot += v; out += '<tr><td style="text-align:left">' + esc(pt.name) + '</td><td>' + E.patMiles(pt) + '</td><td><input type="number" min="0" max="40" step="1" data-necpat="' + p[0] + ':' + pt.id + '" value="' + v + '"></td></tr>'; });
+      var r = routeById(p[0]), f = fc[p[0]];
+      out += '<tr><td style="text-align:left"><strong>Total</strong></td><td>' + Math.round(E.necAvg(lv.nec, p[0])) + ' avg</td><td><strong>' + tot + '</strong></td></tr></table>';
+      if (f) out += '<p class="small">Forecast: ' + riders(f.riders) + ' riders next quarter.</p>';
+      out += '</div>';
+    });
+    out += '</div>';
+    out += '<h3>Fares, cars and service</h3>' + timetableTable(s, ['NEC'], fc);
+    // branch trains
+    out += '<h3>State and long-distance trains on the corridor</h3><div class="card"><table><tr><th style="text-align:left">Route</th><th style="text-align:left">Trains ending at each point (* today\'s end)</th><th style="text-align:left">Uses</th><th>Forecast riders</th></tr>';
+    N.branches.forEach(function (b) {
+      var r = routeById(b.route); if (!r || !(r.active || (s.restoreAt !== null && r.restorable))) return;
+      var x = lv.routes[b.route], rt = +x.rt, ctl;
+      if (r.suspended || !(rt > 0)) ctl = '<span class="muted small">not running</span>';
+      else {
+        var nT = E.branchTrains(b, rt), al = lv.nec.alloc[b.route] || {};
+        ctl = Object.keys(b.opts).map(function (k) { return '<label class="necend">' + esc(b.opts[k].name) + (k === b.def ? '<span class="muted">*</span>' : '') + ' <input type="number" min="0" max="' + nT + '" step="1" data-necalloc="' + b.route + ':' + k + '" value="' + (al[k] || 0) + '"' + (nT <= 1 && Object.keys(b.opts).length > 1 ? '' : '') + '></label>'; }).join(' ') +
+          ' <span class="small muted">' + nT + ' train' + (nT === 1 ? '' : 's') + (b.trains ? ' (the Carolinian)' : '') + (b.endWord ? ', ' + b.endWord : '') + '</span>';
+      }
+      var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var sp = b.opts[a.opt].span; if (sp[0] !== sp[1]) segs.push(E.fmtRt(a.n) + ' × ' + N.nodeNames[sp[0]] + '–' + N.nodeNames[sp[1]]); });
+      var f = fc[b.route];
+      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no NEC slots') + '</td><td>' + (f ? riders(f.riders) : '') + '</td></tr>';
+    });
+    out += '</table><p class="small muted">Cutting a state train back costs standing with its state (and the state pays for fewer miles); cutting a long-distance train back to Washington costs a little with authorizers. Extending north uses more slots and adds riders and cost. Round trips for these routes are set on the National timetable.</p><p class="cite">Segment ceilings, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
     return out;
   };
 
@@ -723,7 +817,8 @@
     if (k === 'capacity') {
       // one entry per ceiling: grouped routes appear once, as their group
       var keys = [];
-      s.routes.forEach(function (r) { if (!r.active) return; var ck = E.capKey(r); if (keys.indexOf(ck) < 0) keys.push(ck); });
+      D.nec.segments.forEach(function (g) { keys.push(g.id); });
+      s.routes.forEach(function (r) { if (!r.active || r.line === 'NEC') return; var ck = E.capKey(r); if (keys.indexOf(ck) < 0) keys.push(ck); });
       var cand = keys.filter(function (ck) { return !s.negotiations.some(function (n) { return n.route === ck; }) && !(s.capRetry[ck] > s.turn) && !lv.initiatives.some(function (i) { return i.type === 'capacity' && i.route === ck; }); });
       var sel = capSel.route && cand.indexOf(capSel.route) >= 0 ? capSel.route : cand[0];
       var r = sel ? E.capDealRoute(s, sel) : null, adds = sel && s.slotCap[sel] < 1 ? [[1 - s.slotCap[sel], 'to daily service']] : [[1, '+1 round trip'], [2, '+2 round trips'], [4, '+4 round trips']];
@@ -916,7 +1011,7 @@
       var maxC = kind === 'reactivate' ? Math.max(0, Math.min(kd.maxCars, stockLeft)) : kd.maxCars;
       extra += '<input type="number" id="sg-cars" min="1" max="' + maxC + '" step="1" value="' + Math.max(1, Math.min(sgSel.cars || 20, maxC)) + '"> cars';
       if (kind === 'reactivate' && maxC <= 0) blocked = 'No stored cars are left to reactivate' + (stockLeft < s.storedStock ? ' after the ones already queued.' : '.');
-      extra += '<p class="small">' + esc(kd.describe) + ' ' + Mk(kd.upfrontPerCar) + ' a car up front' + (kd.perCarQ ? ' plus ' + Mk(kd.perCarQ) + ' a car each quarter' : '') + '; arrives in ' + kd.lagQ + ' quarter' + (kd.lagQ > 1 ? 's' : '') + (kd.lifeQ ? '; in service ' + kd.lifeQ + ' quarters' : '') + '; ' + pct(kd.avail) + ' available; riders on these cars pay about ' + pct(kd.yieldPenalty) + ' less.' + (kind === 'reactivate' ? ' ' + Math.max(0, stockLeft) + ' stored cars left' + (stockLeft < s.storedStock ? ' after those already queued' : '') + '; up to ' + kd.maxCars + ' in one order.' : '') + ' Lengthen trains on the Timetable to use the seats.</p>';
+      extra += '<p class="small">' + esc(kd.describe) + ' ' + Mk(kd.upfrontPerCar) + ' a car up front' + (kd.perCarQ ? ' plus ' + Mk(kd.perCarQ) + ' a car each quarter' : '') + '; arrives in ' + kd.lagQ + ' quarter' + (kd.lagQ > 1 ? 's' : '') + (kd.lifeQ ? '; in service ' + kd.lifeQ + ' quarters' : '') + '; ' + pct(kd.avail) + ' available; riders on these cars pay about ' + pct(kd.yieldPenalty) + ' less.' + (kind === 'reactivate' ? ' ' + Math.max(0, stockLeft) + ' stored cars left' + (stockLeft < s.storedStock ? ' after those already queued' : '') + '; up to ' + kd.maxCars + ' in one order.' : '') + ' Lengthen trains on the National timetable to use the seats.</p>';
     }
     out += extra + (blocked ? '<p class="small warn">' + blocked + '</p>' : '<button data-queue="' + k + '"' + (slots < 1 || pcLeft < x.pc ? ' disabled' : '') + '>Queue</button>');
     return out + '</div>';
@@ -1103,7 +1198,7 @@
   // the hover text for a car box: one more car per train here takes this many from the pool
   function carTip(pc, r, poolId) {
     var x = pc[poolId]; if (!x) return '';
-    var rt = +(lv.routes[r.id] || {}).rt || 0, k = rt * r.miles * x.perRtMile; if (!(k > 0)) return '';
+    var rt = +(lv.routes[r.id] || {}).rt || 0, k = rt * E.cycleDays(r) * x.perSetDay; if (!(k > 0)) return '';
     var n = Math.floor(x.spare + 1e-6);
     return ' title="One more car per train here takes about ' + Math.max(1, Math.round(k)) + ' ' + unitWord(x, 2) + ' from ' + esc(x.name) + ' (' + (n < 0 ? 'already short ' + -n : n + ' spare') + ')."';
   }
@@ -1130,7 +1225,7 @@
     main.querySelectorAll('[data-can]').forEach(function (el) { el.addEventListener('change', function () { lv.cannibal[el.dataset.can] = el.checked; save(); }); });
     main.querySelectorAll('[data-keep]').forEach(function (el) { el.addEventListener('change', function () { lv.acela1Keep = E.clamp(Math.round(num(el)), 0, 5); save(); }); });
     main.querySelectorAll('[data-pace]').forEach(function (el) { el.addEventListener('change', function () { lv.acceptPace = el.value; save(); }); });
-    main.querySelectorAll('[data-hire]').forEach(function (el) { el.addEventListener('change', function () { lv.hiring[el.dataset.hire] = E.clamp(Math.round(num(el)), 0, 600); if (A.on(state, 'crews')) markMine('hiring:' + el.dataset.hire); save(); render(); }); });
+    main.querySelectorAll('[data-hire]').forEach(function (el) { el.addEventListener('change', function () { lv.hiring[el.dataset.hire] = E.clamp(Math.round(num(el)), 0, E.hireCap(state, el.dataset.hire)); if (A.on(state, 'crews')) markMine('hiring:' + el.dataset.hire); save(); render(); }); });
     main.querySelectorAll('[data-otcap]').forEach(function (el) { el.addEventListener('change', function () { lv.otCap = E.clamp(num(el), 0, 20) / 100; save(); }); });
     main.querySelectorAll('[data-outage]').forEach(function (el) { el.addEventListener('change', function () { lv.outage = el.value; save(); }); });
     main.querySelectorAll('[data-cpace]').forEach(function (el) { el.addEventListener('change', function () { lv.capitalPace = el.value; save(); }); });
@@ -1174,6 +1269,10 @@
     main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-|^reProp$|^exTrain$|^hsrSeg$/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
     main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') ordSel.xkind = el.value; else ordSel.n = +el.value; render(); }); });
+    main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); lv.nec[k[0]][k[1]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-necalloc]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necalloc.split(':'); E.setAlloc(state, lv, k[0], k[1], num(el)); save(); render(); }); });
+    main.querySelectorAll('[data-capseg]').forEach(function (el) { el.addEventListener('click', function () { capSel.route = el.dataset.capseg; tab = 'initiatives'; render(); window.scrollTo(0, 0); }); });
+    main.querySelectorAll('[data-retire]').forEach(function (el) { el.addEventListener('change', function () { lv.retire = lv.retire || {}; lv.retire[el.dataset.retire] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });

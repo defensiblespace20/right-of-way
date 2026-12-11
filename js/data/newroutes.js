@@ -135,6 +135,17 @@ RW.data.newRoutes = [
     status: 'Recommended by the FRA Daily Long-Distance Service Study. Amtrak and Union Pacific have settled their Sunset Limited dispute; daily service needs UP\'s agreement and cars from Amtrak\'s own fleet.',
     src: ['ld-study', 'est'], note: 'Host-improvement cost is an estimate.' },
 
+  { id: 'commonwealth', name: 'Newport News to Christiansburg via Richmond and Roanoke (Commonwealth Corridor)', kind: 'new', sponsor: 'Virginia (VPRA)', connects: 'Corridor ID',
+    equip: 'sponsor', done: [], build: 12, capital: 420, planCost: 4, pace: { plan: 0.05, host: 0.02, fund: 0.03 },
+    route: { id: 'commonwealth', name: 'Commonwealth Corridor', line: 'SS', sponsor: 'Virginia', hosts: { CSX: 0.25, SHORT: 0.3, NS: 0.45 }, miles: 330, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 4, riders25: 177000, otp26: [78, 78] },
+    status: 'An east-west line across Virginia linking Hampton Roads, Richmond, Charlottesville, Roanoke and the New River Valley. Virginia\'s 2021 feasibility study put the starting infrastructure at $416.5M (2030 dollars) and riders at about 177,000 a year by 2040; FRA selected it for Corridor ID. CSX and Norfolk Southern have not agreed to it.',
+    src: ['va-commonwealth', 'cid-pipeline', 'est'], note: 'Round trips, route-miles and hosts are estimates.' },
+
+  { id: 'va-bristol', name: 'Northeast Regional to Bristol (beyond Christiansburg)', kind: 'extend', target: 'va-roanoke', requires: 'nrv', sponsor: 'Virginia (VPRA)', connects: 'Corridor ID (Washington to Bristol)',
+    addMiles: 115, riderGain: 0.04, equip: 'sponsor', done: [], build: 12, capital: 535, planCost: 3, pace: { plan: 0.04, host: 0.02, fund: 0.01 },
+    status: 'Virginia\'s 2021 Bristol Extension Study found one daily round trip would carry 9,700 to 15,500 riders a year in 2030 and cost $535M to $1.5B to build (the high end with a tunnel), on Norfolk Southern. It can start only once the Christiansburg extension is open.',
+    src: ['va-bristol', 'cid-pipeline', 'est'], note: 'Added miles are an estimate; the cost is the study\'s low end.' },
+
   // ---- Connects US routes FRA did not select for Corridor ID (December 2023). Dormant until a second round opens.
   { id: 'la-vegas', name: 'Los Angeles to Las Vegas', kind: 'new', round2: true, sponsor: 'Nevada and California', connects: 'Connects US new route; not selected for Corridor ID',
     equip: 'sponsor', done: [], build: 12, capital: 1200, planCost: 6, pace: { plan: 0.03, host: 0.01, fund: 0.01 },

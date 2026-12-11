@@ -177,7 +177,7 @@ RW.data.labor = {
     "modest": {"name": "Modest: flexible assignments and extra-board rules", "crewCut": 0.02, "chance": -0.12, "meter": -2},
     "major":  {"name": "Major: crew-consist and overtime rules", "crewCut": 0.05, "chance": -0.30, "meter": -5}
   },
-  "baseChance": 0.35, "gapSlope": 12, "meterSlope": 0.005,
+  "baseChance": 0.75, "gapSlope": 20, "meterSlope": 0.005,
   "impasseMeterQ": -1.5,         // labor standing lost each quarter without a deal
   "pebAfterQ": 4,                // quarters before a Presidential Emergency Board imposes terms
   "contractQ": 20,

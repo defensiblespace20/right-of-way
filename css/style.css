@@ -185,3 +185,13 @@ details.assistgrp > summary { cursor: pointer; }
   details.assistgrp { border-top-color: var(--line); }
   #start .faq details, .faq summary { color: var(--ink); }
 }
+/* NEC timetable: segment use bars (Acela, Regional, state branch, long-distance) against the ceiling */
+.necbar { position: relative; height: 14px; background: var(--chip); border-radius: 3px; display: flex; overflow: visible; }
+.necbar > i { display: block; height: 100%; }
+.necbar > b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.nk-acela { background: #1f5fa8; } .nk-ner { background: #5d9be0; } .nk-state { background: #2e8a6b; } .nk-ld { background: #c0842d; }
+.nkey { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 10px; vertical-align: -1px; }
+
+.necflag { font-size: 0.72rem; font-weight: 700; padding: 0 0.3rem; margin-left: 0.25rem; white-space: nowrap; display: inline-block; vertical-align: 1px; line-height: 1.4; }
+.necend { white-space: nowrap; margin-right: 0.6rem; font-size: 0.85rem; }
+.necend input { width: 3.2rem; }

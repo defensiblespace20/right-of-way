@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -190,26 +190,57 @@ var aO = route(adOnce.s, 'acela').q.riders, aE = route(adEach.s, 'acela').q.ride
 check('Buying a program every quarter does not stack past full strength', aE < aO * 1.03, 'Acela riders once ' + Math.round(aO / 1000) + 'k, every quarter ' + Math.round(aE / 1000) + 'k');
 var over = run(2, function (s, lv, t) { ['ner', 'keystone', 'va-norfolk', 'va-roanoke', 'pennsylvanian'].forEach(function (id) { lv.routes[id].cars += 3; }); });
 var b2 = run(2);
-check('Cars the pool cannot supply are not billed', route(over.s, 'ner').q.cost < route(b2.s, 'ner').q.cost * 1.05,
+check('Cars the pool cannot supply are not billed', route(over.s, 'ner').q.cost < route(b2.s, 'ner').q.cost * (1 + 0.5 * 3 / 8) && over.s.pools.amfleet1.ratio < 0.9,
   'Amfleet I ratio ' + over.s.pools.amfleet1.ratio.toFixed(2) + '; NER cost $' + route(b2.s, 'ner').q.cost.toFixed(1) + 'M -> $' + route(over.s, 'ner').q.cost.toFixed(1) + 'M');
 
-// 17. Acela and the Northeast Regional share one NEC ceiling
+// 17. the NEC timetable: four segments, service patterns, branch-train ends
 var g0 = E.newGame('mech'); g0.inbox.forEach(function (e) { e.choice = 0; });
-var lvS = E.defaultLevers(g0); lvS.routes.acela.rt += 3; lvS.routes.ner.rt -= 3;
-var lvO = E.defaultLevers(g0); lvO.routes.acela.rt += 4; lvO.routes.ner.rt += 4;
-check('Trips can move between Acela and the Regional within the shared NEC ceiling', E.validateLevers(g0, lvS).length === 0 && E.validateLevers(g0, lvO).length > 0,
-  'ceiling ' + g0.slotCap.nec + ', in use ' + E.capUsed(g0, 'nec') + '; Acela +4 with Regional +4 refused: ' + (E.validateLevers(g0, lvO)[0] || 'not refused'));
+check('A new game starts at today\'s NEC timetable', Math.abs(E.necMarketK(g0, g0.levers, 'ner') - 1) < 1e-9 && Math.abs(E.necMarketK(g0, g0.levers, 'acela') - 1) < 1e-9 && g0.levers.routes.acela.rt === 16 && g0.levers.routes.ner.rt === 24);
+var lvS = E.clone(g0.levers); lvS.nec.acela.NW += 2; lvS.nec.ner.NW -= 2;
+var lvO = E.clone(g0.levers); lvO.nec.ner.NW += 6;
+check('Trips can move between Acela and the Regional within the segment ceilings', E.validateLevers(g0, lvS).filter(function (e) { return e.indexOf('Decide') !== 0; }).length === 0 && E.validateLevers(g0, lvO).some(function (e) { return /Philadelphia/.test(e); }),
+  (E.validateLevers(g0, lvO).filter(function (e) { return e.indexOf('Decide') !== 0; })[0] || 'not refused'));
+check('Pattern totals set Acela and Regional round trips', E.validateLevers(g0, lvS) && lvS.routes.acela.rt === 18 && lvS.routes.ner.rt === 22);
 var necDeal = 0;
 for (var k2 = 0; k2 < 12 && !necDeal; k2++) {
-  var gd = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'capacity', route: 'acela', add: 2 }); }, 'nec' + k2);
-  if (gd.s.slotCap.nec > g0.slotCap.nec) necDeal = gd.s.slotCap.nec;
+  var gd = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'capacity', route: 'nec-pn', add: 2 }); }, 'nec' + k2);
+  if (gd.s.slotCap['nec-pn'] > g0.slotCap['nec-pn']) necDeal = gd.s.slotCap['nec-pn'];
 }
-check('An Acela capacity deal raises the shared NEC ceiling', necDeal === g0.slotCap.nec + 2, g0.slotCap.nec + ' -> ' + necDeal);
+check('A segment capacity deal raises that segment\'s ceiling', necDeal === g0.slotCap['nec-pn'] + 2, g0.slotCap['nec-pn'] + ' -> ' + necDeal);
+var mp = E.newGame('mega'); mp.megaprojects.forEach(function (m) { if (m.id === 'portal') m.spent = m.budget - 1; }); mp.inbox.forEach(function (e) { e.choice = 0; });
+var mp1 = E.resolveTurn(mp, E.clone(mp.levers));
+check('Portal North adds a round trip to Philadelphia–New York', mp1.slotCap['nec-pn'] === mp.slotCap['nec-pn'] + 1 && mp1.slotCap['nec-wp'] === mp.slotCap['nec-wp']);
+var ks = E.newGame('ks'); ks.inbox.forEach(function (e) { e.choice = 0; });
+var lvK = E.clone(ks.levers); E.setAlloc(ks, lvK, 'keystone', 'N', 4); var uK = E.necUse(ks, lvK), u0 = E.necUse(ks, ks.levers);
+var fK = E.forecast(ks, lvK), f0 = E.forecast(ks, ks.levers), ks1 = E.resolveTurn(ks, lvK), ks0 = E.resolveTurn(ks, E.clone(ks.levers));
+check('Cutting Keystones back to Philadelphia frees slots, loses riders, helps the Regional a little and costs with the states',
+  Math.abs(uK['nec-pn'].total - (u0['nec-pn'].total - 8)) < 1e-6 && fK.keystone.riders < f0.keystone.riders * 0.8 && fK.ner.riders > f0.ner.riders && ks1.meters.states < ks0.meters.states,
+  'Keystone ' + Math.round(f0.keystone.riders / 1000) + 'k -> ' + Math.round(fK.keystone.riders / 1000) + 'k, NER ' + Math.round(f0.ner.riders / 1000) + 'k -> ' + Math.round(fK.ner.riders / 1000) + 'k');
+var lvC = E.clone(ks.levers); E.setAlloc(ks, lvC, 'crescent', 'B', 1); var uC = E.necUse(ks, lvC), fC = E.forecast(ks, lvC), ksC = E.resolveTurn(ks, lvC);
+check('Extending the Crescent to Boston uses New York–Boston slots and adds riders and miles',
+  uC['nec-hb'].ld === 1 && uC['nec-nh'].ld === 1 && fC.crescent.riders > f0.crescent.riders && route(ksC, 'crescent').miles === route(ks0, 'crescent').miles + 231);
+var lvA = E.clone(ks.levers); lvA.nec.acela.BW -= 4; lvA.nec.acela.NW += 4; var ksA = E.resolveTurn(ks, lvA);
+check('Shorter Acela patterns cost less and lose Boston riders', route(ksA, 'acela').q.cost < route(ks0, 'acela').q.cost && E.forecast(ks, lvA).acela.riders < f0.acela.riders);
+// an older save with one shared NEC ceiling
+var os = E.newGame('oldnec'); delete os.necSeg; delete os.necBase; ['nec-wp', 'nec-pn', 'nec-nh', 'nec-hb'].forEach(function (k) { delete os.slotCap[k]; }); os.slotCap.nec = 48; delete os.levers.nec;
+os.inbox.forEach(function (e) { e.choice = 0; }); var os1 = E.resolveTurn(os, E.clone(os.levers));
+check('Old saves split the shared NEC ceiling into segments', os1.slotCap['nec-wp'] === 58 && os1.slotCap.nec === undefined && os1.levers.nec && os1.levers.routes.acela.rt === 16);
+var lvN = E.clone(ks.levers); E.setAlloc(ks, lvN, 'va-norfolk', 'N', 1); E.setAlloc(ks, lvN, 'va-norfolk', 'W', 1); var uN = E.necUse(ks, lvN);
+check('A route\'s trains can be split among NEC ends', JSON.stringify(lvN.nec.alloc['va-norfolk']) === JSON.stringify({ B: 1, N: 1, W: 1 }) && Math.abs(uN['nec-hb'].state - u0['nec-hb'].state + 2) < 1e-6 && Math.abs(uN['nec-wp'].state - u0['nec-wp'].state + 1) < 1e-6, JSON.stringify(lvN.nec.alloc['va-norfolk']));
+var lvR = E.clone(ks.levers); lvR.routes.keystone.rt = 16; E.necLevers(ks, lvR); var lvR2 = E.clone(ks.levers); lvR2.routes.keystone.rt = 10; E.necLevers(ks, lvR2);
+check('Added Keystones end at Philadelphia; cut ones come from Philadelphia first', lvR.nec.alloc.keystone.N === 12 && lvR.nec.alloc.keystone.P === 4 && lvR2.nec.alloc.keystone.N === 10 && lvR2.nec.alloc.keystone.P === 0, JSON.stringify([lvR.nec.alloc.keystone, lvR2.nec.alloc.keystone]));
+var ol = E.clone(ks.levers); ol.nec.split = { keystone: 9 }; ol.nec.ends = { crescent: 'W' }; delete ol.nec.alloc; E.necLevers(ks, ol);
+check('Older saves keep their NEC ends', ol.nec.alloc.keystone.N === 9 && ol.nec.alloc.keystone.P === 5 && ol.nec.alloc.crescent.W === 1 && !ol.nec.split);
+// Virginia after Long Bridge
+var vb = E.newGame('lb'); vb.inbox = [RW.events.make(vb, 'longBridge')]; vb.inbox[0].choice = 0; var vb1 = E.resolveTurn(vb, E.clone(vb.levers));
+check('Long Bridge adds Virginia trains without breaking the NEC ceilings', vb1.levers.routes['va-richmond'].rt === 6 && E.validateLevers(vb1, E.clone(vb1.levers)).filter(function (e) { return /NEC/.test(e); }).length === 0, 'Richmond ' + JSON.stringify(vb1.levers.nec.alloc['va-richmond']) + ', Newport News ' + vb1.levers.routes['va-newport-news'].rt);
+var bp = E.projectDef('va-bristol'), bs = E.newGame('br');
+check('The Bristol extension waits for Christiansburg', /Christiansburg|New River/.test(E.projectBlocked(bs, bp, 'plan')));
 
 // 18. the pool check behind the car warning
 var pcS = E.newGame('mech'), pcL = E.defaultLevers(pcS);
-var pc0 = E.poolCheck(pcS, pcL).amfleet1.cover; pcL.routes.ner.cars += 1; var pc1 = E.poolCheck(pcS, pcL).amfleet1.cover;
-check('One more Northeast Regional car overdraws the Amfleet I pool, and the check sees it', pc0 >= 1 && pc1 < 1, 'cover ' + pc0.toFixed(3) + ' -> ' + pc1.toFixed(3));
+var pc0 = E.poolCheck(pcS, pcL).amfleet1.cover; pcL.routes.ner.cars += 2; var pc1 = E.poolCheck(pcS, pcL).amfleet1.cover;
+check('Two more Northeast Regional cars overdraw the Amfleet I pool, and the check sees it', pc0 >= 1 && pc1 < 1, 'cover ' + pc0.toFixed(3) + ' -> ' + pc1.toFixed(3));
 
 // 19. full games still run
 var full = run(20, null, 'full');
@@ -553,6 +584,39 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // ADA tiers
   var d1 = E.newGame('ada'); d1.ada = 96; var c1 = RW.events.make(d1, 'adaDeadline');
   check('Missing the ADA goal narrowly is not punished like missing it badly', /substantially/.test(c1.body));
+})();
+
+// feedback round 3: hiring ceiling, union odds, ambitious request, cars per added car, retiring surplus, money flow
+(function () {
+  var s = E.newGame('fb3'); var c = s.crafts.mechanical; c.staff = 25000; c.required = 25000;
+  check('Big crafts can hire more than 600 a quarter', E.hireCap(s, 'mechanical') >= 1500 && E.hireCap(s, 'engineers') >= 600, E.hireCap(s, 'mechanical'));
+  var lab = E.newGame('fb3l'); lab.labor = { status: 'open', ask: 0.045 }; lab.meters.labor = 50;
+  check('Meeting the union\'s ask is likely to settle', E.laborChance(lab, 0.045, 'none') >= 0.7 && E.laborChance(lab, 0.03, 'none') < E.laborChance(lab, 0.045, 'none') - 0.2, E.laborChance(lab, 0.045, 'none').toFixed(2));
+  var g = E.newGame('fb3g'); var card = RW.events.make(g, 'grantRequest'); card.ctx.pres = 0.05; card.choice = 2; g.pc = 40; g.inbox = [card];
+  g = E.resolveTurn(g, E.clone(g.levers));
+  check('An ambitious request under a generous President aims above the President', g.flags.requestStance === 1 && g.flags.presTrend === 0.05);
+  var pc = E.poolCheck(s, s.levers), eb = pc.slCoach.routes.filter(function (r) { return r.id === 'empire-builder'; })[0], ch = pc.slCoach.routes.filter(function (r) { return r.id === 'southwest-chief'; })[0];
+  check('One more car on the Builder or Chief takes about one car per trainset', eb.perCar > 4 && eb.perCar < 6 && ch.perCar > 4 && ch.perCar < 6, eb.perCar.toFixed(1) + ' and ' + ch.perCar.toFixed(1));
+  check('A new game starts with every pool balanced', Object.keys(pc).every(function (id) { return Math.abs(pc[id].cover - 1.05) < 0.01 || pc[id].cover === 9; }));
+  // an old save (car-mile demand) keeps its coverage when rebased
+  var o = E.newGame('fb3o'); delete o.fleetModel; o.pools.slCoach.demand0 = 1; Object.keys(o.pools).forEach(function (id) { var pl = o.pools[id]; if (pl.group || !pl.demand0) return; var d = 0; o.routes.forEach(function (r) { if (r.active && r.pools.indexOf(id) >= 0) d += r.rt * r.miles * (id === 'dieselLoco' || id === 'elecLoco' ? (r.line === 'LD' ? 2 : 1) : 1); }); pl.demand0 = d; delete pl.overhead; });
+  var po = E.poolCheck(o, o.levers);
+  check('Old saves convert to the trainset model without errors', o.fleetModel === 2 && Object.keys(po).every(function (id) { return isFinite(po[id].cover); }));
+  // retiring surplus: a pool no route uses can go entirely
+  var r = E.newGame('fb3r'); var lv = E.clone(r.levers);
+  Object.keys(lv.routes).forEach(function (id) { var rr = route(r, id); if (rr.line === 'LD' && rr.pools.indexOf('slCoach') >= 0) { lv.routes[id].family = 'single'; } });
+  var units0 = r.pools.slSleeper.parts.reduce(function (a, p) { return a + p.units; }, 0);
+  lv.retire = { slSleeper: 5 }; r.inbox.forEach(function (e) { e.choice = 0; }); var r1 = E.resolveTurn(r, lv);
+  var units1 = r1.pools.slSleeper.parts.reduce(function (a, p) { return a + p.units; }, 0);
+  check('Surplus cars can be retired', units1 <= units0 && (r1.levers.retire === undefined || Object.keys(r1.levers.retire).length === 0), units0 + ' to ' + units1);
+  var ph = E.newGame('fb3p'); ph.phaseOut = { turn: 0, until: 1 }; var lvp = E.clone(ph.levers);
+  Object.keys(lvp.routes).forEach(function (id) { var rr = route(ph, id); if (rr.line === 'LD' && rr.families.indexOf('single') >= 0) lvp.routes[id].family = 'single'; });
+  ph.turn = 1; ph.inbox.forEach(function (e) { e.choice = 0; }); var ph1 = E.resolveTurn(ph, lvp);
+  var left = ['slCoach', 'slSleeper', 'slSupport'].map(function (id) { var x = E.poolCheck(ph1, ph1.levers)[id]; return (x && x.routes.length) ? -1 : ph1.pools[id].parts.reduce(function (a, p) { return a + p.units; }, 0); });
+  check('Unused Superliner pools retire when the phase-out ends', left.every(function (n) { return n <= 0; }), left.join(', '));
+  // money flow record
+  var mf = run(1, null, 'fb3m').s, f = mf.last.flow;
+  check('Last quarter\'s money flow adds up', f && Math.abs(f.start.nec + f.grant.nec + f.ops.nec - f.capital.nec + (f.toReserve.nec ? -f.toReserve.nec : 0) - mf.money.nec) < 50, f ? JSON.stringify({ ops: Math.round(f.ops.nec), cap: Math.round(f.capital.nec) }) : '');
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

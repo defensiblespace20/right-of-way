@@ -78,12 +78,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     choices: [
       { label: 'Match the President\'s budget', detail: 'The President asks for ' + (pr >= 0 ? (pr === 0 ? 'flat funding' : 'about ' + Math.round(pr * 100) + '% more') : 'about ' + Math.round(-pr * 100) + '% less') + '. USDOT +4' + (pr < 0 ? ', appropriators −3' : '') + '. Next year\'s grants trend toward the President\'s number.' },
       { label: 'Match current funding', detail: 'No change in the odds.' },
-      { label: 'Ambitious: ask Congress to restore multiyear capital money', detail: '10 political capital. Appropriators and labor +5, USDOT −4. Next year\'s grants trend about 3% higher.' }
+      { label: 'Ambitious: ask Congress to restore multiyear capital money', detail: '10 political capital. Appropriators and labor +5, USDOT −4. Next year\'s grants trend about 3% higher' + (pr > 0 ? ' than the President\'s number (about ' + Math.round(pr * 100 + 3) + '% in all)' : '') + '.' }
     ] }; },
     effects: [
       function (s, ctx) { var pr = ctx.pres === undefined ? -0.03 : ctx.pres; return { rel: pr < 0 ? { usdot: 4, approps: -3 } : { usdot: 4 }, flags: { requestStance: -1, presTrend: pr } }; },
       { flags: { requestStance: 0 } },
-      { pc: -10, rel: { approps: 5, labor: 5, usdot: -4 }, flags: { requestStance: 1 } }
+      function (s, ctx) { var pr = ctx.pres === undefined ? -0.03 : ctx.pres; return { pc: -10, rel: { approps: 5, labor: 5, usdot: -4 }, flags: { requestStance: 1, presTrend: pr } }; }
     ] });
 
   sched({ id: 'fy27Approps', turns: [1], kind: 'info', setup: function (s) {
@@ -98,6 +98,35 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     choices: [{ label: 'Noted', detail: 'Funding updates from this quarter.' }] }; },
     effects: [function (s, ctx) { return { grants: { nec: ctx.pick.nec, nn: ctx.pick.nn, basis: 'FY27 ' + ctx.pick.label } }; }] });
 
+  // Virginia's Long Bridge (a second two-track Potomac crossing) and Richmond layover yard open about 2030;
+  // Virginia then adds the Richmond trains and the third Newport News train it has planned (VA in RW.data.virginia2030)
+  sched({ id: 'longBridge', turns: [13], setup: function (s) { var u = E().necUse(s, s.levers), V = RW.data.virginia2030; return { roomWP: s.slotCap['nec-wp'] - u['nec-wp'].total, roomPN: s.slotCap['nec-pn'] - u['nec-pn'].total, add: V.add }; },
+    card: function (s, ctx) { var V = RW.data.virginia2030, n = V.add['va-richmond'] + V.add['va-newport-news']; return {
+    title: 'Long Bridge opens: Virginia adds trains',
+    body: 'Virginia\'s new Long Bridge over the Potomac and its Richmond layover yard are finished. Virginia will pay for ' + V.add['va-richmond'] + ' more Richmond round trips and a third Newport News train, ' + n + ' in all, and asks where they should run north of Washington. There is room for ' + E().fmtRt(Math.max(0, ctx.roomWP)) + ' more trains between Washington and Philadelphia and ' + E().fmtRt(Math.max(0, ctx.roomPN)) + ' between Philadelphia and New York.',
+    choices: [
+      { label: 'Run them through to New York and Boston, like today\'s trains', detail: 'Most riders. Uses ' + n + ' more slots on every segment the trains run on; you may need to move Regional trips or negotiate more capacity on the NEC timetable before the next quarter. States +3.' },
+      { label: 'Turn the new Richmond trains at Washington', detail: 'The four new Richmond trains end at Washington: fewer riders on them, no NEC slots. The trains already running keep their ends, and the Newport News train runs through. You can move trains between ends later on the NEC timetable. Virginia accepts it. States +1.' },
+      { label: 'Ask Virginia to wait a year', detail: 'No new trains until next year\'s review. States −4.' }
+    ] }; },
+    effects: [
+      function (s, ctx) { var n = RW.data.virginia2030.apply(s, false); return { rel: { states: 3 }, note: n || undefined }; },
+      function (s, ctx) { var n = RW.data.virginia2030.apply(s, true); return { rel: { states: 1 }, note: n || undefined }; },
+      function (s) { s.flags.longBridgeRetry = s.turn + 4; return { rel: { states: -4 } }; }
+    ] });
+  sched({ id: 'longBridge2', turns: [17, 21, 25, 29, 33], when: function (s) { return s.flags.longBridgeRetry && s.turn >= s.flags.longBridgeRetry && !s.flags.longBridgeDone; },
+    card: function (s) { return {
+    title: 'Virginia asks again about its new trains', body: 'Long Bridge is open and Virginia still wants to add ' + (RW.data.virginia2030.add['va-richmond'] + RW.data.virginia2030.add['va-newport-news']) + ' round trips.',
+    choices: [
+      { label: 'Run them through to New York and Boston', detail: 'Uses more NEC slots on every segment they run on. States +3.' },
+      { label: 'Turn the new Richmond trains at Washington', detail: 'Fewer riders on them, no NEC slots for them. States +1.' },
+      { label: 'Wait another year', detail: 'States −4.' }
+    ] }; },
+    effects: [
+      function (s) { var n = RW.data.virginia2030.apply(s, false); return { rel: { states: 3 }, note: n || undefined }; },
+      function (s) { var n = RW.data.virginia2030.apply(s, true); return { rel: { states: 1 }, note: n || undefined }; },
+      function (s) { s.flags.longBridgeRetry = s.turn + 4; return { rel: { states: -4 } }; }
+    ] });
   sched({ id: 'airoLaunch', turns: [3], card: function () { return {
     title: 'Airo on the Northeast Regional',
     body: 'The first Airo trainsets for the Northeast Regional have finished testing. Mechanical says two more months of shakedown would catch more faults; marketing wants them in service for the Thanksgiving and holiday peak.',
@@ -459,6 +488,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // a new administration is announced before that February's grant request is drawn up
     Object.keys(SCHED).sort(function (a, b) { return (b === 'newAdmin') - (a === 'newAdmin'); }).forEach(function (id) {
       var d = SCHED[id];
+      if (d.when && !d.when(s)) return;
       if ((d.turns && d.turns.indexOf(s.turn) >= 0) || (d.every && s.turn > 0 && s.turn % d.every === 0 && (!d.turns || d.turns.indexOf(s.turn) < 0))) {
         var ctx = d.setup ? d.setup(s) : {};
         s.inbox.push(inst(d, s, ctx));
@@ -519,7 +549,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // appropriations for the new year
     var m = s.meters, g = s.grants;
     var stance = s.flags.requestStance || 0;
-    var drift = 0.0 + (stance === -1 ? (s.flags.presTrend !== undefined ? s.flags.presTrend : -0.03) : 0.03 * stance) + 0.002 * (m.approps - 50) + (s.flags.authBump ? 0.03 : 0) + (s.flags.adminFriendly === false ? -0.04 : 0) + (s.flags.adminFriendly ? 0.02 : 0) + (s.flags.grantRisk ? -0.03 : 0);
+    var drift = 0.0 + (stance === -1 ? (s.flags.presTrend !== undefined ? s.flags.presTrend : -0.03) : stance === 1 ? 0.03 + Math.max(0, s.flags.presTrend || 0) : 0) + 0.002 * (m.approps - 50) + (s.flags.authBump ? 0.03 : 0) + (s.flags.adminFriendly === false ? -0.04 : 0) + (s.flags.adminFriendly ? 0.02 : 0) + (s.flags.grantRisk ? -0.03 : 0);
     drift += (E().rand(s) - 0.5) * 0.04;
     var nec = Math.round(g.nec * (1 + drift)), nn = Math.round(g.nn * (1 + drift));
     var fy = last.fy + 1;

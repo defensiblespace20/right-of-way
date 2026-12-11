@@ -52,13 +52,16 @@ RW.data.params = {
     "overhaulCostPerUnitQ": {"low": 0.0, "normal": 0.05, "high": 0.11},   // $M per unit per quarter, capital
     "cannibalAvail": 0.03, "cannibalDecay": 0.008,
     "spareRatio": 1.05,
+    // equipment a route ties up follows its trainset cycle (running time both ways plus turnaround at each end),
+    // not its car-miles: a long western train sits in fewer terminals per mile than a short eastern one (est)
+    "cycle": {"mph": {"LD": 45, "SS": 50, "NEC": 65}, "turnH": {"LD": 12, "SS": 2, "NEC": 1.5}},
     "lostAvailDelay": 1.5,
     "acela1": {"keepCostQ": 2.5, "conditionDecay": 0.012, "retireAt": 20, "delayPerShare": 1.0},
     "teething": {"rush": 0.10, "standard": 0.04, "careful": 0.0},
     "pace": {"rush": 1.34, "standard": 1.0, "careful": 0.67}
   },
   "workforce": {
-    "attritionQ": 0.02, "otAttritionPer5": 0.01, "graduateRate": 0.85,
+    "attritionQ": 0.02, "hireCapMin": 600, "hireCapShare": 0.06, "otAttritionPer5": 0.01, "graduateRate": 0.85,
     "traineeCostQ": 20, "otPremium": 0.5, "laborShareOfCost": 0.5
   },
   "stateShareSwing": {"full": 0.08, "phase": 0.03, "absorb": 0.0},

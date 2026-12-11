@@ -75,7 +75,6 @@ RW.data.baseEquip = {
   "heartland-flyer": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "single": {"name": "Amfleet I and Airo cars", "pools": ["amfleet1", "dieselLoco"]}}
 };
 RW.data.slotGroups = {
-  "nec": {"name": "Northeast Corridor (Acela and Northeast Regional)", "short": "NEC", "routes": ["acela", "ner"], "dealRoute": "acela"}
 };
 RW.data.capacity = {
   "ceiling": {"AMTK": 0.25, "COMM": 0.15},   // extra round trips allowed without a deal, as a share of today's (at least 1); freight hosts allow none

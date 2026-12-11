@@ -105,7 +105,7 @@
       var inPipe = E.sum(c.pipeline, function (q) { return q.n; }) * W.graduateRate;
       var proj = c.staff + inPipe - c.staff * W.attritionQ * c.lag;
       var need = c.required * 1.02 - proj;
-      lv.hiring[id] = E.clamp(Math.round((c.staff * W.attritionQ + 0.5 * need) / W.graduateRate), 0, 600);
+      lv.hiring[id] = E.clamp(Math.round((c.staff * W.attritionQ + 0.5 * need) / W.graduateRate), 0, E.hireCap(s, id));
     });
   }
 
