@@ -37,6 +37,8 @@ RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches hav
 RW.data.orders = {
   "airoOption":  {"name": "Airo corridor trainsets (Siemens options)", "tranche": "10 trainsets", "unitWord": "trainsets", "maxTranches": 8, "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo option sets (6 car-equivalents each)", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
                   "describe": "Options on the Siemens contract, built on the existing Sacramento line. Each set retires six Amfleet I cars, unless you keep them in service on the Fleet tab."},
+  "cascadesOption": {"name": "Airo trainsets for the Cascades (Siemens options)", "tranche": "2 trainsets", "unitWord": "trainsets", "maxTranches": 4, "pool": "airo", "part": {"id": "airoCascadesOpt", "name": "Airo (Cascades, added order)", "avail": 0.92}, "units": 2, "costPer": 32, "firstQ": 6, "perQ": 1,
+                  "describe": "More of the Cascades' own Airo sets, built on the Sacramento line alongside Washington's order. Each set lets the Cascades run more trains a day; the host railroads still cap how many (Max on the National timetable)."},
   "alc42Option": {"name": "ALC-42 Charger diesels (Siemens options)", "tranche": "25 locomotives", "unitWord": "locomotives", "maxTranches": 6, "pool": "dieselLoco", "part": {"id": "alc42Opt", "name": "ALC-42 option units", "avail": 0.93}, "units": 25, "costPer": 8, "firstQ": 4, "perQ": 3, "retires": {"part": "p42", "per": 1, "floor": 0},
                   "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet. Each one retires a P42, unless you keep them in service on the Fleet tab."},
   "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 4, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
@@ -129,7 +131,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
   "followOnQ": 4,
   // paying a builder to add a production line: deliveries on that line run faster from lagQ quarters on (est)
   "lines": {
-    "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
+    "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "cascadesOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
     "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
     "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
   },

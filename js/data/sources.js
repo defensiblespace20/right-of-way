@@ -4,6 +4,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.sources = {
   "connects-us": {"title": "Amtrak Connects US: full report (2021)", "url": "https://media.amtrak.com/?p=7232", "accessed": "2026-12-08"},
+  "fy26-ridership": {"title": "Amtrak FY26 year-end ridership fact sheet, by route (via Railway Age, Nov. 2026)", "url": "https://www.railwayage.com/wp-content/uploads/2026/11/FY26-Year-End-Ridership-Fact-Sheet.pdf", "accessed": "2026-12-11"},
+  "cascades-airo": {"title": "OPB: Amtrak Cascades Airo trains debut Sept. 30 in the Pacific Northwest (Sept. 27, 2026)", "url": "https://www.opb.org/article/2026/09/27/amtrak-cascades-airo-trains-debut/", "accessed": "2026-12-11"},
+  "hiawatha-venture": {"title": "Urban Milwaukee: new Hiawatha passenger cars (Aug. 19, 2026)", "url": "https://urbanmilwaukee.com/?p=992892", "accessed": "2026-12-11"},
+  "borealis-4th": {"title": "Mass Transit: Amtrak Borealis adds fourth train car to daily departures (2026)", "url": "https://www.masstransitmag.com/rail/news/55410996/mn-amtrak-borealis-adds-fourth-train-car-to-daily-departures", "accessed": "2026-12-11"},
+  "surfliner-13": {"title": "Trains: Pacific Surfliner adds 13th LA–San Diego round trip (Jan. 26, 2026)", "url": "https://www.trains.com/pro/passenger/intercity/pacific-surfliner-adds-13th-la-san-diego-round-trip", "accessed": "2026-12-11"},
+  "capitol-15": {"title": "Wikipedia: Capitol Corridor (15 weekday round trips from Dec. 8, 2025)", "url": "https://en.wikipedia.org/wiki/Capitol_Corridor", "accessed": "2026-12-11"},
+  "keystone-wiki": {"title": "Wikipedia: Keystone Service (13 weekday Keystones, 9 through to New York)", "url": "https://en.wikipedia.org/wiki/Keystone_Service", "accessed": "2026-12-11"},
   "va-2030": {"title": "Axios Richmond: Nearly hourly trains to D.C. are on Richmond's horizon (December 3, 2026)", "url": "https://www.axios.com/local/richmond/2026/12/03/richmond-dc-amtrak-virginia-passenger-rail-expansion-2030", "accessed": "2026-12-11"},
   "va-bristol": {"title": "Virginia DRPT: Bristol Extension Study (2021 report to the General Assembly)", "url": "https://rga.lis.virginia.gov/Published/2021/RD873/PDF", "accessed": "2026-12-11"},
   "va-commonwealth": {"title": "Commonwealth Corridor (Wikipedia, citing the 2021 DRPT feasibility study)", "url": "https://en.wikipedia.org/wiki/Commonwealth_Corridor", "accessed": "2026-12-11"},

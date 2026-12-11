@@ -430,13 +430,15 @@
     var leTxt = Object.keys(s.lifeExt).filter(function (id) { return s.lifeExt[id].until > s.turn; }).map(function (id) { var x = s.lifeExt[id]; return s.pools[id].name + (s.turn < x.shopUntil ? ' in the shops until ' + E.turnInfo(x.shopUntil).label : ' extended until ' + E.turnInfo(x.until).label); });
     if (ordersTxt.length || leTxt.length) out += '<p class="small">' + (ordersTxt.length ? 'On order: ' + esc(ordersTxt.join('; ')) + '. ' : '') + (leTxt.length ? 'Life extension: ' + esc(leTxt.join('; ')) + '.' : '') + '</p>';
     out += viewLabor();
-    out += '<h2>Crews</h2><p class="muted">Hires join after a qualification lag (engineers 3 quarters, conductors and mechanics 2, onboard 1); 85% graduate. Each craft can take up to 6% of its size in new hires a quarter (at least 600). Coverage is staff against what the timetable needs. Overtime fills gaps up to the cap, costs a 50% premium and raises attrition above 5%.</p>';
-    out += '<div class="card"><table><tr><th>Craft</th><th>Staff</th><th>Needed</th><th>Coverage</th><th>Overtime</th><th>In training</th><th>Hires per quarter</th></tr>';
+    out += '<h2>Crews</h2><p class="muted">Hires join after a qualification lag (engineers 3 quarters, conductors and mechanics 2, onboard 1); 85% graduate. About 2% of each craft leaves every quarter, more when overtime runs high, so a big craft needs many hires just to hold steady. Each craft can take up to 6% of its size in new hires a quarter (at least 600). Coverage is staff against what the timetable needs. Overtime fills gaps up to the cap, costs a 50% premium and raises attrition above 5%.</p>';
+    out += '<div class="card"><table><tr><th>Craft</th><th>Staff</th><th>Needed</th><th>Coverage</th><th>Overtime</th><th>In training</th><th title="Trainees who qualified last quarter, and staff who retired or quit">Joined · left last qtr</th><th>Hires per quarter</th></tr>';
     Object.keys(s.crafts).forEach(function (id) {
       var c = s.crafts[id];
       var cov = c.cov !== undefined ? c.cov : c.staff / c.required;
       out += '<tr><td>' + esc(c.name) + '</td><td>' + Math.round(c.staff).toLocaleString() + '</td><td>' + Math.round(c.required).toLocaleString() + '</td>';
       out += '<td class="' + (cov < 0.95 ? 'bad' : cov >= 1 ? 'good' : '') + '">' + pct(cov) + '</td><td>' + pct(c.ot || 0, 1) + '</td><td>' + Math.round(E.sum(c.pipeline, function (q) { return q.n; })) + '</td>';
+      var net = (c.lastGrads || 0) - (c.lastAttrition || 0);
+      out += '<td class="small">' + (c.lastGrads === undefined ? '<span class="muted">after the first quarter</span>' : '+' + Math.round(c.lastGrads).toLocaleString() + ' · −' + Math.round(c.lastAttrition || 0).toLocaleString() + ' <span class="' + (net < 0 ? 'bad' : 'muted') + '">(' + (net >= 0 ? '+' : '−') + Math.abs(Math.round(net)).toLocaleString() + ')</span>') + '</td>';
       out += '<td><input type="number" step="5" min="0" max="' + E.hireCap(s, id) + '" data-hire="' + id + '"' + lock('crews', 'hiring:' + id) + ' value="' + lv.hiring[id] + '"></td></tr>';
     });
     out += '</table></div>';
@@ -471,11 +473,12 @@
     var out = '<h3>Where last quarter\'s money went</h3><p class="small"><strong>Operating</strong> money runs the trains: fares, food and state payments in; crews, fuel, maintenance and host fees out. <strong>Capital</strong> money builds things that last: track, bridges, tunnels, stations and equipment. The NEC\'s operating surplus stays in the NEC account, and the capital program spends that account first on NEC bridges, tunnels and repair, so the balance seldom builds up. National Network grants cover state and long-distance losses first; what is left goes to capital.</p>';
     if (!f) return out + '<p class="small muted">The table appears after your first quarter.</p>';
     var row = function (k, name) {
-      var end = h.money[k], other = end - f.start[k] - f.grant[k] - f.ops[k] + f.capital[k];
-      return '<tr><td>' + name + '</td><td>' + M(f.start[k]) + '</td><td>+' + M(f.grant[k]) + '</td><td class="' + (f.ops[k] < 0 ? 'bad' : 'good') + '">' + (f.ops[k] < 0 ? '' : '+') + M(f.ops[k]) + '</td><td>−' + M(f.capital[k]) + '</td><td>' + (Math.abs(other) < 0.5 ? '' : (other > 0 ? '+' : '') + M(other)) + '</td><td>' + M(end) + '</td></tr>';
+      var ol = (f.outlays || {})[k] || 0, end = h.money[k], other = end - f.start[k] - f.grant[k] - f.ops[k] + f.capital[k] + ol;
+      return '<tr><td>' + name + '</td><td>' + M(f.start[k]) + '</td><td>+' + M(f.grant[k]) + '</td><td class="' + (f.ops[k] < 0 ? 'bad' : 'good') + '">' + (f.ops[k] < 0 ? '' : '+') + M(f.ops[k]) + '</td><td>−' + M(f.capital[k]) + '</td><td>' + (ol > 0.5 ? '−' + M(ol) : '') + '</td><td>' + (Math.abs(other) < 0.5 ? '' : (other > 0 ? '+' : '') + M(other)) + '</td><td>' + M(end) + '</td></tr>';
     };
-    out += '<table><tr><th>Account</th><th>Start</th><th>Grant</th><th>Operating result</th><th>Capital spent</th><th>Other</th><th>End</th></tr>' + row('nec', 'NEC') + row('nn', 'National Network') + '</table>';
-    out += '<p class="small muted">"Other" is a loss moved to the working-capital reserve when an account ran dry, plus debt service and similar transfers. Capital also draws on IIJA carryover and loans; ' + M(f.capital.total) + ' was spent in all.</p>';
+    out += '<table><tr><th>Account</th><th>Start</th><th>Grant</th><th>Operating result</th><th>Capital program</th><th>Orders, deals and initiatives</th><th>Other</th><th>End</th></tr>' + row('nec', 'NEC') + row('nn', 'National Network') + '</table>';
+    var olR = ((f.outlays || {}).reserve || 0) + ((f.outlays || {}).iija || 0) + ((f.outlays || {}).rrif || 0);
+    out += '<p class="small muted">The National Network grant pays the long-distance and state-route losses and the costs the whole railroad shares (crews in training, host incentives, events) first; only what is left goes to capital. "Orders, deals and initiatives" is capital paid outside the capital program: equipment deposits and deliveries, capacity deals, studies and the like, charged to the National Network account first, then the NEC, IIJA carryover, loans and the reserve' + (olR > 0.5 ? ' (' + M(olR) + ' of it came from those last three)' : '') + '. "Other" is a loss covered by the working-capital reserve when an account ran dry, plus similar transfers. The capital program spent ' + M(f.capital.total) + ' in all.</p>';
     return out;
   }
   VIEWS.capital = function () {
@@ -598,10 +601,17 @@
     return '<div class="necbar" title="' + kinds.map(function (k) { return k[1] + ' ' + E.fmtRt(u[k[0]]); }).join(', ') + '">' + kinds.map(function (k) { return u[k[0]] > 0 ? '<i class="nk-' + k[0] + '" style="width:' + (100 * u[k[0]] / w).toFixed(1) + '%"></i>' : ''; }).join('') + (cap < w ? '' : '<b style="left:' + (100 * cap / w).toFixed(1) + '%"></b>') + '</div>';
   }
   VIEWS.nec = function () {
-    var s = state, out = assistPanel(), N = D.nec, fc = E.forecast(s, lv);
+    var s = state, out = assistPanel(), N = D.nec;
     E.necLevers(s, lv);
-    var u = E.necUse(s, lv);
+    var fc = E.forecast(s, lv), u = E.necUse(s, lv);
+    // the forecast at last quarter's NEC timetable, to show what each change does
+    var lvB = E.clone(lv); lvB.nec = E.clone(s.necEnds || lv.nec); E.necLevers(s, lvB);
+    var fcB = E.forecast(s, lvB), changed = JSON.stringify(lvB.nec) !== JSON.stringify(lv.nec);
+    function dR(id) { var a = fc[id], b = fcB[id]; if (!a || !b) return ''; var d = a.riders - b.riders; return Math.abs(d) < 500 ? '' : ' <span class="small ' + (d > 0 ? 'good' : 'bad') + '">' + (d > 0 ? '+' : '−') + riders(Math.abs(d)) + '</span>'; }
+    var necIds = ['acela', 'ner'].concat(N.branches.map(function (b) { return b.route; }));
+    var dTot = E.sum(necIds, function (id) { return fc[id] && fcB[id] ? fc[id].riders - fcB[id].riders : 0; });
     out += '<h2>NEC timetable</h2><p class="muted">The Northeast Corridor runs as four segments, each with its own ceiling: the trains a day its owners have agreed to. Acela and the Northeast Regional are set by service pattern, so every train stays whole end to end; for the state and long-distance trains that use the corridor, you choose how many of each route\'s trains end at each point. Each segment counts every train that runs on it. Riders follow city pairs: a train that stops short loses the trips it no longer serves, and about a third of riders on a train cut back ride the Regional instead. Branch and long-distance trains count half toward Regional markets.</p>';
+    out += '<div class="necreset card small">' + (changed ? 'You have changed the NEC timetable this quarter: riders on the trains it covers ' + (dTot >= 0 ? 'up ' : 'down ') + riders(Math.abs(dTot)) + ' next quarter against last quarter\'s timetable (green and red figures below). <button class="ghost small" data-necreset="1">Reset to last quarter\'s NEC timetable</button>' : 'This is last quarter\'s NEC timetable. Change anything below and the forecast shows the gain or loss in riders against it, with a button to put it back.') + '</div>';
     out += '<div class="card"><table><tr><th style="text-align:left">Segment</th><th>In use</th><th>Ceiling</th><th style="text-align:left;width:45%">Acela · Regional · state · long-distance</th><th></th></tr>';
     N.segments.forEach(function (g) {
       var x = u[g.id], cap = s.slotCap[g.id], neg = s.negotiations.filter(function (n) { return n.route === g.id; })[0];
@@ -616,7 +626,7 @@
       N.patterns[p[0]].forEach(function (pt) { var v = lv.nec[p[0]][pt.id] || 0; tot += v; out += '<tr><td style="text-align:left">' + esc(pt.name) + '</td><td>' + E.patMiles(pt) + '</td><td><input type="number" min="0" max="40" step="1" data-necpat="' + p[0] + ':' + pt.id + '" value="' + v + '"></td></tr>'; });
       var r = routeById(p[0]), f = fc[p[0]];
       out += '<tr><td style="text-align:left"><strong>Total</strong></td><td>' + Math.round(E.necAvg(lv.nec, p[0])) + ' avg</td><td><strong>' + tot + '</strong></td></tr></table>';
-      if (f) out += '<p class="small">Forecast: ' + riders(f.riders) + ' riders next quarter.</p>';
+      if (f) out += '<p class="small">Forecast: ' + riders(f.riders) + ' riders next quarter' + dR(p[0]) + '.</p>';
       out += '</div>';
     });
     out += '</div>';
@@ -634,7 +644,7 @@
       }
       var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var sp = b.opts[a.opt].span; if (sp[0] !== sp[1]) segs.push(E.fmtRt(a.n) + ' × ' + N.nodeNames[sp[0]] + '–' + N.nodeNames[sp[1]]); });
       var f = fc[b.route];
-      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no NEC slots') + '</td><td>' + (f ? riders(f.riders) : '') + '</td></tr>';
+      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no NEC slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
     });
     out += '</table><p class="small muted">Cutting a state train back costs standing with its state (and the state pays for fewer miles); cutting a long-distance train back to Washington costs a little with authorizers. Extending north uses more slots and adds riders and cost. Round trips for these routes are set on the National timetable.</p><p class="cite">Segment ceilings, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
     return out;
@@ -823,7 +833,9 @@
       var sel = capSel.route && cand.indexOf(capSel.route) >= 0 ? capSel.route : cand[0];
       var r = sel ? E.capDealRoute(s, sel) : null, adds = sel && s.slotCap[sel] < 1 ? [[1 - s.slotCap[sel], 'to daily service']] : [[1, '+1 round trip'], [2, '+2 round trips'], [4, '+4 round trips']];
       var add = adds.some(function (a) { return a[0] === capSel.add; }) ? capSel.add : adds[0][0];
-      extra = '<select id="cap-route" data-capsel="route">' + cand.map(function (ck) { return '<option value="' + ck + '"' + (ck === sel ? ' selected' : '') + '>' + esc(E.capName(s, ck)) + ' (max ' + E.fmtRt(s.slotCap[ck]) + (D.slotGroups[ck] ? ', shared' : '') + ')</option>'; }).join('') + '</select> ';
+      // each option shows its odds for the number of round trips chosen, so routes can be compared without picking each one
+      var oddsOf = function (ck) { var a0 = s.slotCap[ck] < 1 ? 1 - s.slotCap[ck] : (capSel.add || 1); try { return pct(E.capacityDeal(s, E.capDealRoute(s, ck), a0).chance) + ' chance'; } catch (e) { return ''; } };
+      extra = '<select id="cap-route" data-capsel="route">' + cand.map(function (ck) { var od = oddsOf(ck); return '<option value="' + ck + '"' + (ck === sel ? ' selected' : '') + '>' + esc(E.capName(s, ck)) + ' (max ' + E.fmtRt(s.slotCap[ck]) + (D.slotGroups[ck] ? ', shared' : '') + (od ? ', ' + od : '') + ')</option>'; }).join('') + '</select> ';
       extra += '<select id="cap-add" data-capsel="add">' + adds.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === add ? ' selected' : '') + '>' + a[1] + '</option>'; }).join('') + '</select> ';
       if (r) { var dl = E.capacityDeal(s, r, add); extra += '<p class="small">With ' + esc(dl.who.join(', ')) + ': about ' + pct(dl.chance) + ' chance, answer in ' + dl.lag + ' quarter' + (dl.lag > 1 ? 's' : '') + ', ' + M(dl.amtrakCost) + ' to Amtrak if signed' + (dl.stateShare ? ' (state pays ' + pct(dl.stateShare) + ')' : '') + '. Studies cost ' + M(D.capacity.studyCost) + ' either way; a refusal sours the owner and you must wait ' + D.capacity.retryWaitQ + ' quarters.</p>'; }
       capSel.route = sel; capSel.add = add;
@@ -1270,6 +1282,7 @@
     main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') ordSel.xkind = el.value; else ordSel.n = +el.value; render(); }); });
     main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); lv.nec[k[0]][k[1]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-necreset]').forEach(function (el) { el.addEventListener('click', function () { lv.nec = E.clone(state.necEnds); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-necalloc]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necalloc.split(':'); E.setAlloc(state, lv, k[0], k[1], num(el)); save(); render(); }); });
     main.querySelectorAll('[data-capseg]').forEach(function (el) { el.addEventListener('click', function () { capSel.route = el.dataset.capseg; tab = 'initiatives'; render(); window.scrollTo(0, 0); }); });
     main.querySelectorAll('[data-retire]').forEach(function (el) { el.addEventListener('change', function () { lv.retire = lv.retire || {}; lv.retire[el.dataset.retire] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });

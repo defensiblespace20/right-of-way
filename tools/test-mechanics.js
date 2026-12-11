@@ -214,7 +214,7 @@ var ks = E.newGame('ks'); ks.inbox.forEach(function (e) { e.choice = 0; });
 var lvK = E.clone(ks.levers); E.setAlloc(ks, lvK, 'keystone', 'N', 4); var uK = E.necUse(ks, lvK), u0 = E.necUse(ks, ks.levers);
 var fK = E.forecast(ks, lvK), f0 = E.forecast(ks, ks.levers), ks1 = E.resolveTurn(ks, lvK), ks0 = E.resolveTurn(ks, E.clone(ks.levers));
 check('Cutting Keystones back to Philadelphia frees slots, loses riders, helps the Regional a little and costs with the states',
-  Math.abs(uK['nec-pn'].total - (u0['nec-pn'].total - 8)) < 1e-6 && fK.keystone.riders < f0.keystone.riders * 0.8 && fK.ner.riders > f0.ner.riders && ks1.meters.states < ks0.meters.states,
+  Math.abs(uK['nec-pn'].total - (u0['nec-pn'].total - 5)) < 1e-6 && fK.keystone.riders < f0.keystone.riders * 0.8 && fK.ner.riders > f0.ner.riders && ks1.meters.states < ks0.meters.states,
   'Keystone ' + Math.round(f0.keystone.riders / 1000) + 'k -> ' + Math.round(fK.keystone.riders / 1000) + 'k, NER ' + Math.round(f0.ner.riders / 1000) + 'k -> ' + Math.round(fK.ner.riders / 1000) + 'k');
 var lvC = E.clone(ks.levers); E.setAlloc(ks, lvC, 'crescent', 'B', 1); var uC = E.necUse(ks, lvC), fC = E.forecast(ks, lvC), ksC = E.resolveTurn(ks, lvC);
 check('Extending the Crescent to Boston uses New York–Boston slots and adds riders and miles',
@@ -224,13 +224,13 @@ check('Shorter Acela patterns cost less and lose Boston riders', route(ksA, 'ace
 // an older save with one shared NEC ceiling
 var os = E.newGame('oldnec'); delete os.necSeg; delete os.necBase; ['nec-wp', 'nec-pn', 'nec-nh', 'nec-hb'].forEach(function (k) { delete os.slotCap[k]; }); os.slotCap.nec = 48; delete os.levers.nec;
 os.inbox.forEach(function (e) { e.choice = 0; }); var os1 = E.resolveTurn(os, E.clone(os.levers));
-check('Old saves split the shared NEC ceiling into segments', os1.slotCap['nec-wp'] === 58 && os1.slotCap.nec === undefined && os1.levers.nec && os1.levers.routes.acela.rt === 16);
+check('Old saves split the shared NEC ceiling into segments', os1.slotCap['nec-wp'] === 62 && os1.slotCap.nec === undefined && os1.levers.nec && os1.levers.routes.acela.rt === 16);
 var lvN = E.clone(ks.levers); E.setAlloc(ks, lvN, 'va-norfolk', 'N', 1); E.setAlloc(ks, lvN, 'va-norfolk', 'W', 1); var uN = E.necUse(ks, lvN);
 check('A route\'s trains can be split among NEC ends', JSON.stringify(lvN.nec.alloc['va-norfolk']) === JSON.stringify({ B: 1, N: 1, W: 1 }) && Math.abs(uN['nec-hb'].state - u0['nec-hb'].state + 2) < 1e-6 && Math.abs(uN['nec-wp'].state - u0['nec-wp'].state + 1) < 1e-6, JSON.stringify(lvN.nec.alloc['va-norfolk']));
 var lvR = E.clone(ks.levers); lvR.routes.keystone.rt = 16; E.necLevers(ks, lvR); var lvR2 = E.clone(ks.levers); lvR2.routes.keystone.rt = 10; E.necLevers(ks, lvR2);
-check('Added Keystones end at Philadelphia; cut ones come from Philadelphia first', lvR.nec.alloc.keystone.N === 12 && lvR.nec.alloc.keystone.P === 4 && lvR2.nec.alloc.keystone.N === 10 && lvR2.nec.alloc.keystone.P === 0, JSON.stringify([lvR.nec.alloc.keystone, lvR2.nec.alloc.keystone]));
+check('Added Keystones end at Philadelphia; cut ones come from Philadelphia first', lvR.nec.alloc.keystone.N === 9 && lvR.nec.alloc.keystone.P === 7 && lvR2.nec.alloc.keystone.N === 9 && lvR2.nec.alloc.keystone.P === 1, JSON.stringify([lvR.nec.alloc.keystone, lvR2.nec.alloc.keystone]));
 var ol = E.clone(ks.levers); ol.nec.split = { keystone: 9 }; ol.nec.ends = { crescent: 'W' }; delete ol.nec.alloc; E.necLevers(ks, ol);
-check('Older saves keep their NEC ends', ol.nec.alloc.keystone.N === 9 && ol.nec.alloc.keystone.P === 5 && ol.nec.alloc.crescent.W === 1 && !ol.nec.split);
+check('Older saves keep their NEC ends', ol.nec.alloc.keystone.N === 9 && ol.nec.alloc.keystone.P === 4 && ol.nec.alloc.crescent.W === 1 && !ol.nec.split);
 // Virginia after Long Bridge
 var vb = E.newGame('lb'); vb.inbox = [RW.events.make(vb, 'longBridge')]; vb.inbox[0].choice = 0; var vb1 = E.resolveTurn(vb, E.clone(vb.levers));
 check('Long Bridge adds Virginia trains without breaking the NEC ceilings', vb1.levers.routes['va-richmond'].rt === 6 && E.validateLevers(vb1, E.clone(vb1.levers)).filter(function (e) { return /NEC/.test(e); }).length === 0, 'Richmond ' + JSON.stringify(vb1.levers.nec.alloc['va-richmond']) + ', Newport News ' + vb1.levers.routes['va-newport-news'].rt);
@@ -617,6 +617,25 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // money flow record
   var mf = run(1, null, 'fb3m').s, f = mf.last.flow;
   check('Last quarter\'s money flow adds up', f && Math.abs(f.start.nec + f.grant.nec + f.ops.nec - f.capital.nec + (f.toReserve.nec ? -f.toReserve.nec : 0) - mf.money.nec) < 50, f ? JSON.stringify({ ops: Math.round(f.ops.nec), cap: Math.round(f.capital.nec) }) : '');
+})();
+
+// feedback round 4: a big craft can grow; the Cascades can get more Airo sets
+(function () {
+  var s = E.newGame('hire4'); s.crafts.mechanical.staff = 23000; var c0 = 23000;
+  for (var t = 0; t < 6; t++) { s.inbox.forEach(function (e) { e.choice = 0; }); var lv = E.clone(s.levers); lv.hiring.mechanical = E.hireCap(s, 'mechanical'); lv.otCap = 0; s = E.resolveTurn(s, lv); }
+  check('A 23,000-person craft hiring at the cap grows', s.crafts.mechanical.staff > c0 + 1500 && s.crafts.mechanical.lastGrads > 1000, Math.round(c0) + ' -> ' + Math.round(s.crafts.mechanical.staff) + ', joined ' + Math.round(s.crafts.mechanical.lastGrads) + ', left ' + Math.round(s.crafts.mechanical.lastAttrition));
+  var g = E.newGame('casc4'), sets0 = E.poolCheck(g, g.levers).airo.inService;
+  for (var k = 0; k < 14; k++) { g.inbox.forEach(function (e) { e.choice = 0; }); var lv2 = E.clone(g.levers); if (k === 0) lv2.initiatives.push({ type: 'order', kind: 'cascadesOption', tranches: 4 }); g = E.resolveTurn(g, lv2); }
+  var add = g.pools.airo.parts.filter(function (p) { return p.orderKind === 'cascadesOption'; })[0];
+  check('The Cascades can order more Airo sets', add && add.units === 8 && E.poolCheck(g, g.levers).airo.inService > sets0 + 6, sets0.toFixed(1) + ' -> ' + E.poolCheck(g, g.levers).airo.inService.toFixed(1) + ' sets in service');
+})();
+
+// feedback round 4 data: FY26 riders, new-equipment lift, NEC reset baseline
+(function () {
+  var s = E.newGame('fy26'), tot = E.sum(s.routes.filter(function (r) { return r.active; }), function (r) { return r.B0; });
+  check('Starting riders match FY26 (37.1M)', Math.abs(tot - 37.1e6) < 0.2e6, (tot / 1e6).toFixed(2) + 'M');
+  check('Pacific Surfliner starts at 13 round trips and its FY26 riders', route(s, 'surfliner').rt === 13 && Math.abs(route(s, 'surfliner').R0 / 2842026 - 1) < 0.05);
+  check('New Cascades trains draw more riders over the first year', E.equipLift(s, route(s, 'cascades')) > 1 && E.equipLift(Object.assign({}, s, { turn: 6 }), route(s, 'cascades')) === 1.2);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

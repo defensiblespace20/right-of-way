@@ -14,8 +14,8 @@ RW.data.nec = {
   // segment i joins node i and node i+1. Ceilings are daily round trips (each way); "cap0" is today's use
   // plus a little room. "owner" sets who negotiates more (RW.data.capacity.owner).
   segments: [
-    { id: 'nec-wp', name: 'Washington–Philadelphia', short: 'WAS–PHL', owner: 'AMTK', hosts: { AMTK: 0.85, COMM: 0.15 }, miles: 135, cap0: 56 },
-    { id: 'nec-pn', name: 'Philadelphia–New York', short: 'PHL–NYP', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 91, cap0: 68 },
+    { id: 'nec-wp', name: 'Washington–Philadelphia', short: 'WAS–PHL', owner: 'AMTK', hosts: { AMTK: 0.85, COMM: 0.15 }, miles: 135, cap0: 60 },
+    { id: 'nec-pn', name: 'Philadelphia–New York', short: 'PHL–NYP', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 91, cap0: 66 },
     { id: 'nec-nh', name: 'New York–New Haven', short: 'NYP–NHV', owner: 'COMM', hosts: { COMM: 0.85, AMTK: 0.15 }, miles: 73, cap0: 30 },
     { id: 'nec-hb', name: 'New Haven–Boston', short: 'NHV–BOS', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 158, cap0: 28 }
   ],
@@ -42,7 +42,7 @@ RW.data.nec = {
   // "trains" is how many of the route's round trips use the spine ("all" or a number); "split" lets the
   // player divide the trains between two ends (the Keystone).
   branches: [
-    { route: 'keystone', kind: 'state', def: 'N', addTo: 'P', opts: { N: { name: 'New York', span: ['P', 'N'], k: 1 }, P: { name: 'Philadelphia', span: ['P', 'P'], k: 0.5 } }, start: { N: 12, P: 2 } },
+    { route: 'keystone', kind: 'state', def: 'N', addTo: 'P', opts: { N: { name: 'New York', span: ['P', 'N'], k: 1 }, P: { name: 'Philadelphia', span: ['P', 'P'], k: 0.5 } }, start: { N: 9, P: 4 } },
     { route: 'pennsylvanian', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['P', 'N'], k: 1 }, P: { name: 'Philadelphia', span: ['P', 'P'], k: 0.7 } } },
     { route: 'va-norfolk', kind: 'state', necOff: true, def: 'B', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.08 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.6 } } },
     { route: 'va-newport-news', kind: 'state', necOff: true, def: 'B', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.08 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.6 } } },

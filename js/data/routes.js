@@ -1,5 +1,5 @@
 // Right of Way: the 45 routes.
-// riders25: FY25 ridership (src fy25-ridership). otp26: customer OTP for FY26 Q1 and Q2 (src fra-fy26q2).
+// riders25: FY25 ridership (src fy25-ridership); the game starts from FY26 riders (RW.data.riders26 at the end of this file). otp26: customer OTP for FY26 Q1 and Q2 (src fra-fy26q2).
 // miles: typical train run length used for train-miles, rt: daily round trips at game start,
 // rt0: round trips behind the riders25 figure, hosts: share of route-miles by owner,
 // all three from public timetables (src timetable, approximate).
@@ -22,7 +22,7 @@ RW.data.routes = [
   {"id":"ethan-allen","name":"Ethan Allen Express","line":"SS","sponsor":"Vermont","hosts":{"CPKC":0.5,"SHORT":0.35,"AMTK":0.15},"miles":310,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":85314,"otp26":[70,76],"season":[0.239,0.212,0.239,0.310],"seasonNote":"Estimate patterned on the Adirondack (summer and fall leisure peak)"},
   {"id":"vermonter","name":"Vermonter","line":"SS","sponsor":"Vermont","hosts":{"SHORT":0.45,"AMTK":0.35,"COMM":0.2},"miles":611,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":115940,"otp26":[72,70],"season":[0.239,0.212,0.239,0.310],"seasonNote":"Estimate patterned on the Adirondack (summer and fall leisure peak)"},
   {"id":"hartford","name":"New Haven to Springfield","line":"SS","sponsor":"Connecticut and Massachusetts","hosts":{"AMTK":1.0},"miles":62,"rt":8,"rt0":8,"pools":["amfleet1","dieselLoco"],"cars":3,"riders25":474990,"otp26":[88,84],"note":"OTP is FRA's Springfield Shuttles row","season":[0.255,0.226,0.263,0.257],"seasonNote":"Estimate: NEC line profile (FRA data for the shuttles was distorted by FY25 service disruptions)"},
-  {"id":"keystone","name":"Keystone","line":"SS","sponsor":"Pennsylvania","hosts":{"AMTK":1.0},"miles":195,"rt":14,"rt0":14,"pools":["amfleet1","elecLoco"],"cars":5,"riders25":1330349,"otp26":[90,86],"season":[0.253,0.228,0.255,0.264],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"keystone","name":"Keystone","line":"SS","sponsor":"Pennsylvania","hosts":{"AMTK":1.0},"miles":195,"rt":13,"rt0":13,"pools":["amfleet1","elecLoco"],"cars":5,"riders25":1330349,"otp26":[90,86],"season":[0.253,0.228,0.255,0.264],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"pennsylvanian","name":"Pennsylvanian","line":"SS","sponsor":"Pennsylvania","hosts":{"NS":0.6,"AMTK":0.4},"miles":444,"rt":2,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":236003,"otp26":[89,80],"note":"Second daily round trip began November 18, 2026 (src inquirer-oct26)","season":[0.268,0.221,0.256,0.256],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"va-newport-news","name":"Northeast Regional to Newport News","line":"SS","sponsor":"Virginia (VPRA)","hosts":{"AMTK":0.35,"COMM":0.4,"CSX":0.25},"miles":190,"rt":2,"rt0":2,"pools":["amfleet1","dieselLoco"],"cars":7,"riders25":395980,"otp26":[76,72],"season":[0.256,0.226,0.260,0.258],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"va-norfolk","name":"Northeast Regional to Norfolk","line":"SS","sponsor":"Virginia (VPRA)","hosts":{"COMM":0.5,"NS":0.5},"miles":200,"rt":3,"rt0":3,"pools":["amfleet1","dieselLoco"],"cars":7,"riders25":557179,"otp26":[76,72],"season":[0.256,0.226,0.260,0.258],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
@@ -40,10 +40,10 @@ RW.data.routes = [
   {"id":"il-zephyr","name":"Illinois Zephyr and Carl Sandburg","line":"SS","sponsor":"Illinois","hosts":{"BNSF":1.0},"miles":258,"rt":2,"rt0":2,"pools":["state"],"cars":5,"riders25":146049,"otp26":[73,76],"season":[0.276,0.207,0.255,0.262],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"missouri","name":"Missouri River Runner","line":"SS","sponsor":"Missouri","hosts":{"UP":1.0},"miles":283,"rt":2,"rt0":2,"pools":["state"],"cars":5,"riders25":196989,"otp26":[77,88],"season":[0.260,0.212,0.257,0.271],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"borealis","name":"Borealis","line":"SS","sponsor":"Minnesota and Wisconsin","hosts":{"CPKC":0.9,"COMM":0.1},"miles":411,"rt":1,"rt0":1,"pools":["state"],"cars":5,"riders25":212909,"otp26":[74,81],"season":[0.291,0.216,0.235,0.258],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
-  {"id":"surfliner","name":"Pacific Surfliner","line":"SS","sponsor":"California (LOSSAN)","hosts":{"COMM":0.6,"UP":0.25,"BNSF":0.15},"miles":180,"rt":12,"rt0":12,"pools":["state"],"cars":6,"riders25":2043059,"otp26":[85,84],"season":[0.259,0.213,0.235,0.292],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
-  {"id":"capitol-corridor","name":"Capitol Corridor","line":"SS","sponsor":"California (CCJPA)","hosts":{"UP":0.95,"COMM":0.05},"miles":130,"rt":13,"rt0":13,"pools":["state"],"cars":5,"riders25":1138753,"otp26":[89,85],"season":[0.257,0.210,0.249,0.283],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"surfliner","name":"Pacific Surfliner","line":"SS","sponsor":"California (LOSSAN)","hosts":{"COMM":0.6,"UP":0.25,"BNSF":0.15},"miles":180,"rt":13,"rt0":13,"pools":["state"],"cars":6,"riders25":2043059,"otp26":[85,84],"season":[0.259,0.213,0.235,0.292],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"capitol-corridor","name":"Capitol Corridor","line":"SS","sponsor":"California (CCJPA)","hosts":{"UP":0.95,"COMM":0.05},"miles":130,"rt":15,"rt0":15,"pools":["state"],"cars":5,"riders25":1138753,"otp26":[89,85],"season":[0.257,0.210,0.249,0.283],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"gold-runner","name":"Gold Runner","line":"SS","sponsor":"California (SJJPA)","hosts":{"BNSF":0.75,"UP":0.25},"miles":280,"rt":7,"rt0":7,"pools":["state"],"cars":5,"riders25":899903,"otp26":[63,71],"season":[0.269,0.229,0.253,0.249],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
-  {"id":"cascades","name":"Amtrak Cascades","line":"SS","sponsor":"Washington and Oregon","hosts":{"BNSF":0.8,"UP":0.15,"COMM":0.05},"miles":250,"rt":6,"rt0":6,"pools":["airo"],"cars":6,"riders25":951397,"otp26":[76,75],"season":[0.272,0.216,0.242,0.271],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"cascades","name":"Amtrak Cascades","line":"SS","sponsor":"Washington and Oregon","hosts":{"BNSF":0.8,"UP":0.15,"COMM":0.05},"miles":250,"rt":7,"rt0":7,"pools":["airo"],"cars":6,"riders25":951397,"otp26":[76,75],"season":[0.272,0.216,0.242,0.271],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
 
   {"id":"floridian","name":"Floridian","line":"LD","sponsor":null,"hosts":{"CSX":0.65,"NS":0.25,"COMM":0.05,"AMTK":0.05},"miles":1980,"rt":1,"rt0":1,"pools":[],"family":"single","families":["single","bilevel"],"coaches":4,"sleepers":3,"cars":9,"riders25":560974,"otp26":[44,40],"note":"Replaced the Capitol Limited and Silver Star in November 2024; riders25 sums the Floridian (504,332) with October 2024 Silver Star (38,138) and Capitol Limited (18,504) riders","season":[0.265,0.285,0.240,0.210],"seasonNote":"Estimate: Florida trains peak in winter; shape chosen so the long-distance line matches FRA FY25 quarterly totals"},
   {"id":"silver-meteor","name":"Silver Meteor","line":"LD","sponsor":null,"hosts":{"CSX":0.7,"AMTK":0.17,"COMM":0.13},"miles":1389,"rt":1,"rt0":1,"pools":[],"family":"single","families":["single"],"coaches":4,"sleepers":3,"cars":9,"riders25":331917,"otp26":[67,63],"season":[0.265,0.285,0.240,0.210],"seasonNote":"Estimate: Florida trains peak in winter; shape chosen so the long-distance line matches FRA FY25 quarterly totals"},
@@ -66,3 +66,61 @@ RW.data.restorable = [
   {"id":"capitol-limited","name":"Capitol Limited","line":"LD","sponsor":null,"hosts":{"CSX":0.55,"NS":0.45},"miles":780,"rt":1,"rt0":1,"pools":[],"family":"bilevel","families":["single","bilevel"],"coaches":3,"sleepers":3,"cars":8,"riders25":163136,"otp26":[60,60],"season":[0.282,0.220,0.256,0.243],"seasonNote":"Estimate: residual long-distance profile","note":"riders25 is the FY24 figure, its last full year (src fy25-ridership). OTP is an estimate."},
   {"id":"silver-star","name":"Silver Star","line":"LD","sponsor":null,"hosts":{"CSX":0.75,"AMTK":0.15,"COMM":0.1},"miles":1522,"rt":1,"rt0":1,"pools":[],"family":"single","families":["single"],"coaches":5,"sleepers":2,"cars":9,"riders25":388122,"otp26":[60,60],"season":[0.265,0.285,0.240,0.210],"seasonNote":"Estimate: Florida trains peak in winter","note":"riders25 is the FY24 figure (src fy25-ridership). OTP is an estimate. Restoring both trains replaces the Floridian."}
 ];
+
+// FY26 ridership by route (src fy26-ridership): the game's base riders. Amtrak's FY26 report moved most
+// Washington–Richmond riders to Washington–Newport News, so those two share their FY26 total in FY25 proportions.
+// The Carolinian and Piedmont are added together, as the game runs them as one route.
+RW.data.riders26 = {
+  "acela": 3305892,
+  "ner": 12915590,
+  "downeaster": 579776,
+  "empire-south": 1388301,
+  "empire-west": 481172,
+  "adirondack": 89157,
+  "ethan-allen": 90997,
+  "vermonter": 110903,
+  "hartford": 524788,
+  "keystone": 1480827,
+  "pennsylvanian": 238760,
+  "va-norfolk": 516902,
+  "va-roanoke": 379036,
+  "carolinian-piedmont": 731083,
+  "heartland-flyer": 77455,
+  "wolverine": 475234,
+  "blue-water": 176755,
+  "pere-marquette": 96243,
+  "hiawatha": 639994,
+  "lincoln": 594215,
+  "illini-saluki": 317754,
+  "il-zephyr": 150736,
+  "missouri": 216696,
+  "borealis": 206026,
+  "surfliner": 2842026,
+  "capitol-corridor": 1366966,
+  "gold-runner": 935116,
+  "cascades": 945466,
+  "floridian": 566174,
+  "silver-meteor": 361666,
+  "palmetto": 328326,
+  "auto-train": 278943,
+  "city-of-new-orleans": 228972,
+  "crescent": 337937,
+  "cardinal": 84536,
+  "lake-shore": 365171,
+  "empire-builder": 368613,
+  "california-zephyr": 390911,
+  "southwest-chief": 303118,
+  "coast-starlight": 413077,
+  "texas-eagle": 383251,
+  "sunset-limited": 104680,
+  "va-newport-news": 381832,
+  "va-richmond": 149791
+};
+// riders drawn by new or larger trains that went into service around the game's start (est: ramps over rampQ
+// quarters from turn 0). Cascades: Airo sets from Sept. 30, 2026; Hiawatha: six Venture coaches and three cab cars
+// due late 2026; Borealis: a fourth car from October 2026, still near 80% full.
+RW.data.newEquipLift = {
+  "cascades": {"gain": 0.2, "rampQ": 4, "src": "cascades-airo"},
+  "hiawatha": {"gain": 0.1, "rampQ": 3, "src": "hiawatha-venture"},
+  "borealis": {"gain": 0.15, "rampQ": 2, "src": "borealis-4th"}
+};
