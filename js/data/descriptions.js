@@ -113,5 +113,7 @@ RW.data.equipInfo = {
   "slSupport": {"art": "sightseer", "desc": "Superliner dining cars and Sightseer lounges, whose floor-to-roof upper windows made them icons of western travel."},
   "dieselLoco": {"art": "alc42", "desc": "Siemens ALC-42 Chargers (125 ordered, built in Sacramento) are replacing the GE P42DC Genesis units of 1996 to 2001 on long-distance and some state routes."},
   "elecLoco": {"art": "acs64", "desc": "Siemens ACS-64 electric locomotives, built in Sacramento from 2013, haul NEC and Keystone trains at up to 125 mph."},
+  "cabMetro": {"art": "metroCab", "desc": "Budd Metroliner cars of 1967 to 1969, rebuilt as cab cars so Keystone and other push-pull trains can reverse without turning the locomotive. They are older than Amfleet and are wearing out."},
+  "cabUnit": {"art": "cabUnit", "desc": "Old locomotives stripped of their engines and kept as cab units with a baggage door: EMD F40PH \"cabbages\" (NPCUs), and P42 and HHP-8 units that can be converted the same way."},
   "state": {"art": "stateCar", "desc": "Cars and locomotives that states own: California's bilevel California Cars and Surfliners, Midwest Siemens Venture coaches, Horizon cars and Siemens SC-44 Charger locomotives."}
 };

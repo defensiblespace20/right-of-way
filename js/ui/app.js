@@ -1209,7 +1209,7 @@
     var used = state.routes.filter(function (r) { return r.active && r.pools.indexOf(id) >= 0; }).map(function (r) { return r.name; });
     var out = '<div class="tiphead">' + esc(pl.name) + '</div><div class="tipart">' + RW.art.draw(info.art) + '</div><p>' + esc(info.desc) + '</p>';
     if (used.length) out += '<p class="small muted">Runs on ' + used.length + ' route' + (used.length > 1 ? 's' : '') + ': ' + esc(used.slice(0, 12).join(', ')) + (used.length > 12 ? ' and more' : '') + '.</p>';
-    return out + '<p class="small muted">Schematic drawing, not to scale.</p>';
+    return out + '<p class="small muted">Original drawing; all types are drawn to the same scale.</p>';
   }
   function showTip(html, ev) {
     var t = $('#tip'); if (!html) return;
