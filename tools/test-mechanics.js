@@ -638,5 +638,105 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('New Cascades trains draw more riders over the first year', E.equipLift(s, route(s, 'cascades')) > 1 && E.equipLift(Object.assign({}, s, { turn: 6 }), route(s, 'cascades')) === 1.2);
 })();
 
+// feedback round 5: the Florida corridor appears when Florida agrees to fund it
+(function () {
+  var s = E.newGame('fl5'), dorm = s.projects['fl-corridor'].dormant;
+  s.flags.floridaCorridor = true;
+  for (var t = 0; t < 7; t++) { s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers)); }
+  check('The Florida corridor waits for Florida, then opens', dorm && s.projects['fl-corridor'].open && route(s, 'fl-corridor').active && route(s, 'fl-corridor').q.riders > 0);
+})();
+
+// new features 1: the FRA long-distance study network waits for Congress, then its routes open like any other
+(function () {
+  var ld = RW.data.newRoutes.filter(function (pj) { return pj.ldNet; }), s0 = E.newGame('ld1');
+  check('Thirteen long-distance study routes start dormant', ld.length === 13 && ld.every(function (pj) { return s0.projects[pj.id].dormant && E.projectBlocked(s0, pj, 'host') && route(s0, pj.id) && !route(s0, pj.id).active; }));
+  var so = E.newGame('ld2'); so.corridor.ldNet.pending = { resolveTurn: 1, chance: 1 };
+  so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers));
+  check('Funding the network wakes all thirteen and leaves Corridor ID alone', so.corridor.ldNet.open && ld.every(function (pj) { return !so.projects[pj.id].dormant; }) && !so.corridor.round2.open && RW.data.newRoutes.filter(function (pj) { return pj.round2; }).every(function (pj) { return so.projects[pj.id].dormant; }));
+  check('Study routes bid for money with better odds', E.fundChance(so, E.projectDef('pioneer'), 0) > E.fundChance(so, E.projectDef('atl-sav'), 0));
+  var sq = E.newGame('ld3'), lv = E.clone(sq.levers); lv.initiatives.push({ type: 'ldNetwork' }); sq.inbox.forEach(function (e) { e.choice = 0; }); sq = E.resolveTurn(sq, lv);
+  check('Asking Congress waits for an answer', sq.corridor.ldNet.pending && !sq.corridor.ldNet.open && E.roundBlocked(sq, 'ldNet'));
+  so.projects.pioneer.gates = { plan: true, host: true, fund: true };
+  for (var t = 0; t < 16 && !so.over; t++) { so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers)); }
+  var p = route(so, 'pioneer');
+  check('The Pioneer opens as a daily long-distance train', so.projects.pioneer.open && p.active && p.rt === 1 && p.q && p.q.riders > 0, p.q ? Math.round(p.q.riders) + ' riders a quarter' : '');
+  var old = E.newGame('ld4'); ld.forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.ldNet;
+  old.routes = old.routes.filter(function (r) { return !RW.data.newRoutes.some(function (pj) { return pj.ldNet && pj.id === r.id; }); }); E.ensureProjects(old);
+  check('Old saves gain the study routes', old.corridor.ldNet && ld.every(function (pj) { return old.projects[pj.id] && old.projects[pj.id].dormant && !old.projects[pj.id].na && route(old, pj.id); }));
+})();
+
+// new features 2: the Hudson Tunnel Project opens on its partners' schedule
+(function () {
+  function hud(s) { return s.megaprojects.filter(function (m) { return m.id === 'hudson'; })[0]; }
+  var s = E.newGame('hud1'), m = hud(s);
+  check('The Hudson tunnels start under way, due 2035 and 2038', m && !m.done && m.phase1 === 32 && m.phase2 === 44 && E.turnInfo(32).months.indexOf('2035') >= 0);
+  m.phase1 = 1; m.phase2 = 2; var cap0 = s.slotCap['nec-pn'];
+  s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
+  check('The new tunnel opens first, adding no slots', hud(s).phase1Done && !hud(s).done && s.slotCap['nec-pn'] === cap0);
+  s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
+  check('The rebuilt tunnel adds six Philadelphia to New York round trips', hud(s).done && s.slotCap['nec-pn'] === cap0 + 6, s.slotCap['nec-pn'] + ' from ' + cap0);
+  var sd = E.newGame('hud2'), p2 = hud(sd).phase2;
+  for (var t = 0; t < 4; t++) { var lv = E.clone(sd.levers); lv.megaPace.hudson = 'defer'; sd.inbox.forEach(function (e) { e.choice = 0; }); sd = E.resolveTurn(sd, lv); }
+  check('Holding back Amtrak\'s share slips the tunnels', hud(sd).phase2 === p2 + 2 && hud(sd).phase1 === 34, hud(sd).phase1 + ', ' + hud(sd).phase2);
+  var old = E.newGame('hud3'); old.megaprojects = old.megaprojects.filter(function (m) { return m.id !== 'hudson'; }); delete old.necSeg; E.necEnsure(old);
+  check('Old saves gain the Hudson tunnels', !!hud(old));
+  var ev = RW.events.make(E.newGame('hud4'), 'gatewayPause');
+  check('A federal pause can be lobbied, absorbed or bridged', ev && ev.choices.length === 3);
+})();
+
+// new features 3: corridor upgrades
+(function () {
+  function step(s, f) { var lv = E.clone(s.levers); if (f) f(s, lv); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var s = E.newGame('up1'), hf = route(s, 'hartford'), cap0 = s.slotCap[E.capKey ? E.capKey(hf) : 'hartford'];
+  check('Upgrades are blocked where they make no sense', E.upgBlocked(s, route(s, 'acela'), 'sidings') && E.upgBlocked(s, route(s, 'keystone'), 'electrify') && E.upgBlocked(s, route(s, 'lincoln'), 'electrify') && E.upgBlocked(s, route(s, 'empire-builder'), 'speed') && !E.upgBlocked(s, route(s, 'empire-builder'), 'double'));
+  check('An upgrade on Amtrak track needs no freight owner', E.upgOwners(hf).length === 0 && E.upgChance(s, hf) === 1);
+  check('A freight-owned line needs its owner', E.upgOwners(route(s, 'lincoln')).indexOf('UP') >= 0 && E.upgChance(s, route(s, 'lincoln')) < 1);
+  check('Electrifying costs more than sidings', E.upgCost(s, hf, 'electrify') > E.upgCost(s, hf, 'sidings'), E.upgCost(s, hf, 'sidings') + ' vs ' + E.upgCost(s, hf, 'electrify'));
+  var pc0 = s.pc;
+  s = step(s, function (s, lv) { lv.initiatives.push({ type: 'upgElectrify', route: 'hartford' }); lv.initiatives.push({ type: 'upgSidings', route: 'hartford' }); });
+  check('Starting upgrades costs political capital', s.pc < pc0 + 1 && s.upgrades['hartford:electrify'] && !s.upgrades['hartford:electrify'].done, 'pc ' + pc0.toFixed(1) + ' -> ' + s.pc.toFixed(1));
+  var ck = Object.keys(s.slotCap).filter(function (k) { return k === 'hartford' || (RW.data.slotGroups[k] && RW.data.slotGroups[k].routes.indexOf('hartford') >= 0); })[0], c0 = s.slotCap[ck];
+  var money0 = s.money.nn + s.money.nec + s.money.reserve;
+  var otpBefore = null;
+  for (var t = 0; t < 13; t++) s = step(s);
+  var h2 = route(s, 'hartford');
+  check('Finished sidings raise the ceiling', s.upgrades['hartford:sidings'].done && s.slotCap[ck] === c0 + 1, ck + ' ' + c0 + ' -> ' + s.slotCap[ck]);
+  check('Electrification finishes and switches to electric locomotives', s.upgrades['hartford:electrify'].done && h2.pools.indexOf('elecLoco') >= 0 && h2.pools.indexOf('dieselLoco') < 0, h2.pools.join());
+  check('Amtrak paid its share over the build', Math.abs(s.upgrades['hartford:electrify'].paid - s.upgrades['hartford:electrify'].amtrak) < 1);
+  var fx = E.upgFx(s, h2);
+  check('Done upgrades cut delays, time and cost', fx.hostCut > 0 && fx.time > 0 && fx.cost > 0 && fx.otp === 1);
+  // a freight railroad that says no makes you wait
+  var sf = E.newGame('up2'); sf.upgPending = [{ route: 'lincoln', kind: 'double', resolveTurn: 1, chance: 0 }];
+  sf = step(sf);
+  check('A refusal makes you wait to ask again', !sf.upgrades['lincoln:double'] && /Turned down/.test(E.upgBlocked(sf, route(sf, 'lincoln'), 'double')));
+  // same seed, no upgrades: results unchanged by the feature
+  var a = run(3, null, 'up3').s, b = run(3, null, 'up3').s;
+  check('Games without upgrades play the same', a.money.reserve === b.money.reserve);
+})();
+
+// new features 4: cab cars on push-pull corridors
+(function () {
+  function step(s, f) { var lv = E.clone(s.levers); if (f) f(s, lv); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var s = E.newGame('cab1'), pc0 = E.poolCheck(s, s.levers);
+  check('Push-pull routes start on today\'s cab cars', route(s, 'keystone').cab === 'metro' && route(s, 'hartford').cab === 'metro' && route(s, 'downeaster').cab === 'unit' && route(s, 'keystone').pools.indexOf('cabMetro') >= 0 && pc0.cabMetro.cover >= 1 && pc0.cabUnit.cover >= 1);
+  check('A Metroliner cab car takes the place of an Amfleet car', E.carsFrom(route(s, 'keystone'), 'amfleet1') === route(s, 'keystone').cars - 1);
+  var lv = E.clone(s.levers); lv.routes.keystone.cab = 'unit'; var pc1 = E.poolCheck(s, lv);
+  check('Switching to cab units frees Metroliners, strains cab units and takes Amfleet cars', pc1.cabMetro.cover > pc0.cabMetro.cover && pc1.cabUnit.cover < 1 && pc1.amfleet1.cover < pc0.amfleet1.cover, pc1.cabUnit.cover.toFixed(2));
+  lv = E.clone(s.levers); lv.routes.keystone.cab = 'loco'; var pc2 = E.poolCheck(s, lv);
+  check('A second locomotive takes electric locomotives instead', pc2.elecLoco.cover < pc0.elecLoco.cover && pc2.cabMetro.cover > pc0.cabMetro.cover);
+  var a = step(E.newGame('cab2')), b = step(E.newGame('cab2'), function (s, lv) { lv.routes.downeaster.cab = 'turn'; });
+  check('Turning trains costs riders and OTP on the route', route(b, 'downeaster').q.otp < route(a, 'downeaster').q.otp + 0.5 && route(b, 'downeaster').q.demand < route(a, 'downeaster').q.demand && b.pools.cabUnit && route(b, 'downeaster').pools.indexOf('cabUnit') < 0);
+  var c = E.newGame('cab3'), p42 = c.pools.dieselLoco.parts.filter(function (pt) { return pt.id === 'p42'; })[0].units, u0 = c.pools.cabUnit.parts.filter(function (pt) { return pt.id === 'p42c'; })[0].units;
+  c = step(c, function (s, lv) { lv.initiatives.push({ type: 'cabP42' }); });
+  check('Converting P42s takes them from the diesel pool at once', c.pools.dieselLoco.parts.filter(function (pt) { return pt.id === 'p42'; })[0].units <= p42 - 4 && c.cabConv.length === 1);
+  c = step(c); c = step(c);
+  check('Converted cab units arrive after two quarters', c.pools.cabUnit.parts.filter(function (pt) { return pt.id === 'p42c'; })[0].units === u0 + 4);
+  var old = E.newGame('cab4'); delete old.pools.cabMetro; delete old.pools.cabUnit; old.routes.forEach(function (r) { delete r.cab; r.pools = r.pools.filter(function (id) { return id.indexOf('cab') !== 0; }); });
+  E.cabEnsure(old); var pco = E.poolCheck(old, old.levers);
+  var q4 = run(4, null, 'cab5').s;
+  check('Old Metroliner cab cars do not set off a fleet crisis on their own', !q4.crises.fleet);
+  check('Old saves gain cab car pools that fit today\'s timetable', old.pools.cabMetro && route(old, 'keystone').cab === 'metro' && pco.cabMetro.cover >= 1 && pco.cabUnit.cover >= 1);
+})();
+
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

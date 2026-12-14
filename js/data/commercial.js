@@ -74,6 +74,30 @@ RW.data.service = {
 RW.data.baseEquip = {
   "heartland-flyer": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "single": {"name": "Amfleet I and Airo cars", "pools": ["amfleet1", "dieselLoco"]}}
 };
+// Cab cars on Amtrak-equipped push-pull corridors. Each route picks how its trains are driven back the other way:
+// from a cab car (a Metroliner cab coach, which also carries passengers, or a cab unit, which does not), with a
+// second locomotive at the far end, or by turning the whole train at each terminal. Airo sets and state-owned
+// fleets have their own cab cars, so as Airo replaces Amfleet I a route needs fewer of these.
+RW.data.cabCars = {
+  "routes": {"keystone": "metro", "hartford": "metro", "downeaster": "unit"},
+  "options": {
+    "metro": {"name": "Metroliner cab car", "pool": "cabMetro", "seats": true,
+              "describe": "A 1960s Metroliner coach with a driving cab. It carries passengers, so each train needs one fewer Amfleet car, but the cars are old and often in the shop."},
+    "unit":  {"name": "Cab unit (NPCU or P42C)", "pool": "cabUnit",
+              "describe": "A locomotive shell with no engine, used for baggage. No seats, so every coach comes from the Amfleet pool."},
+    "loco":  {"name": "Second locomotive", "cost": 0.03,
+              "describe": "A locomotive at each end (top and tail). No cab car needed, but it ties up a locomotive per train and costs about 3% more to run."},
+    "turn":  {"name": "Turn the train", "time": 0.03, "otp": -1,
+              "describe": "Run the locomotive around or turn the train on a wye at each end. No extra equipment, but trips take about 3% longer and run a little later."}
+  },
+  "conv": {
+    "p42": {"name": "Convert P42s into cab units", "part": "p42c", "fromPool": "dieselLoco", "fromPart": "p42", "batch": 4, "cost": 1.5, "lagQ": 2, "max": 20, "pc": 1,
+            "describe": "Strip the engines from four P42 Genesis locomotives and fit them as cab units, as Amtrak began doing in 2024. Takes two quarters; the P42s leave the diesel pool at once."},
+    "hhp": {"name": "Convert retired HHP-8s into cab units", "part": "hhpCab", "batch": 4, "cost": 2.5, "lagQ": 3, "max": 8, "pc": 1,
+            "describe": "Rebuild four stored HHP-8 electric locomotives as cab units, as Amtrak planned in 2023. Takes three quarters and uses no locomotives in service."}
+  },
+  "src": ["est", "Amtrak runs Metroliner cab cars on Keystone and Springfield trains and NPCUs (rebuilt F40PHs) on the Downeaster; it began converting P42s into cab units in 2024 and planned HHP-8 conversions. Unit counts, availability, costs and effects are game estimates."]
+};
 RW.data.slotGroups = {
 };
 RW.data.capacity = {

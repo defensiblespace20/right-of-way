@@ -28,13 +28,19 @@ RW.data.newRouteRules = {
   // commuter owners not listed there use "other"
   host: { pc: 3, other: { chance: 0.6, lagQ: 2, meter: 'states' }, meterSlope: 0.01, offerShare: 0.25, offerBonus: 0.25, failMeter: -2, okMeter: 2, retryQ: 2, min: 0.05, max: 0.9 },
   // federal grant odds: IIJA expired on September 30, 2026, so the base is modest (big-sky-step1)
-  fund: { pc: 3, lagQ: 2, base: 0.22, usdot: 0.006, approps: 0.006, states: 0.004, shareK: 0.9, shares: [0, 0.2, 0.5], retryQ: 2, min: 0.05, max: 0.9 },
+  fund: { pc: 3, lagQ: 2, base: 0.22, usdot: 0.006, approps: 0.006, states: 0.004, shareK: 0.9, shares: [0, 0.2, 0.5], retryQ: 2, min: 0.05, max: 0.9,
+    // the long-distance study routes bid for money Congress has already set aside for the network
+    ldNetBonus: 0.25 },
   slipChanceQ: 0.05,
   // a second Corridor ID round: routes Amtrak proposed in Connects US that FRA did not select in December 2023
   // ("round2" projects below) stay dormant until the player lobbies FRA and Congress into opening one.
   // Opening a round also restarts a paused program.
   round2: { pc: 12, lagQ: 3, base: 0.25, usdot: 0.008, approps: 0.006, authorizers: 0.008, pausedPenalty: 0.08,
     retryQ: 4, failMeters: { authorizers: -2, usdot: -1 }, okMeters: { states: 3, authorizers: 1 }, min: 0.05, max: 0.85 },
+  // the FRA Daily Long-Distance Service Study network ("ldNet" projects below): dormant until Congress funds the
+  // study's preferred routes; Amtrak is the sponsor and pays its share from national-network money
+  ldNet: { pc: 15, lagQ: 4, base: 0.25, usdot: 0.006, approps: 0.008, authorizers: 0.008, pausedPenalty: 0,
+    retryQ: 4, failMeters: { authorizers: -2, approps: -1 }, okMeters: { authorizers: 2, riders: 2 }, min: 0.05, max: 0.8 },
   openMeters: { states: 2, authorizers: 1 },
   openMetersLD: { authorizers: 3, approps: 1 },
   src: ['est', 'Gate chances, ramp and meter effects are game balance. Ramp-up over about 18 months follows the pattern of recent starts such as the Borealis (2024) and the second Pennsylvanian (2026).']
@@ -141,6 +147,15 @@ RW.data.newRoutes = [
     status: 'An east-west line across Virginia linking Hampton Roads, Richmond, Charlottesville, Roanoke and the New River Valley. Virginia\'s 2021 feasibility study put the starting infrastructure at $416.5M (2030 dollars) and riders at about 177,000 a year by 2040; FRA selected it for Corridor ID. CSX and Norfolk Southern have not agreed to it.',
     src: ['va-commonwealth', 'cid-pipeline', 'est'], note: 'Round trips, route-miles and hosts are estimates.' },
 
+  // appears only if Florida agrees to fund corridor trains after Amtrak buys trackage rights on the failed
+  // private operator's Orlando to Miami line (the privateOpTrack event)
+  { id: 'fl-corridor', name: 'Miami to Orlando corridor (Florida-funded)', kind: 'new', sponsor: 'Florida', connects: 'Game event: trackage rights on the failed operator\'s line',
+    unlockFlag: 'floridaCorridor', dormantWhy: 'Opens only if Florida agrees to fund corridor trains on the Orlando to Miami line.',
+    equip: 'sponsor', done: ['plan', 'host', 'fund'], build: 4, capital: 0, pace: {},
+    route: { id: 'fl-corridor', name: 'Miami to Orlando', line: 'SS', sponsor: 'Florida', hosts: { SHORT: 0.85, COMM: 0.15 }, miles: 235, rt: 4, rt0: 4, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 500000, otp26: [85, 85] },
+    status: 'Florida has agreed to pay for corridor trains on the fast, mostly double-tracked line Amtrak now has rights to. Florida buys the cars; service starts once crews are qualified and stations are ready.',
+    src: ['est'], note: 'Riders, round trips and hosts are game estimates for a line like Brightline\'s Miami to Orlando route.' },
+
   { id: 'va-bristol', name: 'Northeast Regional to Bristol (beyond Christiansburg)', kind: 'extend', target: 'va-roanoke', requires: 'nrv', sponsor: 'Virginia (VPRA)', connects: 'Corridor ID (Washington to Bristol)',
     addMiles: 115, riderGain: 0.04, equip: 'sponsor', done: [], build: 12, capital: 535, planCost: 3, pace: { plan: 0.04, host: 0.02, fund: 0.01 },
     status: 'Virginia\'s 2021 Bristol Extension Study found one daily round trip would carry 9,700 to 15,500 riders a year in 2030 and cost $535M to $1.5B to build (the high end with a tunnel), on Norfolk Southern. It can start only once the Christiansburg extension is open.',
@@ -149,7 +164,7 @@ RW.data.newRoutes = [
   // ---- Connects US routes FRA did not select for Corridor ID (December 2023). Dormant until a second round opens.
   { id: 'la-vegas', name: 'Los Angeles to Las Vegas', kind: 'new', round2: true, sponsor: 'Nevada and California', connects: 'Connects US new route; not selected for Corridor ID',
     equip: 'sponsor', done: [], build: 12, capital: 1200, planCost: 6, pace: { plan: 0.03, host: 0.01, fund: 0.01 },
-    route: { id: 'la-vegas', name: 'Desert Wind', line: 'SS', sponsor: 'Nevada and California', hosts: { UP: 0.75, BNSF: 0.1, COMM: 0.15 }, miles: 330, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 6, riders25: 300000, otp26: [72, 72] },
+    route: { id: 'la-vegas', name: 'Las Vegas corridor', line: 'SS', sponsor: 'Nevada and California', hosts: { UP: 0.75, BNSF: 0.1, COMM: 0.15 }, miles: 330, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 6, riders25: 300000, otp26: [72, 72] },
     status: 'Connects US proposed two daily round trips on Union Pacific\'s line through Cajon Pass and Barstow. Corridor ID selected only the separate Brightline West high-speed line, so this conventional service has no sponsor plan.',
     src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Route-miles, riders and capital are estimates. Amtrak\'s Desert Wind ran this way until 1997.' },
 
@@ -198,5 +213,100 @@ RW.data.newRoutes = [
     equip: 'sponsor', done: [], build: 12, capital: 800, planCost: 4, pace: { plan: 0.02, host: 0.01, fund: 0.005 },
     route: { id: 'atl-mgm', name: 'Atlanta to Montgomery', line: 'SS', sponsor: 'Georgia and Alabama', hosts: { CSX: 0.9, NS: 0.1 }, miles: 175, rt: 3, rt0: 3, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 200000, otp26: [76, 76] },
     status: 'Connects US proposed three round trips. Neither state entered it in Corridor ID; Montgomery has had no passenger trains since 1995.',
-    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Hosts, riders and capital are estimates.' }
+    src: ['connects-vision', 'cid-pipeline', 'est'], note: 'Hosts, riders and capital are estimates.' },
+
+  // ---- FRA Daily Long-Distance Service Study (2025): the preferred routes not already in the game. Dormant until
+  // Congress funds the network. Capital is the study's 2025 cost less rolling stock (the trains draw on Amtrak's own
+  // long-distance pools, so the cars come from the Equipment tab). The study gives no per-route ridership in the
+  // sources found, so riders are game estimates scaled from today's trains and the study's route scores.
+  { id: 'pioneer', name: 'Pioneer (Seattle to Denver via Portland, Boise and Salt Lake City)', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 2800, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'pioneer', name: 'Pioneer', line: 'LD', sponsor: null, hosts: { UP: 0.85, BNSF: 0.1, COMM: 0.05 }, miles: 1650, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 200000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Pioneer, which Amtrak ran from 1977 until 1997. The study scored it 7 of 15. Boise has had no passenger trains since it ended. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'desert-wind', name: 'Desert Wind (Los Angeles to Denver via Las Vegas and Salt Lake City)', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 2900, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'desert-wind', name: 'Desert Wind', line: 'LD', sponsor: null, hosts: { UP: 0.9, BNSF: 0.05, COMM: 0.05 }, miles: 1350, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 260000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Desert Wind, which ran from 1979 until 1997. The study scored it 8 of 15. It is a daily long-distance train, separate from the shorter Las Vegas corridor in the Connects US list. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'chi-miami', name: 'Chicago to Miami via Nashville and Atlanta', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3600, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'chi-miami', name: 'Chicago to Miami', line: 'LD', sponsor: null, hosts: { CSX: 0.6, NS: 0.25, SHORT: 0.1, COMM: 0.05 }, miles: 1900, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 350000, otp26: [62, 62],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'The route of the first Floridian (1971 to 1979). The study scored it 11 of 15, second only to Houston to New York; Nashville and Atlanta would gain direct service to Chicago. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'dal-nyc', name: 'Dallas to New York via St. Louis, Columbus and Pittsburgh', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 4100, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'dal-nyc', name: 'Dallas to New York', line: 'LD', sponsor: null, hosts: { NS: 0.45, UP: 0.2, CSX: 0.15, BNSF: 0.1, AMTK: 0.1 }, miles: 1850, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 300000, otp26: [62, 62],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Revives much of the National Limited (ended 1979). The study scored it 10 of 15; its track work, about $3.1B, is one of the two largest track items in the study. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'dal-miami', name: 'Dallas to Miami via Shreveport, Mobile and Tallahassee', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3200, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'dal-miami', name: 'Dallas to Miami', line: 'LD', sponsor: null, hosts: { CSX: 0.4, NS: 0.25, UP: 0.15, CPKC: 0.1, SHORT: 0.1 }, miles: 1600, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 220000, otp26: [62, 62],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Restores long-distance trains along the Gulf Coast, gone since Hurricane Katrina in 2005, and the Shreveport line of the old Louisiana Eagle. The study scored it 8 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'den-hou', name: 'Denver to Houston via Amarillo and Fort Worth', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 2600, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'den-hou', name: 'Texas Zephyr', line: 'LD', sponsor: null, hosts: { BNSF: 0.85, UP: 0.1, COMM: 0.05 }, miles: 1150, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 220000, otp26: [68, 68],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Revives the Texas Zephyr (ended 1967) south of Denver. The study scored it 9 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'phx-msp', name: 'Phoenix to Minneapolis via Flagstaff, Kansas City and Des Moines', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3800, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'phx-msp', name: 'Phoenix to Minneapolis', line: 'LD', sponsor: null, hosts: { BNSF: 0.8, UP: 0.1, SHORT: 0.1 }, miles: 2000, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 250000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'A new pairing with no historic train; Phoenix is served today only at Maricopa, 35 miles away. The study scored it 10 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'sat-msp', name: 'San Antonio to Minneapolis via Fort Worth, Oklahoma City and Kansas City', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3000, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'sat-msp', name: 'San Antonio to Minneapolis', line: 'LD', sponsor: null, hosts: { BNSF: 0.45, UP: 0.35, CPKC: 0.1, SHORT: 0.1 }, miles: 1400, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 230000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Follows parts of the Texas Chief and the North Star. The study scored it 8 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'sf-dal', name: 'San Francisco to Dallas via Bakersfield, Barstow and El Paso', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3700, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'sf-dal', name: 'San Francisco to Dallas', line: 'LD', sponsor: null, hosts: { UP: 0.55, BNSF: 0.4, COMM: 0.05 }, miles: 1900, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 220000, otp26: [64, 64],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Combines parts of the San Francisco Chief and the Sunset Limited, giving the San Joaquin Valley its first long-distance train in decades. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'det-nola', name: 'Detroit to New Orleans via Cincinnati, Louisville and Birmingham', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 2700, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'det-nola', name: 'Detroit to New Orleans', line: 'LD', sponsor: null, hosts: { CSX: 0.6, NS: 0.3, SHORT: 0.05, COMM: 0.05 }, miles: 1150, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 280000, otp26: [62, 62],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Follows the Pan American and the Floridian\'s northern leg. The study scored it 10 of 15; Cincinnati and Louisville would gain daytime trains. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'dal-atl', name: 'Dallas to Atlanta via Shreveport, Meridian and Birmingham', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 1350, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'dal-atl', name: 'Dallas to Atlanta', line: 'LD', sponsor: null, hosts: { NS: 0.6, UP: 0.25, CPKC: 0.15 }, miles: 855, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 180000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'A new pairing. At 855 miles and about $1.7B it is the shortest and cheapest route in the study, which scored it 8 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'den-msp', name: 'Denver to Minneapolis via Cheyenne and South Dakota', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 5700, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'den-msp', name: 'Denver to Minneapolis', line: 'LD', sponsor: null, hosts: { BNSF: 0.55, CPKC: 0.3, SHORT: 0.15 }, miles: 1050, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 150000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'The study\'s most expensive route (about $7.15B), largely because South Dakota\'s lines would need rebuilding; South Dakota and Wyoming are the only states in the lower 48 with no Amtrak service. Scored 8 of 15. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  { id: 'elp-bil', name: 'El Paso to Billings via Albuquerque, Denver and Casper', kind: 'new', ldNet: true, sponsor: 'Amtrak', connects: 'FRA Daily Long-Distance Service Study preferred route (2025)',
+    equip: 'none', done: ['plan'], build: 12, capital: 3000, pace: { host: 0.01, fund: 0.01 },
+    route: { id: 'elp-bil', name: 'Rocky Mountain Flyer', line: 'LD', sponsor: null, hosts: { BNSF: 0.85, UP: 0.1, COMM: 0.05 }, miles: 1350, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 150000, otp26: [66, 66],
+      season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
+    status: 'Revives the north-south Front Range line studied as the Rocky Mountain Flyer, giving Wyoming its first passenger trains since 1997. The study scored it 6 of 15, the lowest of the preferred routes. Daily service; the study counts as its service plan.',
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' }
 ];

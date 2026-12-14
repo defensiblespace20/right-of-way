@@ -337,11 +337,13 @@
         out += '<td><input type="number" step="1" min="-5" max="10" data-pad="' + r.id + '" value="' + x.pad + '"></td>';
         var CO = D.corridorOptions[r.id], eqSel = '', BE = D.baseEquip[r.id];
         if (BE) eqSel += '<div class="small addcars" title="The cars this state route runs on">on <select data-baseeq="' + r.id + '">' + Object.keys(BE).map(function (k) { return '<option value="' + k + '"' + ((x.baseEq || Object.keys(BE)[0]) === k ? ' selected' : '') + '>' + esc(BE[k].name) + '</option>'; }).join('') + '</select></div>';
+        var CB = D.cabCars && D.cabCars.routes[r.id] ? D.cabCars.options : null;
         if (CO) {
           eqSel = '<div class="small addcars" title="Amtrak-owned cars added behind the state cars">+ <select data-extra="' + r.id + '"' + (lock('inventory', 'extra:' + r.id) || carTip(PC, r, D.corridorEquip[x.extraType || CO[0]].pool)) + '>' + [0, 1, 2, 3, 4].slice(0, D.corridorEquip.max + 1).map(function (n) { return '<option value="' + n + '"' + ((x.extra || 0) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select> ';
           eqSel += CO.length > 1 ? '<select data-extratype="' + r.id + '">' + CO.map(function (k) { return '<option value="' + k + '"' + (x.extraType === k ? ' selected' : '') + '>' + D.corridorEquip[k].name + '</option>'; }).join('') + '</select>' : D.corridorEquip[CO[0]].name;
           eqSel += '</div>';
         }
+        if (CB) eqSel += '<div class="small addcars" title="' + esc('How each train is driven back the other way. ' + Object.keys(CB).map(function (k) { return CB[k].name + ': ' + CB[k].describe; }).join(' ')) + '">cab: <select data-cab="' + r.id + '">' + Object.keys(CB).map(function (k) { return '<option value="' + k + '"' + ((x.cab || state.routes.filter(function (q) { return q.id === r.id; })[0].cab) === k ? ' selected' : '') + '>' + esc(CB[k].name) + '</option>'; }).join('') + '</select></div>';
         out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + (lock('inventory', 'cars:' + r.id) || carTip(PC, r, r.pools[0])) + ' value="' + x.cars + '">') + eqSel + '</td>';
         out += '<td><select data-svc="' + r.id + '">' + [[-1, 'reduced'], [0, 'standard'], [1, 'enhanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.svc || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>';
         out += '<td><input type="number" step="1" min="-20" max="30" data-rfare="' + r.id + '"' + lock('yield', 'fare:' + r.id) + ' value="' + (x.fare || 0) + '"></td>';
@@ -362,7 +364,7 @@
   }
   function viewLdEquipment() {
     var s = state, out = '';
-    out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
+    out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. <strong>Superliners are no longer built</strong>, so their pools cannot grow: to add long-distance seats on a Superliner route, order the new long-distance cars or Viewliner sleepers, diners and baggage cars on the Equipment management tab, then switch the route to single-level here once they arrive. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
     out += poolBanner();
     var PC = E.poolCheck(s, lv);
     out += '<div class="card"><table><tr><th>Route</th><th>Equipment</th><th>Coaches</th><th>Sleepers</th><th>Other cars</th><th>Sleeper fare %</th><th class="fc">Forecast coach load</th><th class="fc">Forecast sleeper load</th><th class="fc">Sleeper riders turned away</th><th>Sleeper riders (last qtr)</th></tr>';
@@ -507,12 +509,54 @@
     s.megaprojects.forEach(function (m) {
       var prog = Math.min(1, m.spent / m.budget);
       var ns = (D.megaprojects.filter(function (d) { return d.id === m.id; })[0] || m).benefit.necSlots;
-      out += '<tr><td>' + esc(m.name) + (ns ? ' <span class="small muted">(+' + ns + ' NEC round trip' + (ns > 1 ? 's' : '') + ' when done)</span>' : '') + '</td><td>' + M(m.budget) + '</td><td>' + M(m.spent) + '</td><td><div class="bar"><i style="width:' + (prog * 100).toFixed(0) + '%"></i></div>' + pct(prog) + '</td><td>' + M(m.quarterNeed) + '</td><td>' + (m.lastFunding !== undefined ? M(m.lastFunding) : '') + '</td>';
+      if (m.partner) prog = m.done ? 1 : E.clamp((s.turn + 16) / (m.phase2 + 16), 0, 0.99);
+      var why = m.partner ? ' <span class="small muted">(Amtrak\'s share of a $16B project paid mostly by federal grants, New York and New Jersey. ' + (m.done ? '' : (m.phase1Done ? 'New tunnel in service; ' : 'New tunnel opens ' + E.turnInfo(m.phase1).label + '; ') + 'rebuilt old tunnel reopens ' + E.turnInfo(m.phase2).label + ', then +' + ns + ' Philadelphia to New York round trips. Funding less than half the share slips both dates.') + ')</span>' : ns ? ' <span class="small muted">(+' + ns + ' NEC round trip' + (ns > 1 ? 's' : '') + ' when done)</span>' : '';
+      out += '<tr><td>' + esc(m.name) + why + '</td><td>' + M(m.budget) + '</td><td>' + M(m.spent) + '</td><td><div class="bar"><i style="width:' + (prog * 100).toFixed(0) + '%"></i></div>' + pct(prog) + '</td><td>' + M(m.quarterNeed) + '</td><td>' + (m.lastFunding !== undefined ? M(m.lastFunding) : '') + '</td>';
       out += '<td>' + (m.done ? '<span class="good">complete</span>' : '<select data-mega="' + m.id + '">' + ['fund', 'slow', 'defer'].map(function (o) { return '<option' + (lv.megaPace[m.id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>') + '</td></tr>';
     });
-    out += '</table><p class="cite">Project budgets and spend to date are rough estimates for now. Underfunding a project adds 2% of its remaining cost each quarter. A finished project raises the NEC ceiling on Acela and Northeast Regional round trips by the amount shown.</p></div>';
+    out += '</table>' + '<p class="cite">Project budgets and spend to date are rough estimates for now. Underfunding a project adds 2% of its remaining cost each quarter. The Hudson Tunnel Project finishes on its partners\' schedule rather than when Amtrak\'s share is spent; its progress bar shows time to the second opening. A finished project raises the NEC ceiling on Acela and Northeast Regional round trips by the amount shown.</p></div>';
+    out += upgradePanel(s);
     return out;
   };
+  // corridor upgrades: pick a route, then queue sidings, an additional main track, 110 mph or electrification
+  var upgSel = {};
+  function upgType(k) { return 'upg' + k.charAt(0).toUpperCase() + k.slice(1); }
+  function upgradePanel(s) {
+    var X = D.upgrades; if (!X) return '';
+    var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
+    var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
+    var cand = s.routes.filter(function (r) { return r.active && !r.suspended && r.line !== 'NEC'; }).sort(function (a, b) { return a.line === b.line ? a.name.localeCompare(b.name) : a.line === 'SS' ? -1 : 1; });
+    if (!cand.length) return '';
+    var r = cand.filter(function (q) { return q.id === upgSel.route; })[0] || cand[0];
+    var out = '<h2>Corridor upgrades</h2><p class="muted">Pay for better track on a state or long-distance route. Each upgrade costs money and political capital, takes several quarters to build and needs the agreement of any freight railroad that owns much of the line; paying for its track makes that railroad friendlier. States pay part of the cost on their own routes, more when relations are good. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    out += '<div class="card"><p>Route: <select data-upgsel="route">' + cand.map(function (q) { return '<option value="' + q.id + '"' + (q === r ? ' selected' : '') + '>' + esc(q.name) + (q.line === 'LD' ? ' (long-distance)' : '') + '</option>'; }).join('') + '</select> <span class="small muted">' + r.miles + ' miles; ' + esc(E.upgOwners(r).length ? 'needs ' + E.upgOwners(r).join(' and ') + ' to agree (' + pct(E.upgChance(s, r)) + ' chance, answer in ' + E.upgLag(r) + ' quarter' + (E.upgLag(r) > 1 ? 's' : '') + ')' : 'no freight owner needs to agree') + '</span></p>';
+    var st = E.upgStateShare(s, r);
+    out += '<table><tr><th style="text-align:left">Upgrade</th><th>Cost</th><th>Amtrak pays</th><th>Build</th><th style="text-align:left">When done</th><th></th></tr>';
+    Object.keys(X.kinds).forEach(function (k) {
+      var K = X.kinds[k], t = upgType(k), b = E.upgBlocked(s, r, k), c = E.upgCost(s, r, k), qi = -1;
+      lv.initiatives.forEach(function (it, i) { if (it.type === t && it.route === r.id) qi = i; });
+      var fx = [];
+      if (K.fx.rt) fx.push('+' + K.fx.rt + ' round trip' + (K.fx.rt > 1 ? 's' : '') + ' on the ceiling');
+      if (K.fx.hostCut) fx.push('host delays −' + Math.round(K.fx.hostCut * 100) + '%');
+      if (K.fx.time) fx.push('trip ' + Math.round(K.fx.time * 100) + '% faster');
+      if (K.fx.otp) fx.push('OTP +' + K.fx.otp);
+      if (K.fx.sat) fx.push('riders like the smoother trip');
+      if (K.fx.cost) fx.push('route costs −' + Math.round(K.fx.cost * 100) + '%');
+      var act = qi >= 0 ? 'Queued <button class="ghost small" data-unqueue="' + qi + '">Remove</button>' : b ? '<span class="small muted">' + esc(b) + '</span>' : '<button data-upgq="' + t + '" data-upgr="' + r.id + '"' + (slots < 1 || pcLeft < K.pc ? ' disabled' : '') + '>Start (' + K.pc + ' PC)</button>';
+      out += '<tr><td style="text-align:left" title="' + esc(K.describe) + '">' + esc(K.name) + '</td><td>' + M(c) + '</td><td>' + M(c * (1 - st)) + '</td><td>' + K.buildQ + ' quarters</td><td class="small" style="text-align:left">' + esc(fx.join('; ')) + '</td><td>' + act + '</td></tr>';
+    });
+    out += '</table><p class="small muted">' + (st > 0 ? r.sponsor + ' would pay ' + pct(st) + '. ' : r.line === 'LD' ? 'Long-distance upgrades are Amtrak\'s to pay for. ' : '') + 'Amtrak\'s share comes out of capital money in equal parts while the work goes on. Electrification is possible only on corridors next to existing wire or with a state electrification study: ' + X.electrifiable.map(function (id) { var q = state.routes.filter(function (z) { return z.id === id; })[0]; return q ? q.name : id; }).join(', ') + '.</p>';
+    var mine = Object.keys(s.upgrades || {}).map(function (k) { return s.upgrades[k]; }).concat((s.upgPending || []).map(function (a) { return { route: a.route, kind: a.kind, pending: a }; }));
+    if (mine.length) {
+      out += '<h3>Upgrades so far</h3><table><tr><th style="text-align:left">Route</th><th style="text-align:left">Upgrade</th><th>Status</th><th>Cost</th></tr>' + mine.map(function (u) {
+        var q = s.routes.filter(function (z) { return z.id === u.route; })[0];
+        var stt = u.pending ? 'waiting for the owner, ' + E.turnInfo(u.pending.resolveTurn).label : u.done ? '<span class="good">done</span>' : 'building, done ' + E.turnInfo(u.buildEnd).label;
+        return '<tr><td style="text-align:left">' + esc(q ? q.name : u.route) + '</td><td style="text-align:left">' + esc(X.kinds[u.kind].name) + '</td><td>' + stt + '</td><td>' + (u.total ? M(u.total) + (u.statePay ? ' <span class="small muted">(state ' + M(u.statePay) + ')</span>' : '') : '') + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    var src = D.upgrades.src.filter(function (k) { return D.sources[k] && D.sources[k].url; }).map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ');
+    return out + '<p class="cite">' + esc(D.upgrades.src[D.upgrades.src.length - 1]) + ' Sources: ' + src + '.</p></div>';
+  }
 
   function viewLabor() {
     var s = state, L = D.labor, lab = s.labor, out = '<h2>Labor contracts</h2>';
@@ -590,6 +634,7 @@
     });
     out += '<p class="small">Equipment orders, stopgap cars, life extensions and dome cars are on the Equipment management tab. <button class="ghost small" data-goto="equipment">Open it</button></p>';
     out += '<p class="small">New-route projects (service plans, host deals and funding bids) are queued from the New routes tab. <button class="ghost small" data-goto="newroutes">Open it</button></p>';
+    out += '<p class="small">Corridor upgrades (sidings, additional main track, 110 mph and electrification) are queued from the Infrastructure and capital tab. <button class="ghost small" data-goto="capital">Open it</button></p>';
     out += '<p class="muted small">Marketing costs and effects are game estimates; each card says how its effect builds and fades. Running a program again while it is still working tops it back up to full strength; runs never add up to more than one full-strength program.</p>';
     return out;
   };
@@ -678,7 +723,7 @@
       if (extras.length) out += '<ul class="notes">' + extras.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
       out += '</div>';
     }
-    [['New equipment', ['order', 'orderExtend', 'stateCarsCo', 'stateCarsFull', 'acelaLengthen', 'lineExpand']], ['Keeping the fleet running', ['stopgap', 'lifeExt', 'phaseOut']], ['Special projects', ['dome']]].forEach(function (g) {
+    [['New equipment', ['order', 'orderExtend', 'stateCarsCo', 'stateCarsFull', 'acelaLengthen', 'lineExpand']], ['Keeping the fleet running', ['stopgap', 'lifeExt', 'phaseOut', 'cabP42', 'cabHhp']], ['Special projects', ['dome']]].forEach(function (g) {
       out += '<h3>' + g[0] + '</h3><div class="grid">' + g[1].filter(function (k) { return RW.initiatives[k]; }).map(function (k) { return initCard(k, slots, pcLeft); }).join('') + '</div>';
     });
     out += '<p class="small">How many old cars and locomotives to keep in service when new ones arrive is set on the Fleet tab. <button class="ghost small" data-goto="fleet">Open it</button></p>';
@@ -741,27 +786,38 @@
     var src = nrSources(pj); if (src) out += '<p class="cite">Sources: ' + src + '</p>';
     return out + '</div>';
   }
-  // the Connects US routes Corridor ID passed over, and the initiative that can open a second round
-  function nrRound2(s, list, slots, pcLeft) {
-    var X = D.newRouteRules.round2, x = RW.initiatives.cidRound2, b = E.round2Blocked(s), q = nrQueued('cidRound2');
-    var out = '<h3>Passed over by Corridor ID</h3><div class="card"><p>Amtrak proposed these routes in Connects US (2021), but FRA did not select them for Corridor ID in December 2023, so none has a sponsor plan under way. They can move only if Congress and FRA open a second round. Once a round opens, each one goes through the same service plan, host deal and funding steps as the routes above.</p>';
+  // routes waiting on an unlock round: the Connects US routes Corridor ID passed over (a second round), and the FRA
+  // long-distance study network (Congress funding it)
+  var NR_ROUNDS = {
+    round2: { init: 'cidRound2', head: 'Passed over by Corridor ID',
+      intro: 'Amtrak proposed these routes in Connects US (2021), but FRA did not select them for Corridor ID in December 2023, so none has a sponsor plan under way. They can move only if Congress and FRA open a second round. Once a round opens, each one goes through the same service plan, host deal and funding steps as the routes above.',
+      odds: function (s, X) { return 'Odds rise with USDOT, appropriators and authorizers' + (s.corridor.paused ? ', and are lower while Corridor ID is paused' : '') + '. A success also restarts a paused program and pleases the states; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.usdot) + ' with USDOT, and you must wait ' + X.retryQ + ' quarters to try again.'; },
+      src: ['connects-vision', 'cid-pipeline'] },
+    ldNet: { init: 'ldNetwork', head: 'FRA long-distance study routes',
+      intro: 'FRA\'s Daily Long-Distance Service Study (2025) chose these daily routes to restore or add, after public outreach, at about $53B for its 15 preferred routes (two of which, the daily Cardinal and Sunset Limited, are listed above, along with the North Coast Hiawatha). They can move only if Congress pays for the network. Once it does, the study serves as their service plan, and each still needs its host railroad and its construction money. Amtrak runs them with its own long-distance cars, so order more on the Equipment tab before they open.',
+      odds: function (s, X) { return 'Odds rise with appropriators, authorizers and USDOT. A success pleases authorizers and riders\' groups; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.approps) + ' with appropriators, and you must wait ' + X.retryQ + ' quarters to try again.'; },
+      src: ['ld-study', 'ld-study-costs', 'ld-study-rank'] }
+  };
+  function nrRound(s, key, list, slots, pcLeft) {
+    var K = NR_ROUNDS[key], X = D.newRouteRules[key], x = RW.initiatives[K.init], b = E.roundBlocked(s, key), q = nrQueued(K.init);
+    var out = '<h3>' + K.head + '</h3><div class="card"><p>' + K.intro + '</p>';
     if (b) out += '<p class="small"><strong>' + esc(b) + '</strong></p>';
-    else if (q) out += '<p class="small">Lobbying queued for this quarter.' + nrRemove('cidRound2') + '</p>';
-    else out += '<p><button data-nrq="cidRound2"' + (slots < 1 || pcLeft < X.pc ? ' disabled' : '') + '>' + esc(x.name) + ' (' + pct(E.round2Chance(s)) + ' chance, answer in ' + X.lagQ + ' quarters, ' + X.pc + ' PC)</button></p>' +
-      '<p class="small muted">Odds rise with USDOT, appropriators and authorizers' + (s.corridor.paused ? ', and are lower while Corridor ID is paused' : '') + '. A success also restarts a paused program and pleases the states; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.usdot) + ' with USDOT, and you must wait ' + X.retryQ + ' quarters to try again.</p>';
+    else if (q) out += '<p class="small">Lobbying queued for this quarter.' + nrRemove(K.init) + '</p>';
+    else out += '<p><button data-nrq="' + K.init + '"' + (slots < 1 || pcLeft < X.pc ? ' disabled' : '') + '>' + esc(x.name) + ' (' + pct(E.roundChance(s, key)) + ' chance, answer in ' + X.lagQ + ' quarters, ' + X.pc + ' PC)</button></p>' +
+      '<p class="small muted">' + K.odds(s, X) + '</p>';
     var L = ' style="text-align:left"';
     out += '<table><tr><th' + L + '>Route</th><th' + L + '>Sponsor</th><th' + L + '>Service</th></tr>' + list.map(function (pj) { return '<tr><td' + L + '>' + esc(pj.name) + '</td><td' + L + '>' + esc(pj.sponsor) + '</td><td class="small"' + L + '>' + esc(nrFacts(s, pj)) + '</td></tr>'; }).join('') + '</table>';
-    out += '<p class="cite">Sources: <a href="' + esc(D.sources['connects-vision'].url) + '" target="_blank" rel="noopener">' + esc(D.sources['connects-vision'].title) + '</a>; <a href="' + esc(D.sources['cid-pipeline'].url) + '" target="_blank" rel="noopener">' + esc(D.sources['cid-pipeline'].title) + '</a>. Riders, costs and hosts are game estimates.</p>';
+    out += '<p class="cite">Sources: ' + K.src.map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ') + '. Riders, costs and hosts are game estimates.</p>';
     return out + '</div>';
   }
   VIEWS.newroutes = function () {
     var s = state; E.ensureProjects(s);
     var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
-    var out = '<h2>New routes</h2><p class="muted">Every project here comes from Amtrak Connects US (2021) or the FRA Corridor ID program that grew out of it, and starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
-    var mine = lv.initiatives.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return /^nr|^cidRound2$/.test(x.it.type); });
+    var out = '<h2>New routes</h2><p class="muted">Every project here comes from Amtrak Connects US (2021), the FRA Corridor ID program that grew out of it, or FRA\'s 2025 long-distance study, and starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    var mine = lv.initiatives.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return /^nr|^cidRound2$|^ldNetwork$/.test(x.it.type); });
     if (mine.length) out += '<h3>Queued this quarter</h3><div class="card"><table>' + mine.map(function (x) { return '<tr><td>' + esc(initLabel(x.it)) + '</td><td><button data-unqueue="' + x.i + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
-    out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + (s.corridor.round2 && s.corridor.round2.open ? ' A second round, for Connects US routes passed over in 2023, opened in ' + E.turnInfo(s.corridor.round2.openedTurn).label + '.' : '') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
+    out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + (s.corridor.round2 && s.corridor.round2.open ? ' A second round, for Connects US routes passed over in 2023, opened in ' + E.turnInfo(s.corridor.round2.openedTurn).label + '.' : '') + (s.corridor.ldNet && s.corridor.ldNet.open ? ' Congress funded the FRA long-distance study network in ' + E.turnInfo(s.corridor.ldNet.openedTurn).label + '.' : '') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
     var defs = D.newRoutes, groups = [
       ['Open', defs.filter(function (pj) { return s.projects[pj.id].open; })],
       ['Under construction', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd !== null; })],
@@ -771,8 +827,10 @@
       if (!g[1].length) return;
       out += '<h3>' + g[0] + '</h3><div class="grid">' + g[1].map(function (pj) { return nrCard(s, pj, slots, pcLeft); }).join('') + '</div>';
     });
-    var dormant = defs.filter(function (pj) { return s.projects[pj.id].dormant && !s.projects[pj.id].na; });
-    if (dormant.length) out += nrRound2(s, dormant, slots, pcLeft);
+    ['round2', 'ldNet'].forEach(function (key) {
+      var dormant = defs.filter(function (pj) { return pj[key] && s.projects[pj.id].dormant && !s.projects[pj.id].na; });
+      if (dormant.length) out += nrRound(s, key, dormant, slots, pcLeft);
+    });
     return out;
   };
   function routeById(id) { return state.routes.filter(function (r) { return r.id === id; })[0]; }
@@ -785,6 +843,7 @@
     if (it.type === 'nrHost') return 'Host talks: ' + E.projectDef(it.project).name + (it.offer ? ' (offering ' + M(E.hostOfferCost(state, E.projectDef(it.project))) + ')' : '');
     if (it.type === 'nrFund') return 'Funding bid: ' + E.projectDef(it.project).name + (+it.share ? ' (Amtrak ' + pct(+it.share) + ')' : '');
     if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
+    if (/^upg/.test(it.type)) return x.name + ': ' + routeById(it.route).name;
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
     if (it.type === 'bond') return 'Issue ' + M(+it.amount) + ' in bonds';
@@ -812,6 +871,7 @@
     if (k === 'restore' && (s.restoreAt !== null || s.routes.some(function (r) { return r.restorable && r.active; }))) blocked = 'Already under way or done.';
     if (k === 'trackWindows' && s.flags.trackWindowsUntil > s.turn) blocked = 'The current agreement runs until ' + E.turnInfo(s.flags.trackWindowsUntil).label + '.';
     if (x.program) blocked = E.programBlocked(s, x.program);
+    if (!blocked && x.blocked) blocked = x.blocked(s) || '';
     if (lv.initiatives.some(function (i) { return i.type === k && ['stb', 'capacity', 'stopgap', 'ldCut', 'ldRestore', 'order', 'lifeExt', 'hire', 'realEstate', 'dome', 'lineExpand', 'excursion', 'naming', 'hsr', 'orderExtend'].indexOf(k) < 0; })) blocked = 'Queued.';
     out += '<div class="card"><h3>' + esc(x.name) + '</h3><p>' + esc(x.describe) + '</p>';
     if (x.program) {
@@ -1287,6 +1347,12 @@
     main.querySelectorAll('[data-capseg]').forEach(function (el) { el.addEventListener('click', function () { capSel.route = el.dataset.capseg; tab = 'initiatives'; render(); window.scrollTo(0, 0); }); });
     main.querySelectorAll('[data-retire]').forEach(function (el) { el.addEventListener('change', function () { lv.retire = lv.retire || {}; lv.retire[el.dataset.retire] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
+    main.querySelectorAll('[data-upgsel]').forEach(function (el) { el.addEventListener('change', function () { upgSel.route = el.value; render(); }); });
+    main.querySelectorAll('[data-upgq]').forEach(function (el) { el.addEventListener('click', function () {
+      var it = { type: el.dataset.upgq, route: el.dataset.upgr };
+      if (lv.initiatives.some(function (x) { return x.type === it.type && x.route === it.route; })) return;
+      lv.initiatives.push(it); save(); render();
+    }); });
     main.querySelectorAll('[data-capsel]').forEach(function (el) { el.addEventListener('change', function () { capSel[el.dataset.capsel] = el.dataset.capsel === 'add' ? +el.value : el.value; render(); }); });
     main.querySelectorAll('[data-sgsel]').forEach(function (el) { el.addEventListener('change', function () { sgSel.kind = el.value; sgSel.pool = $('#sg-pool').value; sgSel.cars = num($('#sg-cars')); render(); }); });
     main.querySelectorAll('[data-svc]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.svc].svc = +el.value; assistRun(true); save(); render(); }); });
@@ -1298,6 +1364,7 @@
     main.querySelectorAll('[data-charter]').forEach(function (el) { el.addEventListener('change', function () { lv.charter = el.value; save(); render(); }); });
     main.querySelectorAll('[data-playbook]').forEach(function (el) { el.addEventListener('change', function () { lv.playbook = el.value; save(); render(); }); });
     main.querySelectorAll('[data-extra]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extra].extra = +el.value; if (A.on(state, 'inventory')) markMine('extra:' + el.dataset.extra); }); }); });
+    main.querySelectorAll('[data-cab]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.cab].cab = el.value; }); }); });
     main.querySelectorAll('[data-baseeq]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.baseeq].baseEq = el.value; }); }); });
     main.querySelectorAll('[data-extratype]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.extratype].extraType = el.value; }); }); });
     main.querySelectorAll('[data-wage]').forEach(function (el) { el.addEventListener('change', function () { lv.wageOffer = +el.value; save(); render(); }); });

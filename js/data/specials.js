@@ -57,3 +57,32 @@ RW.data.parksProgram = {"id": "parks", "name": "National parks partnership", "gr
               {"routes": ["empire-builder", "southwest-chief", "california-zephyr", "coast-starlight", "cardinal", "sunset-limited", "texas-eagle"], "segment": "sleeper", "riders": 0.02}],
   "describe": "Market train travel with the National Park Service: Glacier on the Empire Builder, the Grand Canyon on the Southwest Chief, the New River Gorge on the Cardinal. More leisure riders on seven long-distance trains."};
 if (RW.data.programs && !RW.data.programs.some(function (p) { return p.id === "parks"; })) RW.data.programs.push(RW.data.parksProgram);
+
+// Corridor upgrades on a state or long-distance route, bought on the Infrastructure and capital tab. Each kind is
+// built once per route. Costs are $M before the cost index; "perMile" applies to the share of the route the work
+// covers ("share"); sidings are priced per siding, one per "every" route-miles. On freight-owned track the owner
+// must agree (its capacity-deal odds plus "hostBonus", since the railroad gets better track at no cost). States pay
+// part of upgrades on their own routes: "stateShare0" plus "stateSlope" per point of state relations above 50.
+// Effects when done: rt (round trips added to the ceiling), hostCut (share of host-caused delay removed), time (run
+// time cut), otp (points), sat (extra demand from a smoother, more reliable trip), cost (share of route operating
+// cost saved: electrification cuts fuel and locomotive maintenance, about 15% of those costs or 6% of the route's).
+RW.data.upgrades = {
+  "stateShare0": 0.3, "stateSlope": 0.01, "stateMax": 0.6, "hostBonus": 0.2, "hostMeter": 3, "statesMeter": 2, "retryQ": 4,
+  "kinds": {
+    "sidings":  {"name": "Passing sidings", "pc": 2, "perSiding": 20, "every": 50, "buildQ": 4,
+                 "fx": {"rt": 1, "hostCut": 0.10, "time": 0, "otp": 0, "sat": 0, "cost": 0},
+                 "describe": "Long sidings where trains can pass each other: one more round trip and fewer waits for freight."},
+    "double":   {"name": "Additional main track", "pc": 3, "perMile": 5, "share": 0.3, "buildQ": 10,
+                 "fx": {"rt": 2, "hostCut": 0.25, "time": 0.03, "otp": 0, "sat": 0.02, "cost": 0},
+                 "describe": "Another main track alongside the existing ones on the busiest 30% of the route: two more round trips, far fewer freight delays and a slightly faster trip."},
+    "speed":    {"name": "Track and signals for 110 mph", "pc": 3, "perMile": 3, "share": 0.5, "buildQ": 8, "ssOnly": true,
+                 "fx": {"rt": 0, "hostCut": 0, "time": 0.08, "otp": 0, "sat": 0, "cost": 0},
+                 "describe": "Higher top speeds on half the route, with positive train control and sealed crossings. Does not add to a 110 mph pilot on the same route; the larger speed-up counts."},
+    "electrify":{"name": "Electrification", "pc": 4, "perMile": 8, "share": 1, "buildQ": 12, "elecOnly": true,
+                 "fx": {"rt": 0, "hostCut": 0, "time": 0.04, "otp": 1, "sat": 0.02, "cost": 0.06},
+                 "describe": "Overhead wire and substations along the whole route. Faster acceleration, cheaper running and quieter trains; Amtrak trains switch from diesel to electric locomotives."}
+  },
+  // corridors next to existing wire, or whose states have studied electrification
+  "electrifiable": ["pennsylvanian", "empire-south", "hartford", "downeaster", "va-richmond", "va-newport-news", "va-norfolk", "va-roanoke", "cascades", "surfliner", "capitol-corridor", "gold-runner"],
+  "src": ["mwrri-costs", "caltrain-enr", "est", "Unit costs: the Midwest Regional Rail Initiative priced second main track at $1.1M to $1.7M a mile plus about $0.3M a mile for signals (2010 dollars); $5M a mile today allows for inflation, bridges and crossings. Caltrain's electrification cost $2.4B for 52 miles including new trains; $8M a route-mile is the wire and substations alone. Sidings, shares of route covered and all effects are game estimates."]
+};

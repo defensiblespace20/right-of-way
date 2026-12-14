@@ -106,6 +106,16 @@ RW.data.fleet = [
   {"id": "elecLoco", "name": "Electric locomotives", "unitLabel": "locomotives", "parts": [
       {"id": "acs64", "name": "ACS-64", "units": 67, "age": 12, "avail": 0.9}
     ]},
+  // cab cars let a push-pull train be driven from the far end, so it needs no second locomotive or turning track.
+  // "minor" pools are too small to set off a fleet availability crisis; a shortage still cancels trains.
+  {"id": "cabMetro", "name": "Metroliner cab cars", "unitLabel": "cars", "minor": true, "parts": [
+      {"id": "metroCab", "name": "Metroliner cab cars (Budd, 1967 to 1969, rebuilt as cab coaches)", "units": 20, "age": 58, "avail": 0.72}
+    ]},
+  {"id": "cabUnit", "name": "Cab units (NPCU, P42C and HHP-8 cabs)", "unitLabel": "units", "minor": true, "parts": [
+      {"id": "npcu", "name": "NPCU cabbages (F40PH locomotives with the engine removed)", "units": 12, "age": 40, "avail": 0.75},
+      {"id": "p42c", "name": "P42C cab units (converted P42s)", "units": 4, "age": 28, "avail": 0.85},
+      {"id": "hhpCab", "name": "HHP-8 cab units (converted electric locomotives)", "units": 0, "age": 25, "avail": 0.8}
+    ]},
   {"id": "state", "name": "State-owned corridor fleets", "unitLabel": "cars", "stateOwned": true, "parts": [
       {"id": "stateCars", "name": "California Cars, Surfliners, Venture, Horizon and SC-44s", "units": 250, "age": 18, "avail": 0.88}
     ]}
@@ -141,9 +151,15 @@ RW.data.megaprojects = [
   {"id": "ctriver", "name": "Connecticut River Bridge", "budget": 1300, "spent": 750, "quarterNeed": 50, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
   {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 1000, "spent": 250, "quarterNeed": 45, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
   {"id": "susquehanna", "name": "Susquehanna River Bridge", "budget": 2700, "spent": 350, "quarterNeed": 110, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
-  {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}}
+  {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}},
+  // Gateway Hudson Tunnel Project: about $16B, paid mostly by federal grants, New York and New Jersey; the budget here
+  // is Amtrak's own share. It finishes on a schedule (new tunnel, then the rebuilt North River Tunnel), not when
+  // Amtrak's share is spent: each quarter Amtrak funds less than half its share, or a federal pause hits, the dates slip.
+  {"id": "hudson", "name": "Hudson Tunnel Project (Gateway)", "partner": true, "budget": 1500, "spent": 400, "quarterNeed": 25,
+   "phase1": 32, "phase2": 44, "benefit1": {"necDelay": 0.02}, "benefit": {"sogr": 5, "necDelay": 0.02, "necSlots": 6}}
 ];
 RW.data.megaprojectsSrc = {
+  "hudson": ["hudson-overview", "hudson-2026", "est", "Gateway Development Commission: a $16B project; the new tunnel enters service in 2035 and the rebuilt North River Tunnel in 2038. With one old tube closed, trans-Hudson service would fall from 24 to 6 trains an hour. Amtrak's share and the six added round trips are game estimates (the full doubling also needs Penn Station expansion, which is unfunded)."],
   "necSlots": ["est", "Round trips added to the NEC ceiling when a project finishes: more for projects that add tracks or restore tunnel capacity (East River Tunnel, Susquehanna, Frederick Douglass Tunnel), one for single bridge replacements."],
   "all": ["est", "Project names from the design doc (NEC Commission, board deck). Budgets, spend to date and pace are rough estimates and are the top item to source next"]
 };

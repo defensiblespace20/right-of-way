@@ -20,7 +20,7 @@ RW.data.nec = {
     { id: 'nec-hb', name: 'New Haven–Boston', short: 'NHV–BOS', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 158, cap0: 28 }
   ],
   // megaprojects add their round trips to their own segment
-  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp' },
+  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn' },
   // service patterns for the two NEC products; "off" is miles run off the spine (Springfield via Hartford)
   patterns: {
     acela: [

@@ -33,6 +33,12 @@ RW.data.sources = {
   "s-line-ncdot": {"title": "NCDOT: Raleigh to Richmond S-Line", "url": "https://www.ncdot.gov/divisions/rail/s-line-projects/raleigh-richmond/Pages/default.aspx", "accessed": "2026-12-08"},
   "nlx-mn-house": {"title": "Minnesota House Session Daily: bill cancels $77.23M for Northern Lights Express", "url": "https://house.mn.gov/SessionDaily/Story/18794", "accessed": "2026-12-08"},
   "nlx-mndot": {"title": "MnDOT: Northern Lights Express FAQ", "url": "https://dot.state.mn.us/nlx/faq.html", "accessed": "2026-12-08"},
+  "hudson-overview": {"title": "Gateway Development Commission: Hudson Tunnel Project overview (2025)", "url": "https://www.gatewayprogram.org/wp-content/uploads/2025/03/HTP-Overview-2025.pdf", "accessed": "2026-12-14"},
+  "hudson-2026": {"title": "Gateway Development Commission: March 2026 construction update", "url": "https://www.gatewayprogram.org/wp-content/uploads/2026/03/GDC-Press-Release-March-2026-Construction-Update-for-website.pdf", "accessed": "2026-12-14"},
+  "mwrri-costs": {"title": "Midwest Regional Rail Initiative: cost estimating methodology (Appendix E)", "url": "https://www.dot.state.mn.us/passengerrail/mwrri/files/Appendix%20E-Cost%20Estimating%20Methodology.pdf", "accessed": "2026-12-14"},
+  "caltrain-enr": {"title": "ENR: Caltrain's $2.4B electrification project nears completion", "url": "https://www.enr.com/articles/58783-caltrains-24b-commuter-rail-electrification-project-nears-completion", "accessed": "2026-12-14"},
+  "ld-study-costs": {"title": "Railway Age: FRA L-D study reveals interesting numbers (route capital costs)", "url": "https://www.railwayage.com/passenger/intercity/fra-l-d-study-reveals-interesting-numbers/", "accessed": "2026-12-14"},
+  "ld-study-rank": {"title": "Trains: Houston-New York service gets highest ranking in FRA long-distance report", "url": "https://www.trains.com/pro/passenger/intercity/houston-new-york-service-gets-highest-ranking-in-fra-long-distance-report", "accessed": "2026-12-14"},
   "ld-study": {"title": "FRA: Amtrak Daily Long-Distance Service Study, final report (2025)", "url": "https://railroads.dot.gov/sites/fra.dot.gov/files/2025-09/Amtrak-Daily-Long-Distance-Service-Study_Final-Report_2025.pdf", "accessed": "2026-12-08"},
   "narp-sleepers": {
     "title": "NARP white paper on long-distance sleeping cars (2006), FY2004 sleeper revenue and passenger-miles",

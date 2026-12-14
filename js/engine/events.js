@@ -256,6 +256,39 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { opCost: 7, shocks: [{ type: 'otp', value: -2, lines: nec() }] }
     ] });
 
+  // the 1910 North River Tunnel under the Hudson, damaged by Hurricane Sandy, until the Gateway tunnels are done
+  function hudsonM(s) { return s.megaprojects.filter(function (m) { return m.id === 'hudson'; })[0]; }
+  card({ id: 'hudsonTube', weight: function (s) { var m = hudsonM(s); return !m || m.done ? 0 : m.phase1Done ? 0.015 : 0.04 + Math.max(0, 50 - s.sogr) / 1000; }, card: function () { return {
+    title: 'A failure in the old Hudson River tunnel',
+    body: 'Salt left by Hurricane Sandy has caused another power and signal failure in one of the 1910 North River tubes. With one tube out, only about 6 trains an hour can cross the river instead of 24, for Amtrak and NJ TRANSIT alike.',
+    choices: [
+      { label: 'Close the tube for emergency repairs', detail: '$15M. NEC trains lose 8% of trips this quarter. NEC partners −3.' },
+      { label: 'Run single-track around it at night only', detail: 'NEC trains lose 3% of trips and NEC OTP −5 this quarter. Riders −3.' }
+    ] }; },
+    effects: [
+      { opCost: 15, shocks: [{ type: 'cancel', value: 0.08, lines: nec() }], rel: { necPartners: -3 } },
+      { shocks: [{ type: 'cancel', value: 0.03, lines: nec() }, { type: 'otp', value: -5, lines: nec() }], rel: { riders: -3 } }
+    ] });
+  // a pause in federal money for the Hudson Tunnel Project, like the one in 2026
+  card({ id: 'gatewayPause', weight: function (s) { var m = hudsonM(s); return m && !m.done && !(s.flags.gatewayPauseUntil > s.turn) ? 0.025 : 0; }, card: function () { return {
+    title: 'Federal money for the Hudson tunnels is frozen',
+    body: 'USDOT has stopped paying its share of the Hudson Tunnel Project while it reviews the grant agreement. The Gateway Development Commission warns that work will stop within weeks.',
+    choices: [
+      { label: 'Lobby Congress to release it', detail: '4 PC. The schedule slips one quarter. Appropriators +2, USDOT −2.' },
+      { label: 'Let the states and the commission bridge the gap', detail: 'The schedule slips three quarters. NEC partners −4.' },
+      { label: 'Advance $150M of Amtrak\'s NEC money to keep crews working', detail: '−$150M NEC money. No slip. NEC partners +3, oversight −2.' }
+    ] }; },
+    effects: [
+      function (s) { return gatewaySlip(s, 1, { pc: -4, rel: { approps: 2, usdot: -2 } }); },
+      function (s) { return gatewaySlip(s, 3, { rel: { necPartners: -4 } }); },
+      function (s) { return gatewaySlip(s, 0, { nec: -150, rel: { necPartners: 3, oversight: -2 } }); }
+    ] });
+  function gatewaySlip(s, q, eff) {
+    var m = hudsonM(s); s.flags.gatewayPauseUntil = s.turn + 8;
+    if (m && q) { if (!m.phase1Done) m.phase1 += q; m.phase2 += q; eff.note = 'The Hudson Tunnel Project slips ' + q + ' quarter' + (q > 1 ? 's' : '') + (m.phase1Done ? '' : '; the new tunnel now opens ' + E().turnInfo(m.phase1).label) + '.'; }
+    return eff;
+  }
+
   card({ id: 'bridge', weight: function (s) { return 0.05 + Math.max(0, 50 - s.sogr) / 300; }, card: function () { return {
     title: 'A movable bridge stuck open',
     body: 'A century-old swing bridge on the NEC failed to close after letting a barge through. Engineers are trying to realign it by hand.',
@@ -444,7 +477,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     title: 'Trackage rights on the failed operator\'s line',
     body: 'The bankrupt rail company\'s bondholders also want to sell rights to run on its fast, mostly double-tracked line between Orlando and Miami. Amtrak\'s Silver Service trains could use it instead of slower freight track, and Florida is weighing whether to fund local trains on it.',
     choices: [
-      { label: 'Buy the trackage rights', detail: '$' + Math.round(X.cost * s.costIndex) + 'M from capital. Silver Meteor and Silver Star trips get faster (riders +' + Math.round(X.ldRiders * 100) + '%). About ' + Math.round(100 * Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)))) + '% chance Florida pays for Miami to Orlando corridor trains (states +5, riders +2).' },
+      { label: 'Buy the trackage rights', detail: '$' + Math.round(X.cost * s.costIndex) + 'M from capital. Silver Meteor and Floridian trips get faster (riders +' + Math.round(X.ldRiders * 100) + '%). About ' + Math.round(100 * Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)))) + '% chance Florida pays for Miami to Orlando corridor trains (states +5, riders +2).' },
       { label: 'Pass', detail: 'No effect.' }
     ] }; },
     effects: [
@@ -453,9 +486,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         E().chargeCapital(s, cost);
         var fl = E().rand(s) < Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)));
         s.flags.privateOpTrack = true;
-        var sh = [{ type: 'riders', value: X.ldRiders, routes: ['silver-meteor', 'silver-star'], quarters: 999 }];
+        var sh = [{ type: 'riders', value: X.ldRiders, routes: ['silver-meteor', 'floridian'], quarters: 999 }];
         if (fl) s.flags.floridaCorridor = true;
-        return { shocks: sh, rel: fl ? { states: 5, riders: 2 } : { states: 1 }, note: 'Bought trackage rights between Orlando and Miami ($' + Math.round(cost) + 'M).' + (fl ? ' Florida agreed to pay for corridor trains on the line.' : ' Florida declined to fund corridor trains for now.') };
+        return { shocks: sh, rel: fl ? { states: 5, riders: 2 } : { states: 1 }, note: 'Bought trackage rights between Orlando and Miami ($' + Math.round(cost) + 'M).' + (fl ? ' Florida agreed to pay for corridor trains on the line; see the New routes tab.' : ' Florida declined to fund corridor trains for now.') };
       },
       { note: 'Amtrak passed on the trackage rights.' }
     ] });
@@ -792,6 +825,19 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.hsrPending = (s.hsrPending || []).concat([{ id: d.id, resolveTurn: s.turn + 1, chance: E().hsrChance(s, d) }]);
       R.notes.push('Asked the track owner to allow faster trains: ' + d.name + '.');
     } };
+  // corridor upgrades: it = { type: 'upgSidings' | 'upgDouble' | 'upgSpeed' | 'upgElectrify', route }
+  ['sidings', 'double', 'speed', 'electrify'].forEach(function (k) {
+    var K = RW.data.upgrades.kinds[k], t = 'upg' + k.charAt(0).toUpperCase() + k.slice(1);
+    RW.initiatives[t] = { name: K.name, pc: K.pc, group: 'Corridor upgrades', upgKind: k, describe: K.describe,
+      apply: function (s, it, R) { E().upgApply(s, { route: it.route, kind: k }, R); } };
+  });
+  // cab unit conversions: it = { type: 'cabP42' | 'cabHhp' }
+  [['cabP42', 'p42'], ['cabHhp', 'hhp']].forEach(function (x) {
+    var C = RW.data.cabCars.conv[x[1]];
+    RW.initiatives[x[0]] = { name: C.name, pc: C.pc, group: 'Equipment', describe: C.describe,
+      blocked: function (s) { return E().cabConvBlocked(s, x[1]); },
+      apply: function (s, it, R) { E().cabConvApply(s, x[1], R); } };
+  });
   // it = { type: 'nightSleeper' }
   RW.initiatives.nightSleeper = { name: 'Add sleepers to the overnight Boston to Washington train', pc: SPX.nightSleeper.pc, group: 'Network',
     describe: 'Put Viewliner sleepers back on the overnight Northeast Regional, as on the Night Owl and Twilight Shoreliner until 2003. Business travelers skip a hotel night; the cars come out of the long-distance sleeper pool, and night trains get in the way of overnight track work.',
@@ -898,6 +944,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.initiatives.cidRound2 = { name: 'Lobby for a second Corridor ID round', pc: RW.data.newRouteRules.round2.pc, group: 'New routes',
     describe: 'Press FRA and Congress to open a new Corridor ID round for the Connects US routes passed over in 2023. Odds follow USDOT, appropriators and authorizers. If it works, those routes join the New routes tab and a paused program restarts; if not, authorizers and USDOT cool on you.',
     apply: function (s, it, R) { E().round2Apply(s, it, R); } };
+  // Congress funds the FRA long-distance study network: it = { type: 'ldNetwork' }
+  RW.initiatives.ldNetwork = { name: 'Ask Congress to fund the long-distance study network', pc: RW.data.newRouteRules.ldNet.pc, group: 'New routes',
+    describe: 'Press Congress to pay for the new daily long-distance routes FRA chose in its 2025 study. Odds follow appropriators, authorizers and USDOT. If it works, 13 routes join the New routes tab, each still needing its host railroad and its funding; if not, authorizers and appropriators cool on you.',
+    apply: function (s, it, R) { E().roundApply(s, 'ldNet', R); } };
   // executive hires: it = { type: 'hire', role }
   RW.initiatives.hire = { name: 'Hire an executive', pc: RW.data.execRules.pc, group: 'Leadership',
     describe: 'Bring in your own pick for a senior post. Effects start the quarter after the hire. Good people can be poached.',
