@@ -792,5 +792,44 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('The order is described by what it now holds', /140 coaches, 60 sleepers, 20 diners and 20 baggage cars \(2 tranches\)/.test(E.orderHeldLabel(s2, o2)), E.orderHeldLabel(s2, o2));
   check('An extension costs the same per car', Math.abs(o2.total - 2 * E.orderTotal('ldFleet', 1)) < 1e-6, '$' + Math.round(o2.total) + 'M');
 })();
+// a state train run on to Boston gives Regional riders shut out north of New York somewhere to sit
+(function () {
+  var g = E.newGame('leg'); g.inbox.forEach(function (e) { e.choice = 0; });
+  g.levers.routes.ner.cars = Math.max(3, g.levers.routes.ner.cars - 3);   // a full Regional
+  function tot(x) { return E.sum(x.routes, function (r) { return r.q ? r.q.riders : 0; }); }
+  var b = tot(E.resolveTurn(E.clone(g), E.clone(g.levers)));
+  var lvR = E.clone(g.levers); E.setAlloc(g, lvR, 'va-roanoke', 'B', 1);
+  var lvN = E.clone(g.levers); lvN.nec.ner.BN += 1; E.necLevers(g, lvN);
+  var dR = tot(E.resolveTurn(E.clone(g), lvR)) - b, dN = tot(E.resolveTurn(E.clone(g), lvN)) - b;
+  check('With the Regional full, a Roanoke train run on to Boston still adds riders, though fewer than a Boston–New York Regional', dR > dN / 4 && dR < dN,
+    'Roanoke to Boston +' + Math.round(dR / 1000) + 'k, Boston–New York Regional +' + Math.round(dN / 1000) + 'k');
+})();
+// shared track is wired once
+(function () {
+  var g = E.newGame('wire'); var rN = route(g, 'va-norfolk'), rR = route(g, 'va-richmond'), rO = route(g, 'va-roanoke');
+  var c0 = E.upgCost(g, rN, 'electrify'), cR0 = E.upgCost(g, rR, 'electrify');
+  g.upgrades = g.upgrades || {}; g.upgrades['va-richmond:electrify'] = { route: 'va-richmond', kind: 'electrify', done: false };
+  var c1 = E.upgCost(g, rN, 'electrify');
+  check('Electrifying Norfolk after Richmond pays only for the miles beyond Richmond', c1 < c0 && Math.abs(c1 / c0 - (rN.miles - 110) / rN.miles) < 0.02 && E.upgCost(g, rO, 'electrify') === E.upgCost(E.newGame('wire'), rO, 'electrify'),
+    '$' + c0 + 'M -> $' + c1 + 'M (Richmond alone $' + cR0 + 'M)');
+})();
+// NEC segments have a physical limit; capacity projects raise it
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var g = E.newGame('lim'), lim = E.necLimit(g, 'nec-hb');
+  g.slotCap['nec-hb'] = lim - 2;
+  var g1 = step(E.clone(g), [{ type: 'capacity', route: 'nec-hb', add: 4 }]), n = g1.negotiations.filter(function (x) { return x.route === 'nec-hb'; })[0];
+  check('A capacity deal stops at the segment\'s physical limit', n && n.add === 2, 'limit ' + lim + ', asked for 4, talks for ' + (n && n.add));
+  g.slotCap['nec-hb'] = lim;
+  var g2 = step(E.clone(g), [{ type: 'capacity', route: 'nec-hb', add: 1 }]);
+  check('At the limit, no talks open', !g2.negotiations.some(function (x) { return x.route === 'nec-hb'; }));
+  check('Projects that need a megaproject wait for it', E.necProjectBlocked(g, 'pennSouth') !== '' && E.necProjectBlocked(g, 'southStation') === '');
+  var p = step(E.clone(g), [{ type: 'necProject', project: 'southStation' }]), P = E.necProjectDef('southStation');
+  for (var i = 0; i < P.buildQ + 1 && !p.necProjects.southStation.done; i++) p = step(p);
+  check('A capacity project raises the limit and the ceiling', p.necProjects.southStation.done && E.necLimit(p, 'nec-hb') === lim + P.add && p.slotCap['nec-hb'] === lim + P.add,
+    'limit ' + lim + ' -> ' + E.necLimit(p, 'nec-hb') + ', ceiling -> ' + p.slotCap['nec-hb']);
+  var mg = E.newGame('limm'); mg.megaprojects.forEach(function (m) { if (m.id === 'portal') m.done = true; });
+  check('A finished megaproject raises its segment\'s limit', E.necLimit(mg, 'nec-pn') === E.necLimit(E.newGame('limm'), 'nec-pn') + 1);
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

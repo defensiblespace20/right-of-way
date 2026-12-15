@@ -82,6 +82,10 @@ RW.data.upgrades = {
                  "fx": {"rt": 0, "hostCut": 0, "time": 0.04, "otp": 1, "sat": 0.02, "cost": 0.06},
                  "describe": "Overhead wire and substations along the whole route. Faster acceleration, cheaper running and quieter trains; Amtrak trains switch from diesel to electric locomotives."}
   },
+  // stretches several routes share: once wire is up (or going up) for one of them, the others pay only for
+  // their own miles. Washington–Richmond carries the Richmond, Newport News and Norfolk trains (est)
+  "shared": [{"name": "Washington–Richmond", "miles": 110, "kinds": ["electrify"], "routes": ["va-richmond", "va-newport-news", "va-norfolk"]}],
+  "sharedFloor": 0.1,
   // corridors next to existing wire, or whose states have studied electrification
   "electrifiable": ["pennsylvanian", "empire-south", "hartford", "downeaster", "va-richmond", "va-newport-news", "va-norfolk", "va-roanoke", "cascades", "surfliner", "capitol-corridor", "gold-runner"],
   "src": ["mwrri-costs", "caltrain-enr", "est", "Unit costs: the Midwest Regional Rail Initiative priced second main track at $1.1M to $1.7M a mile plus about $0.3M a mile for signals (2010 dollars); $5M a mile today allows for inflation, bridges and crossings. Caltrain's electrification cost $2.4B for 52 miles including new trains; $8M a route-mile is the wire and substations alone. Sidings, shares of route covered and all effects are game estimates."]

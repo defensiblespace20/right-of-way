@@ -196,3 +196,11 @@ details.assistgrp > summary { cursor: pointer; }
 .necend { white-space: nowrap; margin-right: 0.6rem; font-size: 0.85rem; }
 .necend input { width: 3.2rem; }
 .necreset { padding: 0.5rem 0.8rem; margin-bottom: 0.6rem; }
+details.donelist { background: #f6f7f9; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 16px 0; }
+details.donelist summary { cursor: pointer; font-weight: 600; color: var(--midnight); }
+details.donelist .grid { margin-top: 10px; opacity: 0.85; }
+details.newgroup { margin: 10px 0; }
+details.newgroup > summary { cursor: pointer; font-weight: 600; color: var(--midnight); font-size: 1.05em; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { text-decoration: underline; }
+th.sorted { color: var(--midnight); }

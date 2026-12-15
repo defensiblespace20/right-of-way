@@ -521,6 +521,38 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
 
   // ---------- the NEC spine: four segments, service patterns and branch-train ends ----------
+  // what a segment's tracks, tunnels and stations can physically take: deals stop here; projects raise it
+  function necLimit(s, id) {
+    var g = necSeg(id); if (!g || !(g.limit > 0)) return Infinity;
+    var add = sum(s.megaprojects || [], function (m) { if (!m.done || D.nec.megaSeg[m.id] !== id) return 0; var d = D.megaprojects.filter(function (x) { return x.id === m.id; })[0] || m; return d.benefit.necSlots || 0; });
+    add += sum(D.nec.capProjects || [], function (p) { return p.seg === id && s.necProjects && s.necProjects[p.id] && s.necProjects[p.id].done ? p.add : 0; });
+    return g.limit + add;
+  }
+  // round trips a deal can still add on a segment (counting talks already open)
+  function necRoom(s, id) {
+    var open = sum(s.negotiations.filter(function (n) { return n.route === id; }), function (n) { return n.add; });
+    return Math.max(0, necLimit(s, id) - (s.slotCap[id] || 0) - open);
+  }
+  function necProjectDef(id) { return (D.nec.capProjects || []).filter(function (p) { return p.id === id; })[0]; }
+  // '' if the project can start now, otherwise why not
+  function necProjectBlocked(s, id) {
+    var p = necProjectDef(id); if (!p) return 'Unknown project.';
+    if (s.necProjects && s.necProjects[id]) return s.necProjects[id].done ? 'Built.' : 'Under way.';
+    if (p.needs) { var m = (s.megaprojects || []).filter(function (x) { return x.id === p.needs; })[0]; if (m && !m.done) return 'Needs the ' + m.name + ' first.'; }
+    return '';
+  }
+  function necProjectStep(s, R) {
+    var now = s.turn + 1;
+    Object.keys(s.necProjects || {}).forEach(function (id) {
+      var x = s.necProjects[id], p = necProjectDef(id); if (!p || x.done) return;
+      if (x.paidQ < p.buildQ) { chargeCapital(s, x.total / p.buildQ); x.paidQ++; }
+      if (now >= x.end) {
+        x.done = true;
+        if (s.slotCap[p.seg] !== undefined) s.slotCap[p.seg] += p.add;
+        R.notes.push(p.name + ' is complete. ' + necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day, and its limit rises to ' + fmtRt(necLimit(s, p.seg)) + '.');
+      }
+    });
+  }
   function necSeg(id) { return D.nec && D.nec.segments.filter(function (g) { return g.id === id; })[0]; }
   function nIdx(n) { return D.nec.nodes.indexOf(n); }
   function spanMiles(a, b) { return Math.abs(D.nec.mp[b] - D.nec.mp[a]); }
@@ -693,7 +725,28 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var x = n > 0 ? spare(r) * onNec / n : 0;
       if (x > 0) { rooms.push(x); room += x; }
     });
-    add(ne, Math.min(left, room));
+    var toS = Math.min(left, room);
+    add(ne, toS);
+    // a state or long-distance train run past its usual end (a Virginia train on to Boston) adds seats on the
+    // new leg that its own riders barely use: Regional riders shut out of the city pairs that leg serves can
+    // take them. These seats were not in the starting timetable, so every rider turned away counts here.
+    var M = D.nec.markets.ner, mTot = sum(Object.keys(M), function (m) { return M[m]; });
+    var pool = Math.max(0, turned(ne) - toA - toS) * X.nerToState, legRoom = 0;
+    if (pool > 0 && X.legFree) D.nec.branches.forEach(function (b) {
+      var r = routeOf(s, b.route); if (!r || !r.active || !r.q || !lv.routes[r.id] || !(+lv.routes[r.id].rt > 0)) return;
+      var d = b.opts[b.def].span, perTrip = r.q.cap / Math.max(0.01, +lv.routes[r.id].rt), wt = b.kind === 'ld' ? D.nec.branchWeight : 1;
+      branchAlloc(s, lv, b).forEach(function (al) {
+        var sp = b.opts[al.opt].span; if (al.opt === b.def || !(al.n > 0) || spanMiles(sp[0], sp[1]) <= spanMiles(d[0], d[1])) return;
+        // the share of Regional riders whose trip the new leg serves and the usual end did not
+        var nNew = spanSegIds(sp[0], sp[1]).length - (d[0] !== d[1] ? spanSegIds(d[0], d[1]).length : 0);
+        var w = sum(Object.keys(M), function (m) {
+          if (m === 'local') return M[m] * nNew / D.nec.segments.length;
+          return covers(sp[0], sp[1], m[0], m[1]) && !(d[0] !== d[1] && covers(d[0], d[1], m[0], m[1])) ? M[m] : 0;
+        }) / mTot;
+        legRoom += Math.min(pool * w, perTrip * al.n * X.legFree * wt);
+      });
+    });
+    add(ne, Math.min(pool, legRoom));
   }
   // trains serving each city pair; branch and long-distance trains count at part weight in Regional markets
   function necFreq(s, lv, prod) {
@@ -996,7 +1049,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (D.slotGroups[n.route] === undefined && slotGroupOf(n.route)) key = slotGroupOf(n.route);
       if (!isFinite(s.slotCap[key])) capRepair(s);
       if (rand(s) < n.chance) {
-        s.slotCap[key] = Math.round((s.slotCap[key] + n.add) * 100) / 100;
+        var lim = necSeg(key) ? Math.max(necLimit(s, key), s.slotCap[key]) : Infinity;
+        s.slotCap[key] = Math.round(Math.min(lim, s.slotCap[key] + n.add) * 100) / 100;
         chargeCapital(s, n.amtrakCost);
         R.notes.push('Capacity deal for the ' + nm + ': ' + n.who.join(' and ') + ' agreed to ' + fmtRt(n.add) + ' more round trips for ' + fmtM(n.amtrakCost) + (n.stateShare ? ' (the state paid ' + Math.round(n.stateShare * 100) + '%)' : '') + '. The ceiling is now ' + fmtRt(s.slotCap[key]) + '.');
         n.who.forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] + 2, 0, 100); });
@@ -1474,6 +1528,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     projectStep(s, R, fq);
     specialsStep(s, R, fq);
     upgStep(s, R);
+    necProjectStep(s, R);
     cabStep(s, R);
 
     // restoration
@@ -1965,7 +2020,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function upgCost(s, r, kind) {
     var K = UPG().kinds[kind];
     var c = K.perSiding ? K.perSiding * Math.max(1, Math.round(r.miles / K.every)) : K.perMile * K.share * r.miles;
+    var sh = upgShared(s, r, kind);
+    if (sh) c = Math.max(c * (UPG().sharedFloor || 0), c - K.perMile * K.share * sh.miles);
     return Math.round(c * s.costIndex);
+  }
+  // a stretch this route shares with another whose same upgrade is built or under way (its cost is already paid)
+  function upgShared(s, r, kind) {
+    return (UPG().shared || []).filter(function (g) {
+      return g.kinds.indexOf(kind) >= 0 && g.routes.indexOf(r.id) >= 0 && g.routes.some(function (id) { return id !== r.id && (s.upgrades || {})[upgKey(id, kind)]; });
+    })[0] || null;
   }
   function upgStateShare(s, r) { var X = UPG(); return r.line === 'SS' ? clamp(X.stateShare0 + X.stateSlope * (s.meters.states - 50), 0, X.stateMax) : 0; }
   function upgOwners(r) { return restrictiveOwners(r).freight; }
@@ -2458,7 +2521,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

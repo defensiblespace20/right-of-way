@@ -631,10 +631,28 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var key = RW.data.slotGroups[it.route] ? it.route : (E().slotGroupOf(it.route) || it.route);
       var r = E().capDealRoute(s, key);
       if (!r || s.negotiations.some(function (n) { return n.route === key; })) return;
+      if (E().necSeg(key)) {
+        // the tracks, tunnels and stations set a hard limit that no deal can pass
+        var room = E().necRoom(s, key);
+        if (room < 1) { R.notes.push('The ' + E().capName(s, key) + ' is at its physical limit of ' + E().fmtRt(E().necLimit(s, key)) + ' round trips a day. Only a capacity project can raise it.'); return; }
+        it.add = Math.min(+it.add, Math.floor(room));
+      }
       var d = E().capacityDeal(s, r, +it.add);
       s.negotiations.push({ route: key, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who });
       s.eventOpCost = (s.eventOpCost || 0) + RW.data.capacity.studyCost;
       R.notes.push('Opened capacity talks for the ' + E().capName(s, key) + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
+    } };
+  // NEC capacity projects: it = { type: 'necProject', project }
+  RW.initiatives.necProject = { name: 'Build an NEC capacity project', pc: 4, group: 'Track capacity',
+    describe: 'Each NEC segment has a physical limit that no capacity deal can pass: the tunnels, tracks and stations can only take so many trains. These projects raise a segment\'s limit and its ceiling. Amtrak\'s share is paid from capital over the build.',
+    apply: function (s, it, R) {
+      var p = E().necProjectDef(it.project);
+      if (!p || E().necProjectBlocked(s, p.id)) return;
+      s.necProjects = s.necProjects || {};
+      var total = p.cost * s.costIndex;
+      s.necProjects[p.id] = { start: s.turn, end: s.turn + 1 + p.buildQ, total: total, paidQ: 0, done: false };
+      bump(s, { usdot: 2 });
+      R.notes.push('Started the ' + p.name + ': $' + Math.round(total) + 'M over ' + p.buildQ + ' quarters. When it is done, ' + E().necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day.');
     } };
   // stopgap equipment: it = { type: 'stopgap', pool, kind, cars }
   RW.initiatives.stopgap = { name: 'Add stopgap corridor cars', pc: RW.data.stopgap.pc, group: 'Equipment',

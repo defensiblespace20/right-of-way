@@ -14,10 +14,22 @@ RW.data.nec = {
   // segment i joins node i and node i+1. Ceilings are daily round trips (each way); "cap0" is today's use
   // plus a little room. "owner" sets who negotiates more (RW.data.capacity.owner).
   segments: [
-    { id: 'nec-wp', name: 'Washington–Philadelphia', short: 'WAS–PHL', owner: 'AMTK', hosts: { AMTK: 0.85, COMM: 0.15 }, miles: 135, cap0: 60 },
-    { id: 'nec-pn', name: 'Philadelphia–New York', short: 'PHL–NYP', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 91, cap0: 66 },
-    { id: 'nec-nh', name: 'New York–New Haven', short: 'NYP–NHV', owner: 'COMM', hosts: { COMM: 0.85, AMTK: 0.15 }, miles: 73, cap0: 30 },
-    { id: 'nec-hb', name: 'New Haven–Boston', short: 'NHV–BOS', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 158, cap0: 28 }
+    { id: 'nec-wp', name: 'Washington–Philadelphia', short: 'WAS–PHL', owner: 'AMTK', hosts: { AMTK: 0.85, COMM: 0.15 }, miles: 135, cap0: 60, limit: 84 },
+    { id: 'nec-pn', name: 'Philadelphia–New York', short: 'PHL–NYP', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 91, cap0: 66, limit: 78 },
+    { id: 'nec-nh', name: 'New York–New Haven', short: 'NYP–NHV', owner: 'COMM', hosts: { COMM: 0.85, AMTK: 0.15 }, miles: 73, cap0: 30, limit: 38 },
+    { id: 'nec-hb', name: 'New Haven–Boston', short: 'NHV–BOS', owner: 'AMTK', hosts: { AMTK: 0.8, COMM: 0.2 }, miles: 158, cap0: 28, limit: 38 }
+  ],
+  // "limit" is what the tracks, tunnels and stations can physically take today (daily round trips, est): capacity
+  // deals cannot go past it. Megaprojects and the capacity projects below raise both the ceiling and the limit.
+  capProjects: [
+    { id: 'pennSouth', seg: 'nec-pn', name: 'Penn Station expansion', add: 10, cost: 6000, buildQ: 28, pc: 5, needs: 'hudson',
+      describe: 'New tracks and platforms south of Penn Station, so the doubled Hudson tunnels can be used in full. Amtrak\'s share of a federal, New York and New Jersey project.' },
+    { id: 'bwFour', seg: 'nec-wp', name: 'Baltimore–Washington four-tracking', add: 8, cost: 2500, buildQ: 20, pc: 4, needs: 'fdt',
+      describe: 'Third and fourth tracks between Baltimore and Washington, with a bigger Washington Union Station approach, so Acela, Regionals and MARC stop getting in each other\'s way.' },
+    { id: 'nhLine', seg: 'nec-nh', name: 'New Haven Line track and power', add: 6, cost: 2000, buildQ: 20, pc: 4, needs: 'ert',
+      describe: 'With Metro-North and Connecticut: new interlockings, power upgrades and a rebuilt Pelham Bay and Cos Cob, so more intercity trains fit between commuter trains.' },
+    { id: 'southStation', seg: 'nec-hb', name: 'South Station expansion', add: 6, cost: 1500, buildQ: 16, pc: 3,
+      describe: 'More tracks and platforms at Boston South Station, which turns away trains at rush hour today.' }
   ],
   // megaprojects add their round trips to their own segment
   megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn' },
@@ -66,7 +78,7 @@ RW.data.nec = {
   stateWeight: 0.9,           // a state train (Virginia, Keystone, Vermonter) counts this much: it is a Regional in all but name
   // riders turned away from a full train who take another (est): most Acela riders shut out will ride a Regional,
   // few Regional riders will pay Acela fares, and Regional riders will take a state train on the same trip
-  spill: { acelaToNer: 0.6, nerToAcela: 0.15, nerToState: 0.6, usable: 0.95 },
+  spill: { acelaToNer: 0.6, nerToAcela: 0.15, nerToState: 0.6, usable: 0.95, legFree: 0.4 },   // legFree: share of a branch train's seats free on a leg added past its usual end
   recapture: 0.5,             // share of riders lost by cutting a branch train back who ride the Regional instead
   stateCutMeter: -2,          // states, per state route cut back from its starting end (once, when made)
   ldCutMeter: -1,             // authorizers, per long-distance train cut back to Washington (once)
