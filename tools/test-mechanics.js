@@ -738,5 +738,42 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Old saves gain cab car pools that fit today\'s timetable', old.pools.cabMetro && route(old, 'keystone').cab === 'metro' && pco.cabMetro.cover >= 1 && pco.cabUnit.cover >= 1);
 })();
 
+// an old save that gains the Florida corridor route later still gets a capacity ceiling, and talks work
+(function () {
+  var s = E.newGame('flcap');
+  s.routes = s.routes.filter(function (r) { return r.id !== 'fl-corridor'; }); delete s.slotCap['fl-corridor'];
+  E.ensureProjects(s);
+  var cap = s.slotCap['fl-corridor'];
+  check('Routes added to an old save get a capacity ceiling', isFinite(cap) && cap >= 4, 'ceiling ' + cap);
+  s.slotCap['fl-corridor'] = undefined; E.ensureProjects(s);
+  check('A missing ceiling is repaired on load', isFinite(s.slotCap['fl-corridor']), 'ceiling ' + s.slotCap['fl-corridor']);
+})();
+// once every station is ADA-compliant, the ADA share draws nothing
+(function () {
+  var s = E.newGame('ada'); s.ada = 100;
+  var lv = E.clone(s.levers); s.inbox.forEach(function (e) { e.choice = 0; });
+  s = E.resolveTurn(s, lv);
+  var sp = s.history[s.history.length - 1].capital.spent.ada;
+  check('A finished ADA program draws no capital', sp === 0, 'spent ' + sp);
+})();
+// long-distance orders by car type; turned-away NEC riders take spare seats
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function tgt(s, pool, id) { var p = s.pools[pool].parts.filter(function (x) { return x.id === id; })[0]; return p ? p.target : 0; }
+  var mix = { coach: 40, sleeper: 50, diner: 10, baggage: 20 };
+  var s = step(E.newGame('mix'), [{ type: 'order', kind: 'ldFleet', tranches: 1, mix: mix }]);
+  check('A long-distance order delivers the car types chosen', tgt(s, 'amfleet2', 'ldNewCoach') === 40 && tgt(s, 'vlSleeper', 'ldNewSleeper') === 50 && tgt(s, 'vlSupport', 'ldNewDiner') === 10 && tgt(s, 'vlSupport', 'ldNewBag') === 20,
+    [tgt(s, 'amfleet2', 'ldNewCoach'), tgt(s, 'vlSleeper', 'ldNewSleeper'), tgt(s, 'vlSupport', 'ldNewDiner'), tgt(s, 'vlSupport', 'ldNewBag')].join(' / '));
+  var bad = step(E.newGame('mix'), [{ type: 'order', kind: 'ldFleet', tranches: 1, mix: { coach: 100, sleeper: 50, diner: 0, baggage: 0 } }]);
+  check('A mix that does not add up falls back to the standard one', tgt(bad, 'amfleet2', 'ldNewCoach') === 60 && tgt(bad, 'vlSleeper', 'ldNewSleeper') === 30);
+  check('A mixed order costs the same as the standard one', Math.abs(E.orderTotal('ldFleet', 1, mix) - E.orderTotal('ldFleet', 1)) < 1e-9);
+  var g = E.newGame('spill'); g.inbox.forEach(function (e) { e.choice = 0; });
+  var lvX = E.clone(g.levers); lvX.nec.ner.BW -= 1;
+  var x = E.resolveTurn(E.clone(g), lvX), x0 = E.resolveTurn(E.clone(g), E.clone(g.levers));
+  var nx = route(x, 'ner').q, nx0 = route(x0, 'ner').q;
+  var lostX = (nx0.riders + route(x0, 'acela').q.riders) - (nx.riders + route(x, 'acela').q.riders);
+  check('Cutting a Washington–Boston Regional loses only some riders: the rest take other trains', lostX > 0 && nx.spill > 0 && !(nx0.spill > 0),
+    'lost ' + Math.round(lostX / 1000) + 'k a quarter; ' + Math.round((nx.spill || 0) / 1000) + 'k found seats on other trains');
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

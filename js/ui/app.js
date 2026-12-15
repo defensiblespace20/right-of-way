@@ -349,8 +349,8 @@
         out += '<td><input type="number" step="1" min="-20" max="30" data-rfare="' + r.id + '"' + lock('yield', 'fare:' + r.id) + ' value="' + (x.fare || 0) + '"></td>';
         var f = fc[r.id];
         if (f) {
-          var load = f.demand / Math.max(1, f.cap), away = f.demand - f.riders;
-          out += '<td class="fc">' + riders(f.riders) + '</td>';
+          var load = f.demand / Math.max(1, f.cap), away = f.demand - (f.riders - (f.spill || 0));
+          out += '<td class="fc"' + (f.spill > 500 ? ' title="Includes ' + riders(f.spill) + ' riders who found a seat here when their own train was full"' : '') + '>' + riders(f.riders) + '</td>';
           out += '<td class="fc" title="Peak: ' + (peakQ >= 0 ? ['Oct to Dec', 'Jan to Mar', 'Apr to Jun', 'Jul to Sep'][peakQ] : '') + '">' + (r.season ? sgn(100 * seas, 0) + '%' + (s.info.fq - 1 === peakQ ? ' peak' : '') : '') + '</td>';
           out += '<td class="fc ' + (load > 0.9 ? 'warn' : '') + '">' + pct(load) + '</td>';
           out += '<td class="fc">' + (away > 500 ? '<span class="' + (away > 0.02 * f.demand ? 'warn' : 'muted') + '">' + riders(away) + '</span>' : '') + '</td>';
@@ -502,7 +502,7 @@
     var tot = E.sum(Object.keys(lv.capitalSplit), function (k) { return +lv.capitalSplit[k]; });
     out += '<div class="card"><table><tr><th>Category</th><th>Share</th><th>Spent last quarter</th><th>FY25 actual</th></tr>';
     D.capitalCategories.forEach(function (c) {
-      out += '<tr><td>' + c.name + (c.necOnly ? ' <span class="small muted">(NEC money)</span>' : '') + '</td><td><input type="number" step="1" min="0" max="100" data-split="' + c.id + '" value="' + lv.capitalSplit[c.id] + '">%</td><td>' + (h ? M(h.capital.spent[c.id]) : '') + '</td><td>' + M(c.fy25) + '</td></tr>';
+      out += '<tr><td>' + c.name + (c.necOnly ? ' <span class="small muted">(NEC money)</span>' : '') + (c.id === 'ada' && state.ada >= 100 ? ' <span class="small muted">(all stations compliant: this share is no longer drawn)</span>' : '') + '</td><td><input type="number" step="1" min="0" max="100" data-split="' + c.id + '" value="' + lv.capitalSplit[c.id] + '">%</td><td>' + (h ? M(h.capital.spent[c.id]) : '') + '</td><td>' + M(c.fy25) + '</td></tr>';
     });
     out += '<tr><td><strong>Total</strong></td><td class="' + (Math.abs(tot - 100) > 0.5 ? 'bad' : '') + '"><strong>' + tot + '%</strong></td><td></td><td>' + M(5522.1) + '</td></tr></table><p class="cite">FY25 capital by category: Amtrak December 2025 board presentation.</p></div>';
     out += '<h2>Megaprojects</h2><div class="card"><table><tr><th>Project</th><th>Budget</th><th>Spent</th><th>Progress</th><th>Needs a quarter</th><th>Funded last quarter</th><th>Pace</th></tr>';
@@ -710,7 +710,7 @@
       var got = 0, want = 0;
       o.parts.forEach(function (x) { var pt = s.pools[x.pool].parts.filter(function (p) { return p.id === x.id; })[0]; if (pt) { got += pt.units; want += pt.target; } });
       if (got >= want) return;
-      rows.push('<tr><td>' + esc(E.orderLabel(o.kind, o.tranches || 1)) + (o.lease ? ' (leased)' : '') + '</td><td>' + got + ' of ' + want + '</td><td>' + (s.turn < o.first ? 'from ' + E.turnInfo(o.first).label : 'arriving') + '</td></tr>');
+      rows.push('<tr><td>' + esc(E.orderLabel(o.kind, o.tranches || 1, o.mix)) + (o.lease ? ' (leased)' : '') + '</td><td>' + got + ' of ' + want + '</td><td>' + (s.turn < o.first ? 'from ' + E.turnInfo(o.first).label : 'arriving') + '</td></tr>');
     });
     var LN = D.orderRules.lines;
     var extras = Object.keys(s.lineExpand || {}).filter(function (id) { return LN[id]; }).map(function (id) { var x = s.lineExpand[id]; return LN[id].name + ' expanded' + (s.turn < x.from ? ', faster from ' + E.turnInfo(x.from).label : ', running faster'); })
@@ -850,7 +850,7 @@
     if (it.type === 'rrif') return 'Apply for a ' + M(+it.amount) + ' RRIF loan';
     if (it.type === 'reprogram') return 'Ask to use ' + M(+it.amount) + ' of grants as working capital';
     if (it.type === 'realEstate') { var pq = D.workingCapital.properties.filter(function (d) { return d.id === it.property; })[0]; return (it.deal === 'lease' ? 'Lease: ' : 'Sell: ') + (pq ? pq.name : it.property); }
-    if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1) + (it.finance === 'lease' ? ' (leased)' : '');
+    if (it.type === 'order') return 'Order ' + E.orderLabel(it.kind, it.tranches || 1, it.mix) + (it.finance === 'lease' ? ' (leased)' : '');
     if (it.type === 'stateCarsCo' || it.type === 'stateCarsFull') return 'Order ' + E.orderLabel('stateCars', it.tranches || 1) + (it.type === 'stateCarsCo' ? ', co-funded with the states' : ', paid in full') + (it.finance === 'lease' ? ' (leased)' : '');
     if (it.type === 'excursion') return 'Excursion train: ' + E.excursionDef(it.train).name;
     if (it.type === 'naming') return 'Naming rights: ' + D.specials.naming.stations.filter(function (d) { return d.id === it.station; })[0].name;
@@ -915,13 +915,24 @@
       var ok = Object.keys(D.orders).filter(function (o) { return !D.orders[o].own && !E.orderBlocked(s, o) && !lv.initiatives.some(function (i) { return i.type === 'order' && i.kind === o; }); });
       var ok0 = ok.indexOf(ordSel.kind) >= 0 ? ordSel.kind : ok[0], O0 = ok0 ? D.orders[ok0] : null, nT = O0 ? E.clamp(ordSel.n || 1, 1, O0.maxTranches || 1) : 1;
       extra = '<select id="order-kind" data-ordsel="kind">' + ok.map(function (o) { var O = D.orders[o]; return '<option value="' + o + '"' + (o === ok0 ? ' selected' : '') + '>' + esc(O.name) + ' (' + esc(O.tranche) + ' a tranche, ' + M(E.orderTotal(o, 1)) + ')</option>'; }).join('') + '</select> ';
-      if (O0) {
-        extra += '<select id="order-n" data-ordsel="n">' + Array.apply(null, Array(O0.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === nT ? ' selected' : '') + '>' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(ok0, n).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(ok0, n)) + '</option>'; }).join('') + '</select>';
-        var per = O0.multi ? E.sum(O0.multi, function (m) { return m.perQ; }) : O0.perQ, rate = per * E.orderRate(nT), totalU = (O0.multi ? E.sum(O0.multi, function (m) { return m.units; }) : O0.units) * nT;
-        var after = Math.max(O0.firstQ, E.orderLeftQ(s, ok0)), ln = E.lineForKind(ok0), lx = ln && s.lineExpand[ln];
-        extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT) * D.orderRules.depositShare) + '. First deliveries in ' + after + ' quarters' + (after > O0.firstQ ? ' (a follow-on: it starts when the current order ends)' : '') + ', then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(after + totalU / rate) + ' quarters from now' + (lx ? ', sooner with the expanded line' : '') + '.</p>';
+      var mx = null, mxOk = true;
+      if (O0 && O0.mix) {
+        // the long-distance orders take a car-type mix per tranche
+        ordSel.mix = ordSel.mix || {};
+        var X0 = O0.mix, cur = ordSel.mix[ok0] || (ordSel.mix[ok0] = {}), mt = 0;
+        X0.types.forEach(function (t) { if (cur[t.k] === undefined) cur[t.k] = t.def; mt += cur[t.k]; });
+        mxOk = mt === X0.total; mx = mxOk ? cur : null;
+        extra += '<div class="small">Each tranche: ' + X0.types.map(function (t) {
+          return '<label>' + esc(t.word) + ' <input type="number" min="0" max="' + X0.total + '" step="' + X0.step + '" data-ordmix="' + t.k + '" value="' + cur[t.k] + '" style="width:4.5em"></label>';
+        }).join(' ') + ' <span class="' + (mxOk ? 'muted' : 'bad') + '">' + mt + ' of ' + X0.total + ' cars' + (mxOk ? '' : ': the mix must add up to ' + X0.total) + '</span></div>';
       }
-      if (O0) extra += financeSel('order', E.orderTotal(ok0, nT));
+      if (O0) {
+        extra += '<select id="order-n" data-ordsel="n">' + Array.apply(null, Array(O0.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === nT ? ' selected' : '') + '>' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(ok0, n, mx).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(ok0, n, mx)) + '</option>'; }).join('') + '</select>';
+        var olines = E.orderLines(ok0, mx), per = E.sum(olines, function (m) { return m.perQ; }), rate = per * E.orderRate(nT), totalU = E.sum(olines, function (m) { return m.units; }) * nT;
+        var after = Math.max(O0.firstQ, E.orderLeftQ(s, ok0)), ln = E.lineForKind(ok0), lx = ln && s.lineExpand[ln];
+        extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT, mx) * D.orderRules.depositShare) + '. First deliveries in ' + after + ' quarters' + (after > O0.firstQ ? ' (a follow-on: it starts when the current order ends)' : '') + ', then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(after + totalU / rate) + ' quarters from now' + (lx ? ', sooner with the expanded line' : '') + '.</p>';
+      }
+      if (O0) extra += financeSel('order', E.orderTotal(ok0, nT, mx));
       ordSel.kind = ok0; ordSel.n = nT;
       if (!ok.length) blocked = 'Everything available is on order. You can place a follow-on order once a current one is within ' + D.orderRules.followOnQ + ' quarters of finishing.';
     }
@@ -1311,7 +1322,7 @@
       if (it.type === 'capacity') { if (!capSel.route) return; it.route = capSel.route; it.add = capSel.add; capSel = {}; }
       if (it.type === 'ldCut') { if (!$('#ldcut-route')) return; it.route = $('#ldcut-route').value; it.option = $('#ldcut-opt').value; }
       if (it.type === 'ldRestore') { if (!$('#ldres-route')) return; it.route = $('#ldres-route').value; }
-      if (it.type === 'order') { if (!$('#order-kind') || !$('#order-kind').value) return; it.kind = $('#order-kind').value; it.tranches = E.clamp(Math.round(num($('#order-n'))) || 1, 1, D.orders[it.kind].maxTranches || 1); ordSel = {}; }
+      if (it.type === 'order') { if (!$('#order-kind') || !$('#order-kind').value) return; it.kind = $('#order-kind').value; it.tranches = E.clamp(Math.round(num($('#order-n'))) || 1, 1, D.orders[it.kind].maxTranches || 1); if (D.orders[it.kind].mix) { var om = (ordSel.mix || {})[it.kind]; if (!om || E.sum(Object.keys(om), function (k) { return om[k]; }) !== D.orders[it.kind].mix.total) return; it.mix = E.clone(om); } ordSel = {}; }
       if (it.type === 'order' || it.type === 'stateCarsCo' || it.type === 'stateCarsFull') { var pay = $('#pay-' + it.type); it.finance = pay && pay.value === 'lease' ? 'lease' : 'cash'; delete finSel['pay-' + it.type]; }
       if (it.type === 'reprogram') { var rs = $('#fin-reprogram'); if (!rs) return; it.amount = +rs.value; delete finSel.reprogram; }
       if (it.type === 'realEstate') { if (!$('#re-prop')) return; it.property = $('#re-prop').value; it.deal = $('#re-deal').value === 'lease' ? 'lease' : 'sell'; delete finSel.reProp; if (lv.initiatives.some(function (i) { return i.type === 'realEstate' && i.property === it.property; })) return; }
@@ -1340,6 +1351,7 @@
     main.querySelectorAll('[data-nrsel]').forEach(function (el) { el.addEventListener('change', function () { nrSel[el.dataset.nrsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-|^reProp$|^exTrain$|^hsrSeg$/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
     main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
+    main.querySelectorAll('[data-ordmix]').forEach(function (el) { el.addEventListener('change', function () { var k = ordSel.kind, X0 = D.orders[k] && D.orders[k].mix; if (!X0) return; ordSel.mix = ordSel.mix || {}; ordSel.mix[k] = ordSel.mix[k] || {}; ordSel.mix[k][el.dataset.ordmix] = E.clamp(Math.round(num(el) / X0.step) * X0.step, 0, X0.total); render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') ordSel.xkind = el.value; else ordSel.n = +el.value; render(); }); });
     main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); lv.nec[k[0]][k[1]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-necreset]').forEach(function (el) { el.addEventListener('click', function () { lv.nec = E.clone(state.necEnds); E.necLevers(state, lv); assistRun(true); save(); render(); }); });

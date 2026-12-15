@@ -62,8 +62,12 @@ RW.data.nec = {
     ner:   { NW: 0.28, NP: 0.18, BN: 0.14, PW: 0.09, HN: 0.08, BH: 0.06, BW: 0.04, BP: 0.04, HP: 0.03, HW: 0.02, local: 0.04 },
     acela: { NW: 0.38, BN: 0.30, BW: 0.08, NP: 0.07, PW: 0.05, BP: 0.04, HN: 0.03, BH: 0.02, HP: 0.015, HW: 0.015, local: 0 }
   },
-  branchWeight: 0.5,          // a branch or long-distance train counts this much toward Regional markets
-  recapture: 1 / 3,           // share of riders lost by cutting a branch train back who ride the Regional instead
+  branchWeight: 0.5,          // a long-distance train counts this much toward Regional markets
+  stateWeight: 0.9,           // a state train (Virginia, Keystone, Vermonter) counts this much: it is a Regional in all but name
+  // riders turned away from a full train who take another (est): most Acela riders shut out will ride a Regional,
+  // few Regional riders will pay Acela fares, and Regional riders will take a state train on the same trip
+  spill: { acelaToNer: 0.6, nerToAcela: 0.15, nerToState: 0.6, usable: 0.95 },
+  recapture: 0.5,             // share of riders lost by cutting a branch train back who ride the Regional instead
   stateCutMeter: -2,          // states, per state route cut back from its starting end (once, when made)
   ldCutMeter: -1,             // authorizers, per long-distance train cut back to Washington (once)
   src: ['est', 'Segment ceilings, patterns and city-pair shares are game estimates built from Amtrak\'s public timetables and station ridership (FY25), rounded. Starting patterns approximate the 2026 weekday timetable.']

@@ -696,7 +696,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind];
       if (!O || O.own) return;
-      placeOrder(s, it.kind, it.tranches, R, 1, RW.data.orderRules.meters, '', it.finance);
+      placeOrder(s, it.kind, it.tranches, R, 1, RW.data.orderRules.meters, '', it.finance, it.mix);
     } };
   // cars for the state-owned pool: it = { type: 'stateCarsCo' | 'stateCarsFull', tranches }
   var SC = RW.data.orderRules.stateCars;
@@ -756,14 +756,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.rrifApps = (s.rrifApps || []).concat([{ amount: amt, resolveTurn: s.turn + FI.rrif.lagQ, chance: E().rrifChance(s) }]);
       R.notes.push('Applied to FRA for a $' + amt + 'M RRIF loan. A decision is due ' + E().turnInfo(s.turn + FI.rrif.lagQ).label + '.');
     } };
-  function placeOrder(s, kind, tranches, R, share, meters, how, finance) {
+  function placeOrder(s, kind, tranches, R, share, meters, how, finance, mix) {
       var lease = finance === 'lease';
       var O = RW.data.orders[kind], rules = RW.data.orderRules, it = { kind: kind };
       if (!O || E().orderBlocked(s, kind)) return;
       var after = E().orderLeftQ(s, kind); // a follow-on order starts delivering when the current one ends
       var n = E().clamp(Math.round(+tranches || 1), 1, O.maxTranches || 1), k = E().orderRate(n);
       var seq = s.orders.filter(function (o) { return o.kind === it.kind; }).length;
-      var lines = O.multi || [{ pool: O.pool, part: O.part, units: O.units, perQ: O.perQ }];
+      var lines = E().orderLines(kind, mix), mixUsed = O.mix ? E().orderMix(kind, mix) : null;
       var total = 0, parts = [];
       lines.forEach(function (ln) {
         var pt = E().clone(ln.part);
@@ -776,10 +776,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         total += ln.units * n * O.costPer * share;
       });
       E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare));
-      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + Math.max(O.firstQ, after), total: total, tranches: n, parts: parts, share: share, lease: lease });
+      s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + Math.max(O.firstQ, after), total: total, tranches: n, parts: parts, share: share, lease: lease, mix: mixUsed || undefined });
       if (lease) how = (how ? how + ', ' : '') + 'on an operating lease';
       Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
-      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + Math.max(O.firstQ, after)).label + (after > O.firstQ ? ', after the current order' : '') + '.');
+      R.notes.push('Ordered: ' + E().orderLabel(it.kind, n, mixUsed) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + Math.max(O.firstQ, after)).label + (after > O.firstQ ? ', after the current order' : '') + '.');
   }
   // ---------- special initiatives ----------
   var SPX = RW.data.specials;
@@ -878,11 +878,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var o = s.orders.filter(function (x) { return x.kind === it.kind && x.parts; }).filter(function (x) { return x.parts.some(function (p) { var pt = s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; return pt && pt.units < pt.target; }); })[0];
       if (!O || !o) return;
       var n = E().clamp(Math.round(+it.tranches || 1), 1, O.maxTranches || 1);
-      var lines = O.multi || [{ pool: O.pool, units: O.units }], add = 0;
+      var lines = o.mix ? E().orderLines(it.kind, o.mix) : (O.multi || [{ pool: O.pool, units: O.units }]), add = 0;
       lines.forEach(function (ln, i) { var p = o.parts[i], pt = p && s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; if (!pt) return; pt.target += ln.units * n; add += ln.units * n * O.costPer * (o.share || 1); });
       E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare));
       o.tranches = (o.tranches || 1) + n; o.total += add;
-      R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
+      R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, o.mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
     } };
   // formal Superliner phase-out: it = { type: 'phaseOut' }
   RW.initiatives.phaseOut = { name: 'Announce a Superliner phase-out', pc: RW.data.phaseOut.pc, group: 'Equipment',

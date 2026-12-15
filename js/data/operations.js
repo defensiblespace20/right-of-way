@@ -45,10 +45,15 @@ RW.data.orders = {
                   "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
   "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 8, "pool": "state", "part": {"id": "stateNew", "name": "New state corridor cars (Siemens Venture)", "avail": 0.92}, "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
                   "describe": "Siemens Venture cars added to the fleet the Midwest, California and North Carolina states own. They can run on any of the 13 routes that use state cars."},
-  "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "60 coaches, 30 sleepers and 30 diners and baggage cars", "maxTranches": 5, "multi": [
+  "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "120 cars, in the mix you choose,", "maxTranches": 5, "multi": [
                     {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6, "word": "coaches"},
                     {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3, "word": "sleepers"},
                     {"pool": "vlSupport", "part": {"id": "ldNewSupport", "name": "New long-distance diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
+                  "mix": {"step": 10, "total": 120, "perCarQ": 0.1, "types": [
+                    {"k": "coach", "pool": "amfleet2", "id": "ldNewCoach", "name": "New long-distance coaches", "word": "coaches", "def": 60},
+                    {"k": "sleeper", "pool": "vlSleeper", "id": "ldNewSleeper", "name": "New long-distance sleepers", "word": "sleepers", "def": 30},
+                    {"k": "diner", "pool": "vlSupport", "id": "ldNewDiner", "name": "New long-distance diners", "word": "diners", "def": 10},
+                    {"k": "baggage", "pool": "vlSupport", "id": "ldNewBag", "name": "New long-distance baggage cars", "word": "baggage cars", "def": 20}]},
                   "costPer": 5, "firstQ": 14, "perQ": 6,
                   "describe": "A new design to replace Superliner and Amfleet II cars, with the diners and baggage cars to make up whole trains. Single-level, so it can run anywhere. First cars arrive about three and a half years after the order."},
   "viaFleet":    {"name": "Long-distance cars on VIA Rail's order", "own": true, "tranche": "60 coaches, 30 sleepers and 30 diners and baggage cars", "maxTranches": 2, "multi": [
@@ -57,7 +62,10 @@ RW.data.orders = {
                     {"pool": "vlSupport", "part": {"id": "viaSupport", "name": "VIA-design diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
                   "costPer": 4.5, "firstQ": 10, "perQ": 6,
                   "describe": "Cars added to VIA Rail Canada's long-distance order, built to VIA's design."},
-  "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
+  "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars, in the mix you choose,", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
+                  "mix": {"step": 5, "total": 20, "perCarQ": 0.15, "types": [
+                    {"k": "diner", "pool": "vlSupport", "id": "vlDinerNew", "name": "Added Viewliner diners", "word": "diners", "def": 10},
+                    {"k": "baggage", "pool": "vlSupport", "id": "vlBagNew", "name": "Added Viewliner baggage cars", "word": "baggage cars", "def": 10}]},
                   "describe": "More single-level diners and baggage cars on the Viewliner II design, so trains switching off Superliners have full support cars. Built on the existing line, so faster than the new long-distance design."},
   "ldSleeper":   {"name": "Viewliner sleepers", "tranche": "15 cars", "unitWord": "sleepers", "maxTranches": 5, "pool": "vlSleeper", "part": {"id": "vlSleeperNew", "name": "Added Viewliner sleepers", "avail": 0.92}, "units": 15, "costPer": 6, "firstQ": 10, "perQ": 2,
                   "describe": "More single-level sleepers on the Viewliner II design, for trains switching off Superliners or adding sleeper space. Built on the existing line, so faster than the new long-distance design."},
