@@ -428,7 +428,7 @@
     (s.stopgapOrders || []).forEach(function (o) { if (!o.done) sgParts.push(o.cars + ' ' + D.stopgap.kinds[o.kind].name.toLowerCase() + ' arriving ' + E.turnInfo(o.arriveTurn).label); });
     if (sgParts.length) out += '<p class="small">Stopgap cars: ' + esc(sgParts.join('; ')) + '.</p>';
     out += '<p class="cite">Fleet counts: Wikipedia\'s Amtrak rolling stock list and Amtrak releases (17th NextGen Acela, 79 of 125 ALC-42 in February 2026, 83 Airo sets planned). Availability and condition are estimates.</p>';
-    var ordersTxt = s.orders.filter(function (o) { return !o.parts || o.parts.some(function (x) { var pt = s.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; return pt && pt.units < pt.target; }); }).map(function (o) { return E.orderLabel(o.kind, o.tranches || 1) + (s.turn < o.first ? ' (first deliveries ' + E.turnInfo(o.first).label + ')' : ' (delivering)'); });
+    var ordersTxt = s.orders.filter(function (o) { return !o.parts || o.parts.some(function (x) { var pt = s.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; return pt && pt.units < pt.target; }); }).map(function (o) { return E.orderHeldLabel(s, o) + (s.turn < o.first ? ' (first deliveries ' + E.turnInfo(o.first).label + ')' : ' (delivering)'); });
     var leTxt = Object.keys(s.lifeExt).filter(function (id) { return s.lifeExt[id].until > s.turn; }).map(function (id) { var x = s.lifeExt[id]; return s.pools[id].name + (s.turn < x.shopUntil ? ' in the shops until ' + E.turnInfo(x.shopUntil).label : ' extended until ' + E.turnInfo(x.until).label); });
     if (ordersTxt.length || leTxt.length) out += '<p class="small">' + (ordersTxt.length ? 'On order: ' + esc(ordersTxt.join('; ')) + '. ' : '') + (leTxt.length ? 'Life extension: ' + esc(leTxt.join('; ')) + '.' : '') + '</p>';
     out += viewLabor();
@@ -710,7 +710,7 @@
       var got = 0, want = 0;
       o.parts.forEach(function (x) { var pt = s.pools[x.pool].parts.filter(function (p) { return p.id === x.id; })[0]; if (pt) { got += pt.units; want += pt.target; } });
       if (got >= want) return;
-      rows.push('<tr><td>' + esc(E.orderLabel(o.kind, o.tranches || 1, o.mix)) + (o.lease ? ' (leased)' : '') + '</td><td>' + got + ' of ' + want + '</td><td>' + (s.turn < o.first ? 'from ' + E.turnInfo(o.first).label : 'arriving') + '</td></tr>');
+      rows.push('<tr><td>' + esc(E.orderHeldLabel(s, o)) + (o.lease ? ' (leased)' : '') + '</td><td>' + got + ' of ' + want + '</td><td>' + (s.turn < o.first ? 'from ' + E.turnInfo(o.first).label : 'arriving') + '</td></tr>');
     });
     var LN = D.orderRules.lines;
     var extras = Object.keys(s.lineExpand || {}).filter(function (id) { return LN[id]; }).map(function (id) { var x = s.lineExpand[id]; return LN[id].name + ' expanded' + (s.turn < x.from ? ', faster from ' + E.turnInfo(x.from).label : ', running faster'); })
@@ -857,7 +857,7 @@
     if (it.type === 'hsr') return 'Faster trains: ' + E.hsrSeg(it.segment).name;
     if (it.type === 'rideAlong') return 'Congressional ride on the ' + routeById(it.route).name;
     if (it.type === 'dome') return 'Historic dome cars: ' + routeById(it.route).name;
-    if (it.type === 'orderExtend') return 'Extend the order: ' + E.orderLabel(it.kind, it.tranches || 1) + ' more';
+    if (it.type === 'orderExtend') return 'Extend the order: ' + E.orderLabel(it.kind, it.tranches || 1, it.mix) + ' more';
     if (it.type === 'acelaLengthen') return 'Lengthen ' + it.sets + ' NextGen Acela sets to 12 cars';
     if (it.type === 'lineExpand') return 'Expand the ' + D.orderRules.lines[it.line].name;
     if (it.type === 'lifeExt') return 'Life extension: ' + state.pools[it.pool].name;
@@ -1000,9 +1000,21 @@
       else {
         var oxK = openK.indexOf(ordSel.xkind) >= 0 ? ordSel.xkind : openK[0], OX = D.orders[oxK];
         extra = '<select id="ox-kind" data-ordsel="xkind">' + openK.map(function (o) { return '<option value="' + o + '"' + (o === oxK ? ' selected' : '') + '>' + esc(D.orders[o].name) + '</option>'; }).join('') + '</select> ';
-        extra += '<select id="ox-n">' + Array.apply(null, Array(OX.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '">+' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(oxK, n).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(oxK, n)) + '</option>'; }).join('') + '</select>';
-        extra += '<p class="small">The added units arrive right after the ones already on order, at the same pace. Deposit ' + pct(D.orderRules.depositShare) + ' now (less on a leased order).</p>';
-        ordSel.xkind = oxK;
+        var oxN = E.clamp(ordSel.xn || 1, 1, OX.maxTranches || 1), oxMx = null, oxOk = true;
+        if (OX.mix) {
+          // the added tranches take a car mix of their own, starting from the order's
+          var oxO = E.orderOpenOf(s, oxK), XX = OX.mix, mt2 = 0;
+          ordSel.xmix = ordSel.xmix || {};
+          var cx = ordSel.xmix[oxK] || (ordSel.xmix[oxK] = E.clone(E.orderMix(oxK, (oxO && oxO.mix) || {})));
+          XX.types.forEach(function (t) { if (cx[t.k] === undefined) cx[t.k] = 0; mt2 += cx[t.k]; });
+          oxOk = mt2 === XX.total; oxMx = oxOk ? cx : null;
+          extra += '<div class="small">Each added tranche: ' + XX.types.map(function (t) {
+            return '<label>' + esc(t.word) + ' <input type="number" min="0" max="' + XX.total + '" step="' + XX.step + '" data-oxmix="' + t.k + '" value="' + cx[t.k] + '" style="width:4.5em"></label>';
+          }).join(' ') + ' <span class="' + (oxOk ? 'muted' : 'bad') + '">' + mt2 + ' of ' + XX.total + ' cars' + (oxOk ? '' : ': the mix must add up to ' + XX.total) + '</span></div>';
+        }
+        extra += '<select id="ox-n" data-ordsel="xn">' + Array.apply(null, Array(OX.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === oxN ? ' selected' : '') + '>+' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(oxK, n, oxMx).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(oxK, n, oxMx)) + '</option>'; }).join('') + '</select>';
+        extra += '<p class="small">The added units arrive right after the ones already on order, at the same overall pace' + (OX.mix ? ', with every car type finishing together' : '') + '. Deposit ' + pct(D.orderRules.depositShare) + ' now (less on a leased order).</p>';
+        ordSel.xkind = oxK; ordSel.xn = oxN;
       }
     }
     if (k === 'acelaLengthen') {
@@ -1334,7 +1346,7 @@
       if (it.type === 'hsr') { if (!$('#hsr-seg')) return; it.segment = $('#hsr-seg').value; delete finSel.hsrSeg; }
       if (it.type === 'rideAlong') { if (!$('#ride-route')) return; it.route = $('#ride-route').value; }
       if (it.type === 'dome') { if (!$('#dome-route') || !$('#dome-route').value) return; it.route = $('#dome-route').value; }
-      if (it.type === 'orderExtend') { if (!$('#ox-kind')) return; it.kind = $('#ox-kind').value; it.tranches = Math.max(1, Math.round(num($('#ox-n'))) || 1); delete ordSel.xkind; }
+      if (it.type === 'orderExtend') { if (!$('#ox-kind')) return; it.kind = $('#ox-kind').value; it.tranches = Math.max(1, Math.round(num($('#ox-n'))) || 1); if (D.orders[it.kind].mix) { var xm = (ordSel.xmix || {})[it.kind]; if (!xm || E.sum(Object.keys(xm), function (k) { return xm[k]; }) !== D.orders[it.kind].mix.total) return; it.mix = E.clone(xm); } delete ordSel.xkind; delete ordSel.xn; if (ordSel.xmix) delete ordSel.xmix[it.kind]; }
       if (it.type === 'acelaLengthen') { if (!$('#al-sets')) return; it.sets = E.clamp(Math.round(num($('#al-sets'))), 1, +$('#al-sets').max || 1); }
       if (it.type === 'lineExpand') { if (!$('#line-id') || !$('#line-id').value) return; it.line = $('#line-id').value; }
       if (it.type === 'hire') { if (!$('#hire-role') || !$('#hire-role').value) return; it.role = $('#hire-role').value; }
@@ -1352,7 +1364,8 @@
     main.querySelectorAll('[data-finsel]').forEach(function (el) { el.addEventListener('change', function () { finSel[el.dataset.finsel] = /^pay-|^reProp$|^exTrain$|^hsrSeg$/.test(el.dataset.finsel) ? el.value : +el.value; render(); }); });
     main.querySelectorAll('[data-scsel]').forEach(function (el) { el.addEventListener('change', function () { scSel[el.dataset.scsel] = +el.value; render(); }); });
     main.querySelectorAll('[data-ordmix]').forEach(function (el) { el.addEventListener('change', function () { var k = ordSel.kind, X0 = D.orders[k] && D.orders[k].mix; if (!X0) return; ordSel.mix = ordSel.mix || {}; ordSel.mix[k] = ordSel.mix[k] || {}; ordSel.mix[k][el.dataset.ordmix] = E.clamp(Math.round(num(el) / X0.step) * X0.step, 0, X0.total); render(); }); });
-    main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') ordSel.xkind = el.value; else ordSel.n = +el.value; render(); }); });
+    main.querySelectorAll('[data-oxmix]').forEach(function (el) { el.addEventListener('change', function () { var k = ordSel.xkind, X0 = D.orders[k] && D.orders[k].mix; if (!X0) return; ordSel.xmix = ordSel.xmix || {}; ordSel.xmix[k] = ordSel.xmix[k] || {}; ordSel.xmix[k][el.dataset.oxmix] = E.clamp(Math.round(num(el) / X0.step) * X0.step, 0, X0.total); render(); }); });
+    main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') { ordSel.xkind = el.value; ordSel.xn = 1; } else if (el.dataset.ordsel === 'xn') ordSel.xn = +el.value; else ordSel.n = +el.value; render(); }); });
     main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); lv.nec[k[0]][k[1]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-necreset]').forEach(function (el) { el.addEventListener('click', function () { lv.nec = E.clone(state.necEnds); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
     main.querySelectorAll('[data-necalloc]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necalloc.split(':'); E.setAlloc(state, lv, k[0], k[1], num(el)); save(); render(); }); });

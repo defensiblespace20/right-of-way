@@ -2156,6 +2156,25 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   function orderLabel(kind, n, mix) { var O = D.orders[kind]; n = n || 1; return O.name + ': ' + orderUnitsText(O, n, kind, mix) + (n > 1 ? ' (' + n + ' tranches)' : ''); }
   function orderTotal(kind, n, mix) { var O = D.orders[kind]; return n * sum(orderLines(kind, mix), function (l) { return l.units; }) * O.costPer; }
+  // the open order of this kind still being delivered (the one an extension adds to)
+  function orderOpenOf(s, kind) {
+    return s.orders.filter(function (x) { return x.kind === kind && x.parts; }).filter(function (x) { return x.parts.some(function (p) { var pt = s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; return pt && pt.units < pt.target; }); })[0] || null;
+  }
+  // what an order holds now, car type by car type (an extension can change the mix)
+  function orderHeldLabel(s, o) {
+    var O = D.orders[o.kind], n = o.tranches || 1;
+    if (!o.parts || !O.mix) return orderLabel(o.kind, n, o.mix);
+    var words = {}, order = [];
+    o.parts.forEach(function (p) {
+      var pt = s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; if (!pt) return;
+      var b = p.id.replace(/-\d+$/, ''), t = O.mix.types.filter(function (x) { return x.id === b; })[0], m = (O.multi || []).filter(function (x) { return x.part.id === b; })[0];
+      var w = t ? t.word : m ? m.word : (O.unitWord || 'cars');
+      if (words[w] === undefined) { words[w] = 0; order.push(w); } words[w] += pt.target;
+    });
+    var ws = order.filter(function (w) { return words[w] > 0; }).map(function (w) { return words[w] + ' ' + w; });
+    if (!ws.length) return orderLabel(o.kind, n, o.mix);
+    return O.name + ': ' + (ws.length > 1 ? ws.slice(0, -1).join(', ') + ' and ' + ws[ws.length - 1] : ws[0]) + (n > 1 ? ' (' + n + ' tranches)' : '');
+  }
   function orderRate(n) { var R = D.orderRules; return Math.min(R.rateMax, 1 + R.rateStep * (n - 1)); }
 
   // ---------- new routes (Connects US and Corridor ID projects) ----------
@@ -2439,7 +2458,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

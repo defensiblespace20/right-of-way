@@ -775,5 +775,22 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Cutting a Washington–Boston Regional loses only some riders: the rest take other trains', lostX > 0 && nx.spill > 0 && !(nx0.spill > 0),
     'lost ' + Math.round(lostX / 1000) + 'k a quarter; ' + Math.round((nx.spill || 0) / 1000) + 'k found seats on other trains');
 })();
+// extending a long-distance order with a car mix of its own
+(function () {
+  function step(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function part(s, pool, id) { return s.pools[pool].parts.filter(function (x) { return x.id === id; })[0]; }
+  var s = step(E.newGame('oxm'), [{ type: 'order', kind: 'ldFleet', tranches: 1, mix: { coach: 120, sleeper: 0, diner: 0, baggage: 0 } }]);
+  var o = E.orderOpenOf(s, 'ldFleet'), rate0 = E.sum(o.parts, function (p) { return part(s, p.pool, p.id).perQuarter; }), left0 = E.orderLeftQ(s, 'ldFleet');
+  var s2 = step(E.clone(s), [{ type: 'orderExtend', kind: 'ldFleet', tranches: 1, mix: { coach: 20, sleeper: 60, diner: 20, baggage: 20 } }]);
+  var c = part(s2, 'amfleet2', 'ldNewCoach'), sl = part(s2, 'vlSleeper', 'ldNewSleeper'), dn = part(s2, 'vlSupport', 'ldNewDiner'), bg = part(s2, 'vlSupport', 'ldNewBag');
+  check('An extension delivers its own car mix, adding car types the order lacked', c.target === 140 && sl && sl.target === 60 && dn && dn.target === 20 && bg && bg.target === 20,
+    [c.target, sl && sl.target, dn && dn.target, bg && bg.target].join(' / '));
+  var o2 = E.orderOpenOf(s2, 'ldFleet'), rate2 = E.sum(o2.parts, function (p) { return part(s2, p.pool, p.id).perQuarter; });
+  var fin = o2.parts.map(function (p) { var pt = part(s2, p.pool, p.id); return (pt.target - pt.units) / pt.perQuarter; });
+  check('Deliveries keep the order\'s pace, and every car type finishes together', Math.abs(rate2 - rate0) < 1e-9 && Math.max.apply(null, fin) - Math.min.apply(null, fin) < 1e-6,
+    'rate ' + rate0.toFixed(1) + ' -> ' + rate2.toFixed(1) + ' cars a quarter; ' + left0 + ' -> ' + E.orderLeftQ(s2, 'ldFleet') + ' quarters left');
+  check('The order is described by what it now holds', /140 coaches, 60 sleepers, 20 diners and 20 baggage cars \(2 tranches\)/.test(E.orderHeldLabel(s2, o2)), E.orderHeldLabel(s2, o2));
+  check('An extension costs the same per car', Math.abs(o2.total - 2 * E.orderTotal('ldFleet', 1)) < 1e-6, '$' + Math.round(o2.total) + 'M');
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

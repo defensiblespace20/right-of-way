@@ -870,19 +870,44 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.acelaConv = { target: prev + n, done: prev, perQ: A.perQ, start: s.turn + A.firstQ };
       R.notes.push('Ordered cars to lengthen ' + n + ' NextGen Acela sets to 12 cars. Conversions start ' + E().turnInfo(s.turn + A.firstQ).label + '.');
     } };
-  // add tranches to an order still being delivered: it = { type: 'orderExtend', kind, tranches }
+  // add tranches to an order still being delivered: it = { type: 'orderExtend', kind, tranches, mix (long-distance orders) }
   RW.initiatives.orderExtend = { name: 'Extend an open order', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Add tranches to an order that is still being delivered. Deliveries simply carry on at the same pace and price, with no new lead time.',
+    describe: 'Add tranches to an order that is still being delivered. Deliveries simply carry on at the same pace and price, with no new lead time. For long-distance cars, choose the mix of the added tranches.',
     apply: function (s, it, R) {
-      var O = RW.data.orders[it.kind], rules = RW.data.orderRules;
-      var o = s.orders.filter(function (x) { return x.kind === it.kind && x.parts; }).filter(function (x) { return x.parts.some(function (p) { var pt = s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; return pt && pt.units < pt.target; }); })[0];
+      var O = RW.data.orders[it.kind], rules = RW.data.orderRules, o = E().orderOpenOf(s, it.kind);
       if (!O || !o) return;
       var n = E().clamp(Math.round(+it.tranches || 1), 1, O.maxTranches || 1);
-      var lines = o.mix ? E().orderLines(it.kind, o.mix) : (O.multi || [{ pool: O.pool, units: O.units }]), add = 0;
-      lines.forEach(function (ln, i) { var p = o.parts[i], pt = p && s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; if (!pt) return; pt.target += ln.units * n; add += ln.units * n * O.costPer * (o.share || 1); });
+      // long-distance orders: the added tranches take their own car mix (by default, the order's last one)
+      var mix = O.mix ? E().orderMix(it.kind, it.mix || o.mix || {}) : null;
+      var lines = E().orderLines(it.kind, mix), add = 0;
+      function base(id) { return id.replace(/-\d+$/, ''); }
+      function poolPart(p) { return s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; }
+      var held = o.parts.map(function (p) { return { p: p, pt: poolPart(p) }; }).filter(function (x) { return x.pt; });
+      if (!held.length) return;
+      var live = held.filter(function (x) { return x.pt.units < x.pt.target; });
+      var rate = E().sum(live, function (x) { return x.pt.perQuarter; });
+      var tpl = held[0].pt, sfx = (held[0].p.id.match(/-\d+$/) || [''])[0];
+      lines.forEach(function (ln) {
+        var x = held.filter(function (h) { return base(h.p.id) === ln.part.id; })[0], pt = x && x.pt;
+        if (!pt) {
+          // a car type this order did not have yet: it joins the same order, at the same price and terms
+          pt = E().clone(ln.part);
+          if (sfx) { pt.id += sfx; pt.name += ' (order ' + sfx.slice(1) + ')'; }
+          pt.units = 0; pt.target = 0; pt.perQuarter = 0; pt.age = 0; pt.avail0 = pt.avail; pt.orderKind = it.kind;
+          pt.startTurn = Math.max(o.first, s.turn + 1); pt.costPer = tpl.costPer;
+          if (tpl.leased) { pt.leased = true; pt.leaseQ = tpl.leaseQ; } if (tpl.retires) pt.retires = tpl.retires;
+          s.pools[ln.pool].parts.push(pt);
+          var np = { pool: ln.pool, id: pt.id }; o.parts.push(np); x = { p: np, pt: pt }; held.push(x);
+        }
+        pt.target += ln.units * n; add += ln.units * n * O.costPer * (o.share || 1);
+        if (live.indexOf(x) < 0) live.push(x);
+      });
+      // deliveries carry on at the order's pace, shared so every car type finishes together
+      var left = E().sum(live, function (x) { return Math.max(0, x.pt.target - x.pt.units); });
+      if (rate > 0 && left > 0) live.forEach(function (x) { x.pt.perQuarter = rate * Math.max(0, x.pt.target - x.pt.units) / left; });
       E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare));
-      o.tranches = (o.tranches || 1) + n; o.total += add;
-      R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, o.mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
+      o.tranches = (o.tranches || 1) + n; o.total += add; if (mix) o.mix = mix;
+      R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
     } };
   // formal Superliner phase-out: it = { type: 'phaseOut' }
   RW.initiatives.phaseOut = { name: 'Announce a Superliner phase-out', pc: RW.data.phaseOut.pc, group: 'Equipment',
