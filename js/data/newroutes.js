@@ -152,9 +152,9 @@ RW.data.newRoutes = [
   { id: 'fl-corridor', name: 'Miami to Orlando corridor (Florida-funded)', kind: 'new', sponsor: 'Florida', connects: 'Game event: trackage rights on the failed operator\'s line',
     unlockFlag: 'floridaCorridor', dormantWhy: 'Opens only if Florida agrees to fund corridor trains on the Orlando to Miami line.',
     equip: 'sponsor', done: ['plan', 'host', 'fund'], build: 4, capital: 0, pace: {},
-    route: { id: 'fl-corridor', name: 'Miami to Orlando', line: 'SS', sponsor: 'Florida', hosts: { SHORT: 0.85, COMM: 0.15 }, miles: 235, rt: 4, rt0: 4, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 500000, otp26: [85, 85] },
+    route: { id: 'fl-corridor', name: 'Miami to Orlando', line: 'SS', sponsor: 'Florida', hosts: { SHORT: 0.85, COMM: 0.15 }, miles: 235, rt: 4, rt0: 4, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 500000, otp26: [85, 85], slotCap0: 16, noUpg: { sidings: 1, double: 1, speed: 1 }, noUpgWhy: 'The line was built for 110 to 125 mph and is mostly double track already.' },
     status: 'Florida has agreed to pay for corridor trains on the fast, mostly double-tracked line Amtrak now has rights to. Florida buys the cars; service starts once crews are qualified and stations are ready.',
-    src: ['est'], note: 'Riders, round trips and hosts are game estimates for a line like Brightline\'s Miami to Orlando route.' },
+    src: ['est'], note: 'Riders, round trips and hosts are game estimates for a line like Brightline\'s Miami to Orlando route. The line\'s agreement allows 16 round trips without a new capacity deal.' },
 
   { id: 'va-bristol', name: 'Northeast Regional to Bristol (beyond Christiansburg)', kind: 'extend', target: 'va-roanoke', requires: 'nrv', sponsor: 'Virginia (VPRA)', connects: 'Corridor ID (Washington to Bristol)',
     addMiles: 115, riderGain: 0.04, equip: 'sponsor', done: [], build: 12, capital: 535, planCost: 3, pace: { plan: 0.04, host: 0.02, fund: 0.01 },

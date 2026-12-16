@@ -462,8 +462,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (r.line === 'NEC') return;
       var ck = capKey(r);
       if (ck === r.id && !isFinite(s.slotCap[ck])) s.slotCap[ck] = slotCeiling(r);
+      // a line whose agreement allows more trains than an older save recorded
+      var x = routeExtra(r);
+      if (ck === r.id && x.slotCap0 > (s.slotCap[ck] || 0)) s.slotCap[ck] = x.slotCap0;
     });
   }
+  // fields a new route's data carries beyond the route itself (kept in the data, so older saves pick them up)
+  function routeExtra(r) { var pj = (D.newRoutes || []).filter(function (p) { return p.kind === 'new' && p.id === r.id; })[0]; return (pj && pj.route) || r; }
   function capKey(r) { return slotGroupOf(r) || r.id; }
   function capName(s, key) { var g = necSeg(key); return g ? 'NEC ' + g.name : D.slotGroups[key] ? D.slotGroups[key].name : routeOf(s, key).name; }
   function capDealRoute(s, key) {
@@ -487,6 +492,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
   }
   function slotCeiling(r) {
+    var x0 = routeExtra(r); if (x0.slotCap0 > 0) return Math.max(r.rt, x0.slotCap0);   // a line whose agreement already allows more trains
     var o = restrictiveOwners(r), C = D.capacity;
     if (o.freight.length || r.rt < 1) return r.rt;
     var k = o.comm ? C.ceiling.COMM : C.ceiling.AMTK;
@@ -2046,6 +2052,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (r.line === 'NEC') return 'NEC track is improved through the megaprojects.';
     if (!r.active) return 'The route is not running.';
     if (K.ssOnly && r.line !== 'SS') return 'Only on state corridors.';
+    var xr = routeExtra(r); if (xr.noUpg && xr.noUpg[kind]) return xr.noUpgWhy || 'Not needed on this route.';
     if (K.elecOnly) { if (upgElectric(r)) return 'Already electrified.'; if (X.electrifiable.indexOf(r.id) < 0) return 'No electrification plan for this route.'; }
     var u = (s.upgrades || {})[upgKey(r.id, kind)];
     if (u) return u.done ? 'Done.' : 'Under construction until ' + turnInfo(u.buildEnd).label + '.';

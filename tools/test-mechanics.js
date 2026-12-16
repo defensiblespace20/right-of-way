@@ -831,5 +831,12 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var mg = E.newGame('limm'); mg.megaprojects.forEach(function (m) { if (m.id === 'portal') m.done = true; });
   check('A finished megaproject raises its segment\'s limit', E.necLimit(mg, 'nec-pn') === E.necLimit(E.newGame('limm'), 'nec-pn') + 1);
 })();
+// the Florida corridor: an agreement for 16 round trips, and no upgrades a 125 mph double-track line does not need
+(function () {
+  var g = E.newGame('fl'); g.flags.floridaCorridor = true; g.inbox.forEach(function (e) { e.choice = 0; });
+  var r = null; for (var i = 0; i < 8 && !(r && r.active); i++) { g.inbox.forEach(function (e) { e.choice = 0; }); g = E.resolveTurn(g, E.clone(g.levers)); r = route(g, 'fl-corridor'); }
+  check('The Florida corridor can run up to 16 round trips without a deal', r && g.slotCap['fl-corridor'] === 16, r ? 'ceiling ' + g.slotCap['fl-corridor'] : 'route never appeared');
+  check('The Florida corridor offers no sidings, extra track or 110 mph work', r && /110 to 125/.test(E.upgBlocked(g, r, 'speed')) && /110 to 125/.test(E.upgBlocked(g, r, 'sidings')), r ? E.upgBlocked(g, r, 'speed') : '');
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

@@ -36,17 +36,17 @@ RW.data.nec = {
   // service patterns for the two NEC products; "off" is miles run off the spine (Springfield via Hartford)
   patterns: {
     acela: [
-      { id: 'BW', name: 'Boston–Washington', from: 'W', to: 'B', start: 10 },
-      { id: 'NW', name: 'New York–Washington', from: 'W', to: 'N', start: 6 },
-      { id: 'BN', name: 'Boston–New York', from: 'N', to: 'B', start: 0 }
+      { id: 'BW', name: 'Washington–Boston', from: 'W', to: 'B', start: 10 },
+      { id: 'NW', name: 'Washington–New York', from: 'W', to: 'N', start: 6 },
+      { id: 'BN', name: 'New York–Boston', from: 'N', to: 'B', start: 0 }
     ],
     ner: [
-      { id: 'BW', name: 'Boston–Washington', from: 'W', to: 'B', start: 8 },
-      { id: 'NW', name: 'New York–Washington', from: 'W', to: 'N', start: 12 },
-      { id: 'BN', name: 'Boston–New York', from: 'N', to: 'B', start: 2 },
-      { id: 'SW', name: 'Springfield–Washington (via Hartford)', from: 'W', to: 'H', off: 62, start: 2 },
-      { id: 'PW', name: 'Philadelphia–Washington', from: 'W', to: 'P', start: 0 },
-      { id: 'BH', name: 'Boston–New Haven', from: 'H', to: 'B', start: 0 }
+      { id: 'BW', name: 'Washington–Boston', from: 'W', to: 'B', start: 8 },
+      { id: 'NW', name: 'Washington–New York', from: 'W', to: 'N', start: 12 },
+      { id: 'BN', name: 'New York–Boston', from: 'N', to: 'B', start: 2 },
+      { id: 'SW', name: 'Washington–Springfield (via Hartford)', from: 'W', to: 'H', off: 62, start: 2 },
+      { id: 'PW', name: 'Washington–Philadelphia', from: 'W', to: 'P', start: 0 },
+      { id: 'BH', name: 'New Haven–Boston', from: 'H', to: 'B', start: 0 }
     ]
   },
   // trains from other routes that use the spine, and where their NEC end can be. "opts" maps each choice to
