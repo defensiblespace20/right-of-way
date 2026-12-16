@@ -516,7 +516,8 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var n0 = E.newGame('sp'), n1 = E.clone(n0);
   n0 = step(n0); n1 = step(n1, [{ type: 'naming', station: 'nyp' }]);
   check('Naming rights put cash in working capital and annoy states', n1.money.reserve > n0.money.reserve + 120 && n1.meters.states < n0.meters.states);
-  // 110 mph pilot on Amtrak's own track: approved and later faster
+  // 110 mph pilot (retired from the cards; older games' queued pilots still resolve)
+  check('The 110 mph pilot is no longer offered as a card', RW.initiatives.hsr.group === 'Retired');
   var h = step(E.newGame('sp'), [{ type: 'hsr', segment: 'hartford' }]);
   var ok = h.hsr.hartford;
   check('A 110 mph pilot gets an answer at the end of the quarter', !!ok || h.flags.hsrRetry_hartford > 0);
@@ -804,14 +805,38 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('With the Regional full, a Roanoke train run on to Boston still adds riders, though fewer than a Boston–New York Regional', dR > dN / 4 && dR < dN,
     'Roanoke to Boston +' + Math.round(dR / 1000) + 'k, Boston–New York Regional +' + Math.round(dN / 1000) + 'k');
 })();
-// shared track is wired once
+// Virginia and Carolina: shared lines south of Washington
 (function () {
-  var g = E.newGame('wire'); var rN = route(g, 'va-norfolk'), rR = route(g, 'va-richmond'), rO = route(g, 'va-roanoke');
-  var c0 = E.upgCost(g, rN, 'electrify'), cR0 = E.upgCost(g, rR, 'electrify');
-  g.upgrades = g.upgrades || {}; g.upgrades['va-richmond:electrify'] = { route: 'va-richmond', kind: 'electrify', done: false };
-  var c1 = E.upgCost(g, rN, 'electrify');
-  check('Electrifying Norfolk after Richmond pays only for the miles beyond Richmond', c1 < c0 && Math.abs(c1 / c0 - (rN.miles - 110) / rN.miles) < 0.02 && E.upgCost(g, rO, 'electrify') === E.upgCost(E.newGame('wire'), rO, 'electrify'),
-    '$' + c0 + 'M -> $' + c1 + 'M (Richmond alone $' + cR0 + 'M)');
+  function step(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function nd(errs) { return errs.filter(function (e) { return e.indexOf('Decide') !== 0; }); }
+  var C = E.corrOf('vanc'), g = E.newGame('va'), lv = E.clone(g.levers), u = E.necUse(g, lv, C);
+  check('A new game fits today\'s trains south of Washington', nd(E.validateLevers(g, E.clone(lv))).length === 0 && u['va-xr'].total === 12 && u['va-gc'].total === 6 && g.slotCap['va-rg'] === undefined,
+    'Alexandria–Richmond ' + u['va-xr'].total + ' of ' + g.slotCap['va-xr'] + ', Raleigh–Charlotte ' + u['va-gc'].total + ' of ' + g.slotCap['va-gc']);
+  var l1 = E.clone(lv); l1.routes['va-richmond'].rt = 3;
+  var e1 = nd(E.validateLevers(g, l1));
+  check('A Virginia train needs room on Alexandria–Richmond, not a route ceiling of its own', e1.length === 1 && /Alexandria–Richmond/.test(e1[0]), e1.join(' | '));
+  var l2 = E.clone(lv); l2.corr.vanc.alloc['carolinian'] = { A: 0, S: 1 };
+  var l2b = E.clone(lv); E.setAlloc(g, l2b, 'carolinian', 'A', 0, C);
+  check('Cutting the Carolinian\'s A-Line count does not push it onto an unopened S-Line', l2b.corr.vanc.alloc['carolinian'].A === 1 && l2b.corr.vanc.alloc['carolinian'].S === 0);
+  check('The Carolinian cannot use the S-Line before it opens', nd(E.validateLevers(g, l2)).some(function (e) { return /S-Line\) is not open/.test(e); }));
+  var gs = E.newGame('sl'); ['plan', 'host', 'fund'].forEach(function (k) { gs.projects['s-line'].gates[k] = true; });
+  for (var t = 0; t < 30 && !gs.projects['s-line'].open; t++) gs = step(gs, E.clone(gs.levers));
+  gs = step(gs, E.clone(gs.levers));
+  var lS = E.clone(gs.levers), fA = E.forecast(gs, lS); E.setAlloc(gs, lS, 'carolinian', 'S', 1, C); E.setAlloc(gs, lS, 'silver-star', 'S', 1, C);
+  var uA = E.necUse(gs, gs.levers, C), uS = E.necUse(gs, lS, C), fS = E.forecast(gs, lS);
+  check('Once the S-Line opens, the Carolinian can move to it, freeing an A-Line slot and adding riders', gs.slotCap['va-rg'] === 8 && uS['va-pg'].total === uA['va-pg'].total - 1 && uS['va-rg'].total === uA['va-rg'].total + 1 && fS['carolinian'].riders > fA['carolinian'].riders && nd(E.validateLevers(gs, lS)).length === 0,
+    'S-Line open ' + gs.projects['s-line'].open + ', A-Line ' + uA['va-pg'].total + ' -> ' + uS['va-pg'].total);
+  var gl = E.newGame('lb'), l0 = E.necLimit(gl, 'va-wx'); gl.flags.longBridgeDone = true;
+  check('The new Long Bridge raises the Washington–Alexandria limit', E.necLimit(gl, 'va-wx') === l0 + 12);
+  var gm = E.newGame('ms'), f0 = E.forecast(gm, E.clone(gm.levers))['va-norfolk'].riders;
+  gm.necProjects = { mainStreet: { start: 0, end: 0, total: 0, paidQ: 0, done: true } };
+  var f1 = E.forecast(gm, E.clone(gm.levers))['va-norfolk'].riders;
+  check('Richmond Main Street Station adds Norfolk riders', f1 > f0 * 1.03, Math.round(f0) + ' -> ' + Math.round(f1));
+  var gw = E.newGame('wire2'); gw.upgrades = { 'va-wx:electrify': { done: true }, 'va-xr:electrify': { done: true } };
+  check('Wire from Washington to Richmond electrifies the Richmond trains but not Norfolk\'s', E.upgFx(gw, route(gw, 'va-richmond')).time > 0.039 && E.upgFx(gw, route(gw, 'va-norfolk')).time === 0);
+  check('Virginia routes are upgraded by segment', /segments instead/.test(E.upgBlocked(g, route(g, 'va-norfolk'), 'sidings')) && E.upgBlocked(g, E.upgTarget(g, 'va-po'), 'sidings') === '');
+  var vb = E.newGame('vb'); var r1 = RW.data.virginia2030.apply(vb, false);
+  check('Long Bridge\'s new Virginia trains come with room south of Washington', nd(E.validateLevers(vb, E.clone(vb.levers))).length === 0, r1 || 'no note');
 })();
 // NEC segments have a physical limit; capacity projects raise it
 (function () {
@@ -837,6 +862,88 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var r = null; for (var i = 0; i < 8 && !(r && r.active); i++) { g.inbox.forEach(function (e) { e.choice = 0; }); g = E.resolveTurn(g, E.clone(g.levers)); r = route(g, 'fl-corridor'); }
   check('The Florida corridor can run up to 16 round trips without a deal', r && g.slotCap['fl-corridor'] === 16, r ? 'ceiling ' + g.slotCap['fl-corridor'] : 'route never appeared');
   check('The Florida corridor offers no sidings, extra track or 110 mph work', r && /110 to 125/.test(E.upgBlocked(g, r, 'speed')) && /110 to 125/.test(E.upgBlocked(g, r, 'sidings')), r ? E.upgBlocked(g, r, 'speed') : '');
+})();
+// the Empire Corridor: Empire Service by pattern, branch trains through to New York or from Albany
+(function () {
+  function step(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function nd(errs) { return errs.filter(function (e) { return e.indexOf('Decide') !== 0; }); }
+  var C = E.corrOf('empire'), g = E.newGame('emp'), lv = E.clone(g.levers), u = E.necUse(g, lv, C);
+  check('A new game starts at today\'s Empire timetable', Math.abs(E.necMarketK(g, lv, 'empire-south', C) - 1) < 1e-9 && lv.routes['empire-south'].rt === 13 && u['emp-nk'].total === 20 && u['emp-as'].total === 7 && nd(E.validateLevers(g, E.clone(lv))).length === 0,
+    'Hudson Line ' + u['emp-nk'].total + ' of ' + g.slotCap['emp-nk'] + ', Albany–Schenectady ' + u['emp-as'].total + ' of ' + g.slotCap['emp-as']);
+  var fc0 = E.forecast(g, lv);
+  var l2 = E.clone(lv); E.setAlloc(g, l2, 'empire-west', 'A', 3, C); var fc2 = E.forecast(g, l2), u2 = E.necUse(g, l2, C);
+  check('Starting the Niagara Falls trains at Albany frees Hudson slots and loses through riders', u2['emp-nk'].total === 17 && u2['emp-as'].total === 7 && fc2['empire-west'].riders < 0.65 * fc0['empire-west'].riders,
+    'riders ' + Math.round(fc0['empire-west'].riders) + ' -> ' + Math.round(fc2['empire-west'].riders));
+  var l3 = E.clone(lv); l3.corr.empire['empire-south'].NS = 2; E.necLevers(g, l3);
+  check('Empire Service ends at Albany (an old Schenectady pattern folds into New York–Albany)', l3.routes['empire-south'].rt === 15 && l3.corr.empire['empire-south'].NA === 15 && l3.corr.empire['empire-south'].NS === undefined && E.necUse(g, l3, C)['emp-as'].total === 7);
+  g.slotCap['empire-west'] = 6;   // as if CSX had agreed to more trains west of Schenectady
+  var l3b = E.clone(lv); l3b.routes['empire-west'].rt = 5;
+  check('More trains past Albany are added on the state routes, within the Albany–Schenectady ceiling', E.necUse(g, l3b, C)['emp-as'].total === 9 && nd(E.validateLevers(g, E.clone(l3b))).length === 0 && (function () { var l = E.clone(lv); l.routes['empire-west'].rt = 6; return nd(E.validateLevers(g, l)).some(function (e) { return /Albany–Schenectady/.test(e); }); })());
+  g.slotCap['empire-west'] = 3;
+  var l4 = E.clone(lv); l4.corr.empire['empire-south'].NA = 16; E.necLevers(g, l4);
+  check('The Hudson Line ceiling stops extra trains without a deal', nd(E.validateLevers(g, E.clone(l4))).some(function (e) { return /Empire New York–Poughkeepsie/.test(e); }));
+  var l5 = E.clone(lv); l5.routes['empire-south'].rt = 20; E.necLevers(g, l5);
+  check('Empire Service round trips come from its patterns', l5.routes['empire-south'].rt === 13);
+  var m0 = g.meters.states, g5 = step(E.clone(g), (function () { var l = E.clone(g.levers); E.setAlloc(g, l, 'adirondack', 'A', 1, C); return l; })());
+  check('Starting a state train at Albany costs standing with the state', g5.meters.states < m0 + 3 && g5.last && g5.corrEnds.empire.alloc.adirondack.A === 1);
+  // a deal on an Empire segment stops at its limit; the Livingston Avenue Bridge raises the limit
+  var gl = E.newGame('emp2'), lim = E.necLimit(gl, 'emp-as');
+  gl.slotCap['emp-as'] = lim - 1;
+  var lvl = E.clone(gl.levers); lvl.initiatives.push({ type: 'capacity', route: 'emp-as', add: 4 });
+  var gl1 = step(E.clone(gl), lvl), ng = gl1.negotiations.filter(function (x) { return x.route === 'emp-as'; })[0];
+  check('An Empire capacity deal stops at the segment\'s limit', ng && ng.add === 1, 'limit ' + lim + ', talks for ' + (ng && ng.add));
+  gl.necProjects = { livingston: { start: 0, end: 1, total: 0, paidQ: 0, done: true } };
+  check('The Livingston Avenue Bridge raises the Albany–Schenectady limit', E.necLimit(gl, 'emp-as') === lim + 6);
+  // the Berkshire Flyer runs on the Hudson Line once it opens
+  var gb = E.newGame('bf'); ['plan', 'host', 'fund'].forEach(function (k) { gb.projects['berkshire-flyer'].gates[k] = true; });
+  for (var t = 0; t < 5; t++) gb = step(gb, E.clone(gb.levers));
+  var ub = E.necUse(gb, gb.levers, C);
+  check('A daily Berkshire Flyer uses New York to Albany once open', gb.projects['berkshire-flyer'].open && ub['emp-nk'].total === 21 && ub['emp-as'].total === 7, 'open ' + gb.projects['berkshire-flyer'].open + ', Hudson Line ' + ub['emp-nk'].total);
+  // an older save gains the corridor at today's timetable, with ceilings at least what it runs
+  var os = E.newGame('oldemp'); delete os.corrBase; delete os.corrEnds; delete os.levers.corr; ['emp-nk', 'emp-ka', 'emp-as'].forEach(function (k) { delete os.slotCap[k]; });
+  os.levers.routes['empire-south'].rt = 15;
+  E.necEnsure(os); E.necLevers(os, os.levers);
+  check('Older saves gain the Empire Corridor with room for the trains they run', os.levers.corr.empire['empire-south'].NA === 15 && os.slotCap['emp-nk'] >= 22 && nd(E.validateLevers(os, E.clone(os.levers))).length === 0, 'Hudson Line ceiling ' + os.slotCap['emp-nk']);
+})();
+// upgrades on a corridor segment help every train on it, by its miles there
+(function () {
+  var g = E.newGame('segupg'), es = route(g, 'empire-south'), ew = route(g, 'empire-west');
+  check('Empire Service is upgraded by segment, not as a route', /segments instead/.test(E.upgBlocked(g, es, 'double')) && E.upgBlocked(g, E.upgTarget(g, 'emp-nk'), 'double') === '');
+  var tNK = E.upgTarget(g, 'emp-nk'), tKA = E.upgTarget(g, 'emp-ka');
+  check('Hudson Line work needs Metro-North; Poughkeepsie–Albany needs CSX as its lessor, more readily than on its own lines', E.upgOwnerNames(tNK).join() === 'Metro-North (MTA)' && E.upgOwners(tKA).join() === 'CSX' && E.upgChance(g, tKA) > E.upgChance(g, ew) && E.upgChance(g, tNK) < 1,
+    'Metro-North ' + Math.round(E.upgChance(g, tNK) * 100) + '%, CSX on its lease ' + Math.round(E.upgChance(g, tKA) * 100) + '%, CSX west of Schenectady ' + Math.round(E.upgChance(g, ew) * 100) + '%');
+  var c0 = E.upgCost(E.newGame('x'), ew, 'double');
+  check('A route upgrade beyond Albany pays only for the miles off the corridor', Math.abs(E.upgMiles(g, ew) - (ew.miles - 159)) < 1e-6 && c0 > 0, Math.round(E.upgMiles(g, ew)) + ' of ' + ew.miles + ' miles, $' + c0 + 'M');
+  var cap0 = g.slotCap['emp-nk'], lim0 = E.necLimit(g, 'emp-nk');
+  g.upgrades = { 'emp-nk:double': { route: 'emp-nk', kind: 'double', start: 0, buildEnd: 0, total: 1, amtrak: 1, paid: 1, done: false } };
+  var lv = E.clone(g.levers); g.inbox.forEach(function (e) { e.choice = 0; });
+  var g1 = E.resolveTurn(g, lv);
+  check('Additional main track on the Hudson Line raises its ceiling and its limit', g1.slotCap['emp-nk'] === cap0 + 2 && E.necLimit(g1, 'emp-nk') === lim0 + 2, cap0 + ' -> ' + g1.slotCap['emp-nk']);
+  var fxS = E.upgFx(g1, route(g1, 'empire-south')), fxW = E.upgFx(g1, route(g1, 'empire-west'));
+  check('It helps Empire Service by its share of miles there, and the Niagara trains by theirs', Math.abs(fxS.hostCut - 0.25 * 73 / 142) < 1e-6 && Math.abs(fxW.hostCut - 0.25 * 73 / 460) < 1e-6, 'host delay cut ' + (fxS.hostCut * 100).toFixed(1) + '% and ' + (fxW.hostCut * 100).toFixed(1) + '%');
+  var gw = E.newGame('wire'); gw.upgrades = { 'emp-nk:electrify': { done: true }, 'emp-ka:electrify': { done: true } };
+  check('Wire to Albany electrifies Empire Service but not the trains beyond', E.upgFx(gw, route(gw, 'empire-south')).time > 0.039 && E.upgFx(gw, route(gw, 'empire-west')).time === 0);
+  gw.upgrades = { 'emp-nk:electrify': { done: true } };
+  check('Half-wired Empire Service gets no electric time saving yet', E.upgFx(gw, route(gw, 'empire-south')).time === 0);
+})();
+// food service by route type
+(function () {
+  var g = E.newGame('food');
+  check('The Carolinian and the Piedmont are separate routes in a new game', !!route(g, 'carolinian') && !!route(g, 'piedmont') && !route(g, 'carolinian-piedmont') && route(g, 'carolinian').rt === 1 && route(g, 'piedmont').rt === 5);
+  check('Food types follow today\'s service', E.foodType(route(g, 'keystone')) === 'none' && E.foodType(route(g, 'piedmont')) === 'none' && E.foodType(route(g, 'carolinian')) === 'cafe' && E.foodType(route(g, 'palmetto')) === 'cafe' && E.foodType(route(g, 'lake-shore')) === 'flex' && E.foodType(route(g, 'empire-builder')) === 'trad' && E.foodType(route(g, 'acela')) === 'cafe');
+  var lv = E.clone(g.levers); lv.routes.keystone.svc = -1; g.inbox.forEach(function (e) { e.choice = 0; });
+  var g1 = E.resolveTurn(g, lv);
+  check('A route with no food cannot cut it', route(g1, 'keystone').svc === 0);
+  var one = function (id, v) { var h = E.newGame('food'), l = E.clone(h.levers); h.inbox.forEach(function (e) { e.choice = 0; }); h.forecastMode = true; l.routes[id].svc = v; return E.resolveTurn(h, l); };
+  var b = one('wolverine', 0), c = one('wolverine', -1), u = one('wolverine', 1), r0 = route(b, 'wolverine').q, rc = route(c, 'wolverine').q, ru = route(u, 'wolverine').q;
+  check('Eliminating a state route\'s café saves the state money and loses riders', rc.cost < r0.cost && rc.statePay < r0.statePay && rc.riders < r0.riders, 'cost ' + r0.cost.toFixed(2) + ' -> ' + rc.cost.toFixed(2) + ', state pays ' + r0.statePay.toFixed(2) + ' -> ' + rc.statePay.toFixed(2));
+  var dRes = (rc.rev + rc.statePay - rc.cost) - (r0.rev + r0.statePay - r0.cost), dRev = rc.rev - r0.rev;
+  check('On a state route the state pays the whole change in food cost: Amtrak keeps only its share of lost fares', dRes < 0 && dRes > dRev - 1e-9, 'Amtrak result ' + dRes.toFixed(3) + ', fares ' + dRev.toFixed(3) + ', cost saved ' + (r0.cost - rc.cost).toFixed(3));
+  check('Adding meals in a state route\'s café: the state reacts, not Congress', u.meters.states < b.meters.states && Math.abs(u.meters.approps - b.meters.approps) < Math.abs(u.meters.states - b.meters.states) / 4, 'states ' + b.meters.states.toFixed(3) + ' -> ' + u.meters.states.toFixed(3) + ', Congress ' + b.meters.approps.toFixed(3) + ' -> ' + u.meters.approps.toFixed(3));
+  var ld = one('lake-shore', -1), ld0 = one('lake-shore', 0), ldU = one('lake-shore', 1), lt = one('empire-builder', 1), lt0 = ld0;
+  check('Eliminating flex dining: Congress approves, sleeper riders leave', ld.meters.approps > ld0.meters.approps && route(ld, 'lake-shore').q.riders < route(ld0, 'lake-shore').q.riders);
+  var gainF = route(ldU, 'lake-shore').q.riders / route(ld0, 'lake-shore').q.riders - 1, gainT = route(lt, 'empire-builder').q.riders / route(lt0, 'empire-builder').q.riders - 1;
+  check('Improving traditional dining helps less than bringing it to a flex route', gainT > 0 && gainT < gainF, (100 * gainT).toFixed(2) + '% vs ' + (100 * gainF).toFixed(2) + '%');
 })();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

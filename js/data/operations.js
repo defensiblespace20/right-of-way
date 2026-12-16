@@ -29,7 +29,7 @@ RW.data.corridorOptions = {
   "hiawatha": ["amfleet"], "lincoln": ["amfleet", "superliner"], "illini-saluki": ["amfleet", "superliner"],
   "il-zephyr": ["amfleet", "superliner"], "missouri": ["amfleet", "superliner"], "borealis": ["amfleet", "superliner"],
   "surfliner": ["amfleet"], "capitol-corridor": ["amfleet"], "gold-runner": ["amfleet"],
-  "carolinian-piedmont": ["amfleet"]
+  "carolinian-piedmont": ["amfleet"], "piedmont": ["amfleet"]
 };
 RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches have been added to Midwest, California and North Carolina state trains when state cars were short or demand peaked; Superliners stay off routes that touch the NEC. The added cars come from Amtrak's own pools, so they shorten trains elsewhere"]};
 

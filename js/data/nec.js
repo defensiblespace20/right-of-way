@@ -8,6 +8,11 @@
 var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
 
 RW.data.nec = {
+  key: 'nec', label: 'NEC', name: 'Northeast Corridor', ttName: 'NEC timetable', products: ['acela', 'ner'], main: 'ner', premium: 'acela', elastLine: 'NEC', dealLine: 'NEC',
+  prodNames: { acela: 'Acela', ner: 'Regional' }, prodLong: { acela: 'Acela', ner: 'Northeast Regional' },
+  intro: 'The Northeast Corridor runs as four segments, each with its own ceiling: the trains a day its owners have agreed to. Acela and the Northeast Regional are set by service pattern, so every train stays whole end to end; for the state and long-distance trains that use the corridor, you choose how many of each route\'s trains end at each point. Each segment counts every train that runs on it. Riders follow city pairs: a train that stops short loses the trips it no longer serves, and about half the riders on a train cut back ride the Regional instead. State trains count nearly in full toward Regional markets, long-distance trains half.',
+  segNote: 'Portal North and Sawtooth raise Philadelphia–New York, the East River Tunnel raises New York–New Haven, the Connecticut River Bridge raises New Haven–Boston, and the Susquehanna Bridge and Frederick Douglass Tunnel raise Washington–Philadelphia. Capacity projects on the Infrastructure and capital tab raise the limits too.',
+  branchNote: 'Cutting a state train back costs standing with its state (and the state pays for fewer miles); cutting a long-distance train back to Washington costs a little with authorizers. Extending north uses more slots and adds riders and cost. Round trips for these routes are set on the National timetable.',
   nodes: ['W', 'P', 'N', 'H', 'B'],
   nodeNames: { W: 'Washington', P: 'Philadelphia', N: 'New York', H: 'New Haven', B: 'Boston' },
   mp: { W: 0, P: 135, N: 226, H: 299, B: 457 },
@@ -62,6 +67,7 @@ RW.data.nec = {
     { route: 'va-roanoke', kind: 'state', necOff: true, def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.08 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.6 } } },
     { route: 'vermonter', kind: 'state', def: 'W', opts: { W: { name: 'Washington', span: ['W', 'H'], k: 1 }, N: { name: 'New York', span: ['N', 'H'], k: 0.85 } }, endWord: 'south end' },
     { route: 'carolinian-piedmont', kind: 'state', trains: 1, def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.03 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.8 } }, label: 'Carolinian (the one through train)' },
+    { route: 'carolinian', kind: 'state', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.03 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.8 } } },
     { route: 'palmetto', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },
     { route: 'crescent', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },
     { route: 'silver-meteor', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },
@@ -84,6 +90,116 @@ RW.data.nec = {
   ldCutMeter: -1,             // authorizers, per long-distance train cut back to Washington (once)
   src: ['est', 'Segment ceilings, patterns and city-pair shares are game estimates built from Amtrak\'s public timetables and station ridership (FY25), rounded. Starting patterns approximate the 2026 weekday timetable.']
 };
+
+// The Empire Corridor: New York to Albany and Schenectady, shared by Empire Service and every train north of
+// New York except the Vermonter (est: game estimates from Amtrak's public timetables, rounded).
+//   N New York (Penn Station)  K Poughkeepsie (with Yonkers, Croton)  A Albany-Rensselaer  S Schenectady
+RW.data.empire = {
+  key: 'empire', label: 'Empire', name: 'Empire Corridor', ttName: 'Empire timetable', products: ['empire-south'], main: 'empire-south',
+  elastLine: 'SS', dealLine: 'SS', sponsor: 'New York',
+  prodNames: { 'empire-south': 'Empire Service' }, prodLong: { 'empire-south': 'Empire Service (New York to Albany)' }, prodCls: { 'empire-south': 'ner' },
+  intro: 'Every Amtrak train north of New York except the Vermonter runs up the Hudson to Albany, and most go on to Schenectady: Empire Service, the trains to Niagara Falls and Toronto, the Adirondack, the Ethan Allen and the Lake Shore Limited. The corridor runs as three segments, each with its own ceiling. Empire Service runs New York to Albany; for the trains that run on past Albany you choose how many run through to New York and how many start at Albany, where riders change to Empire Service. A train started at Albany frees Hudson Line slots but loses most of its New York riders, about half of whom ride Empire Service instead, and New York State is not pleased. More trains past Albany come from adding round trips to those routes on the National timetable, within the Albany–Schenectady ceiling. Riders follow city pairs, and through trains count nearly in full toward Empire Service markets.',
+  segNote: 'The Livingston Avenue Bridge raises Albany–Schenectady and the Hudson Line passing tracks raise New York–Poughkeepsie: both are capacity projects on the Infrastructure and capital tab.',
+  branchNote: 'Starting a state train at Albany costs standing with its state; starting the Lake Shore Limited there costs a little with authorizers. Round trips for these routes are set on the National timetable. The Lake Shore Limited\'s Boston section joins at Albany and does not use the Hudson Line.',
+  nodes: ['N', 'K', 'A', 'S'],
+  nodeNames: { N: 'New York', K: 'Poughkeepsie', A: 'Albany', S: 'Schenectady' },
+  mp: { N: 0, K: 73, A: 142, S: 159 },
+  // about 20 trains a day use the Hudson Line today (13 Empire Service, 3 to Niagara Falls, the Maple Leaf,
+  // Adirondack, Ethan Allen and Lake Shore Limited); 7 go on past Albany
+  segments: [
+    { id: 'emp-nk', elec: true, upgOwners: ['MTA'], name: 'New York–Poughkeepsie', short: 'NYP–POU', owner: 'COMM', ownerName: 'Metro-North', hosts: { COMM: 0.9, AMTK: 0.1 }, miles: 73, cap0: 22, limit: 24 },
+    { id: 'emp-ka', elec: true, upgOwners: ['CSX'], upgBonus: 0.2, name: 'Poughkeepsie–Albany', short: 'POU–ALB', owner: 'AMTK', ownerName: 'Amtrak (leased from CSX)', upgNote: 'CSX owns the line and leases it to Amtrak, so it must agree to rebuilding it, though more readily than on its own freight lines', hosts: { AMTK: 1 }, miles: 69, cap0: 24, limit: 30 },
+    { id: 'emp-as', elec: true, upgOwners: ['CSX'], upgBonus: 0.2, name: 'Albany–Schenectady', short: 'ALB–SDY', owner: 'AMTK', ownerName: 'Amtrak (leased from CSX)', upgNote: 'CSX owns the line and leases it to Amtrak, so it must agree to rebuilding it, though more readily than on its own freight lines', hosts: { AMTK: 1 }, miles: 17, cap0: 9, limit: 14 }
+  ],
+  capProjects: [
+    { id: 'livingston', seg: 'emp-as', name: 'Livingston Avenue Bridge replacement', add: 6, cost: 450, buildQ: 16, pc: 3,
+      describe: 'A new two-track bridge over the Hudson at Albany in place of the 1902 single-track swing bridge, which every train west or north of Albany crosses.' },
+    { id: 'hudsonPassing', seg: 'emp-nk', name: 'Hudson Line passing tracks', add: 6, cost: 800, buildQ: 20, pc: 4,
+      describe: 'With Metro-North: added tracks and interlockings between Croton and Poughkeepsie, so more intercity trains fit between commuter trains.' }
+  ],
+  patterns: {
+    'empire-south': [
+      { id: 'NA', name: 'New York–Albany', from: 'N', to: 'A', start: 13 }
+    ]
+  },
+  // trains that run on beyond Albany: through to New York (today), or starting at Albany with a change to Empire
+  // Service there. "k" is the rider factor against the through train (est: most riders on these trains are
+  // going to or from New York City).
+  branches: [
+    { route: 'empire-west', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.55 } }, endWord: 'east end' },
+    { route: 'maple-leaf', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.5 } }, endWord: 'east end' },
+    { route: 'adirondack', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.5 } }, endWord: 'south end' },
+    { route: 'ethan-allen', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.5 } }, endWord: 'south end' },
+    { route: 'berkshire-flyer', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'A'], k: 1 } }, endWord: 'south end' },
+    { route: 'lake-shore', kind: 'ld', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.8 } }, label: 'Lake Shore Limited (New York section)', endWord: 'east end' }
+  ],
+  // Empire Service riders by city pair (est, from Amtrak station ridership): New York to Albany is the big market,
+  // then New York to the Hudson valley stops
+  markets: {
+    'empire-south': { NA: 0.52, NK: 0.27, KA: 0.08, NS: 0.03, AS: 0.01, local: 0.09 }
+  },
+  branchWeight: 0.5, stateWeight: 0.9,
+  spill: { nerToState: 0.6, usable: 0.95, legFree: 0.4 },
+  recapture: 0.5, stateCutMeter: -2, ldCutMeter: -1,
+  src: ['est', 'Segment ceilings, limits, city-pair shares and rider factors are game estimates built from Amtrak\'s public timetables and station ridership, rounded.']
+};
+// Virginia and North Carolina: the lines south of Washington, shared by the Virginia Regionals, the Carolinian
+// and Piedmont and the southern long-distance trains. Games begun before December 2026 keep carolinian-piedmont as one route. (est: game estimates from public timetables, rounded).
+// A tree, not one line, so segments name their ends and branch options give their path.
+//   W Washington  X Alexandria  R Richmond (Staples Mill)  F Newport News  P Petersburg  O Norfolk
+//   G Raleigh  C Charlotte  Y Lynchburg and Roanoke
+RW.data.vanc = {
+  key: 'vanc', label: 'VA–NC', name: 'Virginia and Carolina', ttName: 'Virginia and Carolina timetable', products: [], elastLine: 'SS', dealLine: 'SS', sponsor: 'Virginia and North Carolina',
+  intro: 'South of Washington the Virginia Regionals, the Carolinian, the Piedmont and the southern long-distance trains share one set of lines: Washington to Richmond, then on to Newport News, to Norfolk by Petersburg, and to Raleigh and Charlotte; and Alexandria to Lynchburg and Roanoke. Each segment has its own ceiling, negotiated with its owner (CSX, Norfolk Southern, or the states). There is no pattern service here: every train belongs to a route set on the National timetable. Once the S-Line opens, the Carolinian and the Silver Star/Floridian can run Richmond to Raleigh on it instead of on CSX\'s A-Line through Petersburg: about an hour faster, and it frees A-Line slots.',
+  segNote: 'The new Long Bridge raises Washington–Alexandria. The Alexandria–Richmond third track is a capacity project on the Infrastructure and capital tab, and Richmond to Raleigh opens with the S-Line (New routes tab).',
+  branchNote: 'The Virginia routes, the Carolinian and the Piedmont run only on these lines and the NEC, so their round trips are limited by these segments rather than a ceiling of their own. Round trips are set on the National timetable; ends on the NEC are set on the NEC timetable.',
+  nodes: ['W', 'X', 'R', 'F', 'P', 'O', 'G', 'C', 'Y'],
+  nodeNames: { W: 'Washington', X: 'Alexandria', R: 'Richmond', F: 'Newport News', P: 'Petersburg', O: 'Norfolk', G: 'Raleigh', C: 'Charlotte', Y: 'Roanoke' },
+  segments: [
+    { id: 'va-wx', a: 'W', b: 'X', name: 'Washington–Alexandria (Long Bridge)', short: 'WAS–ALX', owner: 'CSX', ownerName: 'CSX, then Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 8, cap0: 16, limit: 22, flagAdd: { longBridgeDone: 12 }, elec: true },
+    { id: 'va-xr', a: 'X', b: 'R', name: 'Alexandria–Richmond', short: 'ALX–RVR', owner: 'CSX', ownerName: 'CSX and Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 105, cap0: 12, limit: 22, elec: true },
+    { id: 'va-rf', a: 'R', b: 'F', name: 'Richmond–Newport News', short: 'RVR–NPN', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 75, cap0: 2, limit: 6 },
+    { id: 'va-rp', a: 'R', b: 'P', name: 'Richmond–Petersburg', short: 'RVR–PTB', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 25, cap0: 8, limit: 14 },
+    { id: 'va-po', a: 'P', b: 'O', name: 'Petersburg–Norfolk', short: 'PTB–NFK', owner: 'NS', ownerName: 'Norfolk Southern', hosts: { NS: 1 }, miles: 80, cap0: 3, limit: 6 },
+    { id: 'va-pg', a: 'P', b: 'G', name: 'Petersburg–Raleigh (A-Line, by Selma)', short: 'A-Line', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 150, cap0: 5, limit: 8 },
+    { id: 'va-rg', a: 'R', b: 'G', name: 'Richmond–Raleigh (S-Line)', short: 'S-Line', owner: 'COMM', ownerName: 'North Carolina and Virginia', hosts: { COMM: 0.85, CSX: 0.15 }, miles: 162, cap0: 8, limit: 12, opensWith: 's-line', notYet: 'Opens with the S-Line (New routes tab).' },
+    { id: 'va-gc', a: 'G', b: 'C', name: 'Raleigh–Charlotte', short: 'RGH–CLT', owner: 'COMM', ownerName: 'North Carolina Railroad', hosts: { COMM: 1 }, miles: 175, cap0: 7, limit: 14 },
+    { id: 'va-xy', a: 'X', b: 'Y', name: 'Alexandria–Lynchburg–Roanoke', short: 'ALX–ROA', owner: 'NS', ownerName: 'Norfolk Southern and Virginia', hosts: { NS: 0.7, COMM: 0.3 }, miles: 225, cap0: 4, limit: 8 }
+  ],
+  capProjects: [
+    { id: 'thirdTrack', seg: 'va-xr', name: 'Alexandria–Richmond third track', add: 8, cost: 2000, buildQ: 24, pc: 4,
+      describe: 'Virginia\'s Transforming Rail in Virginia plan: a third main track for most of the line, so passenger trains stop waiting for CSX freight.' },
+    { id: 'mainStreet', seg: 'va-rp', name: 'Richmond Main Street Station', add: 0, cost: 600, buildQ: 16, pc: 3, effect: 'more riders on Newport News, Norfolk and S-Line trains',
+      riders: { 'va-newport-news': 0.06, 'va-norfolk': 0.04, 's-line': 0.05, 'carolinian-piedmont': 0.02, 'carolinian': 0.04 },
+      doneNote: 'Newport News, Norfolk and S-Line trains now stop downtown, and more people ride them.',
+      describe: 'Tracks and platforms so trains to Newport News, Norfolk and the S-Line can stop downtown at Main Street Station as well as at Staples Mill. No time saved; more riders.' }
+  ],
+  // every route on these lines; "inside" routes run only here and on the NEC, so these segments are their ceiling.
+  // "rest" is the line used by a route's other trains (the Piedmonts) when only some of them are counted above.
+  branches: [
+    { route: 'va-richmond', kind: 'state', inside: true, def: 'R', opts: { R: { name: 'Richmond', path: ['W', 'X', 'R'], span: ['W', 'R'], k: 1 } } },
+    { route: 'va-newport-news', kind: 'state', inside: true, def: 'F', opts: { F: { name: 'Newport News', path: ['W', 'X', 'R', 'F'], span: ['W', 'F'], k: 1 } } },
+    { route: 'va-norfolk', kind: 'state', inside: true, def: 'O', opts: { O: { name: 'Norfolk', path: ['W', 'X', 'R', 'P', 'O'], span: ['W', 'O'], k: 1 } } },
+    { route: 'va-roanoke', kind: 'state', inside: true, def: 'Y', opts: { Y: { name: 'Roanoke', path: ['W', 'X', 'Y'], span: ['W', 'Y'], k: 1 } } },
+    { route: 'carolinian-piedmont', kind: 'state', inside: true, trains: 1, def: 'A', label: 'Carolinian (the one through train)', rest: { path: ['G', 'C'] },
+      opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G', 'C'], span: ['W', 'C'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G', 'C'], span: ['W', 'C'], k: 1.05, needs: 'va-rg' } } },
+    { route: 'carolinian', kind: 'state', inside: true, def: 'A',
+      opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G', 'C'], span: ['W', 'C'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G', 'C'], span: ['W', 'C'], k: 1.05, needs: 'va-rg' } } },
+    { route: 'piedmont', kind: 'state', inside: true, def: 'P', opts: { P: { name: 'Charlotte', path: ['G', 'C'], span: ['G', 'C'], k: 1 } } },
+    { route: 's-line', kind: 'state', inside: true, def: 'S', opts: { S: { name: 'Raleigh', path: ['R', 'G'], span: ['R', 'G'], k: 1 } } },
+    { route: 'silver-star', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G'], span: ['W', 'G'], k: 1.03, needs: 'va-rg' } } },
+    { route: 'palmetto', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 } } },
+    { route: 'silver-meteor', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 } } },
+    { route: 'floridian', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G'], span: ['W', 'G'], k: 1.03, needs: 'va-rg' } } },
+    { route: 'auto-train', kind: 'ld', def: 'A', opts: { A: { name: 'Lorton', word: 'from', path: ['X', 'R', 'P', 'G'], span: ['X', 'G'], k: 1 } } },
+    { route: 'crescent', kind: 'ld', def: 'Y', opts: { Y: { name: 'Lynchburg', word: 'via', path: ['W', 'X', 'Y'], span: ['W', 'Y'], k: 1 } } },
+    { route: 'cardinal', kind: 'ld', def: 'Y', opts: { Y: { name: 'Charlottesville', word: 'via', path: ['W', 'X', 'Y'], span: ['W', 'Y'], k: 1 } } }
+  ],
+  markets: {},
+  branchWeight: 0.5, stateWeight: 0.9, recapture: 0, stateCutMeter: -2, ldCutMeter: -1,
+  src: ['est', 'Segment ceilings, limits and rider factors are game estimates from Amtrak\'s public timetables, rounded. Owners: CSX owns most of the lines south of Washington, with Virginia (VPRA) owning part of Washington–Richmond; Norfolk Southern owns Petersburg–Norfolk and Alexandria–Roanoke; the North Carolina Railroad owns Raleigh–Charlotte; the two states own the S-Line.']
+};
+RW.data.corridors = [RW.data.nec, RW.data.empire, RW.data.vanc];
 
 // Virginia after Long Bridge (about 2030): Richmond trains (Staples Mill) grow from 4 toward 11 a day and a
 // third Newport News train returns (Axios Richmond, December 2026; VPRA). The game adds the first step:
@@ -123,6 +239,9 @@ RW.data.virginia2030 = {
       if (n > 0 && E.addTripCars) E.addTripCars(s, r, n, 'Virginia\'s new trains');
     });
     s.flags.longBridgeDone = true;
+    // the new bridge doubles the tracks over the Potomac, and Virginia's own track rights carry its new trains south
+    if (s.slotCap['va-wx'] !== undefined) s.slotCap['va-wx'] += RW.data.vanc.segments[0].flagAdd.longBridgeDone;
+    if (E.corrFit) E.corrFit(s, 'vanc');
     return notes.join(' ');
   }
 };

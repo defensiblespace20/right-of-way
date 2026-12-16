@@ -224,8 +224,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { label: 'Run until the host closes the line', detail: 'Fewer cancellations (8%), but a 30% chance of stranded equipment costing $14M.' }
     ] }; },
     effects: [
-      { shocks: [{ type: 'cancel', value: 0.12, routes: ['silver-meteor', 'palmetto', 'floridian', 'auto-train', 'silver-star', 'carolinian-piedmont'] }] },
-      function (s) { var bad = E().rand(s) < 0.3; return { shocks: [{ type: 'cancel', value: 0.08, routes: ['silver-meteor', 'palmetto', 'floridian', 'auto-train', 'silver-star', 'carolinian-piedmont'] }], opCost: bad ? 14 : 0, note: bad ? 'A trainset was caught by flooding; repairs cost $14M.' : 'Trains cleared the storm\'s path.' }; }
+      { shocks: [{ type: 'cancel', value: 0.12, routes: ['silver-meteor', 'palmetto', 'floridian', 'auto-train', 'silver-star', 'carolinian-piedmont', 'carolinian', 'piedmont'] }] },
+      function (s) { var bad = E().rand(s) < 0.3; return { shocks: [{ type: 'cancel', value: 0.08, routes: ['silver-meteor', 'palmetto', 'floridian', 'auto-train', 'silver-star', 'carolinian-piedmont', 'carolinian', 'piedmont'] }], opCost: bad ? 14 : 0, note: bad ? 'A trainset was caught by flooding; repairs cost $14M.' : 'Trains cleared the storm\'s path.' }; }
     ] });
 
   // spare long-distance cars on hand (coaches and sleepers of either family), for the polar vortex
@@ -643,8 +643,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push('Opened capacity talks for the ' + E().capName(s, key) + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
     } };
   // NEC capacity projects: it = { type: 'necProject', project }
-  RW.initiatives.necProject = { name: 'Build an NEC capacity project', pc: 4, group: 'Track capacity',
-    describe: 'Each NEC segment has a physical limit that no capacity deal can pass: the tunnels, tracks and stations can only take so many trains. These projects raise a segment\'s limit and its ceiling. Amtrak\'s share is paid from capital over the build.',
+  RW.initiatives.necProject = { name: 'Build a corridor capacity project', pc: 4, group: 'Track capacity',
+    describe: 'Each segment of the NEC and the other shared corridors has a physical limit that no capacity deal can pass: the tunnels, bridges, tracks and stations can only take so many trains. These projects raise a segment\'s limit and its ceiling. Amtrak\'s share is paid from capital over the build.',
     apply: function (s, it, R) {
       var p = E().necProjectDef(it.project);
       if (!p || E().necProjectBlocked(s, p.id)) return;
@@ -652,7 +652,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var total = p.cost * s.costIndex;
       s.necProjects[p.id] = { start: s.turn, end: s.turn + 1 + p.buildQ, total: total, paidQ: 0, done: false };
       bump(s, { usdot: 2 });
-      R.notes.push('Started the ' + p.name + ': $' + Math.round(total) + 'M over ' + p.buildQ + ' quarters. When it is done, ' + E().necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day.');
+      R.notes.push('Started the ' + p.name + ': $' + Math.round(total) + 'M over ' + p.buildQ + ' quarters.' + (p.add ? ' When it is done, ' + E().necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day.' : ''));
     } };
   // stopgap equipment: it = { type: 'stopgap', pool, kind, cars }
   RW.initiatives.stopgap = { name: 'Add stopgap corridor cars', pc: RW.data.stopgap.pc, group: 'Equipment',
@@ -834,7 +834,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push('Sold naming rights to ' + d.name + ' for $' + Math.round(v) + 'M.' + (d.note ? ' ' + d.note : ''));
     } };
   // it = { type: 'hsr', segment }
-  RW.initiatives.hsr = { name: 'Pilot faster trains on a state corridor', pc: SPX.hsr.pc, group: 'Network',
+  // retired December 2026: folded into corridor upgrades (110 mph on a route or a corridor segment). Kept so that
+  // pilots queued or built in older games finish and keep working; no longer offered.
+  RW.initiatives.hsr = { name: 'Pilot faster trains on a state corridor', pc: SPX.hsr.pc, group: 'Retired',
     describe: 'Upgrade track and signals so trains can run at 90 or 110 mph on part of a state corridor. The state pays half and the track owner must agree (the answer comes at the end of the quarter); then construction takes a year and a half. Shorter trips bring more riders.',
     apply: function (s, it, R) {
       var X = SPX.hsr, d = E().hsrSeg(it.segment); s.hsr = s.hsr || {};

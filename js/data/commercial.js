@@ -51,20 +51,38 @@ RW.data.sleeper = {
 // ---------- on-board service ----------
 // level per route: -1 reduced, 0 standard, +1 enhanced
 RW.data.service = {
-  "levels": {"-1": "reduced", "0": "standard", "1": "enhanced"},
-  "describe": {
-    "-1": "Café only on corridors; pre-packaged meals for sleeper passengers; fewer attendants",
-    "0": "Today's service",
-    "1": "Traditional dining on long-distance trains, full café hours and more staff on corridors"
+  // Each route's food service today decides its choices. Level -1 cuts it, 0 is today's, +1 adds to it.
+  // none: no food on board (only 0 or +1); cafe: a café car or counter; trad: traditional dining; flex: flexible dining.
+  "types": {
+    "none": {"name": "No food service", "opts": {"0": "No service", "1": "Add snack cart"},
+             "up": {"cost": 0.015, "all": 0.015}},
+    "cafe": {"name": "Café", "opts": {"-1": "Eliminate café", "0": "Café", "1": "Add meals in the café"},
+             "down": {"cost": -0.02, "all": -0.025}, "up": {"cost": 0.015, "all": 0.015}},
+    "trad": {"name": "Traditional dining", "opts": {"-1": "Eliminate dining", "0": "Traditional dining", "1": "Improve dining"},
+             "down": {"cost": -0.06, "sleeper": -0.15, "coach": -0.03}, "up": {"cost": 0.0175, "sleeper": 0.035, "coach": 0.0125}},
+    "flex": {"name": "Flex dining", "opts": {"-1": "Eliminate dining", "0": "Flex dining", "1": "Improve dining"},
+             "down": {"cost": -0.03, "sleeper": -0.08, "coach": -0.01}, "up": {"cost": 0.035, "sleeper": 0.07, "coach": 0.025}}
   },
-  "riders": {"NEC": 0.015, "SS": 0.015, "coach": 0.025, "sleeper": 0.07},   // per level
-  "costShare": {"NEC": 0.03, "SS": 0.03, "LD": 0.10},                        // share of route cost that is on-board service
-  "costPerLevel": {"up": 0.35, "down": 0.30},                                // change in that cost per level
+  "describe": {
+    "none": {"1": "One attendant with a snack and drink cart. No equipment changes."},
+    "cafe": {"-1": "The café counter closes; the car stays in the train as seating.", "1": "A second attendant and a hot-food menu served from the existing café."},
+    "trad": {"-1": "The dining car closes; sleeper meals end and everyone uses the café.", "1": "Longer hours and more dishes cooked on board."},
+    "flex": {"-1": "Flex meals for sleeper passengers end; everyone uses the café.", "1": "Traditional dining returns, cooked on board and open to coach passengers."}
+  },
+  // routes whose food service today differs from their line's default (NEC and state routes: café; long distance: traditional dining)
+  "food": {
+    "keystone": "none", "hartford": "none", "hiawatha": "none", "gold-runner": "none", "piedmont": "none",
+    "palmetto": "cafe",
+    "cardinal": "flex", "city-of-new-orleans": "flex", "crescent": "flex", "lake-shore": "flex", "capitol-limited": "flex"
+  },
+  "upLabel": {"gold-runner": "Reopen café counter"},
   "onboardCrewPerLevel": 0.10,                                               // change in onboard staff needed for the route's share
-  "approps": -0.08, "riders_meter": 0.10,                                    // meter push per weighted level a quarter
+  // meter push per weighted level a quarter: Congress for NEC and long-distance routes, the states for their own routes
+  "approps": -0.08, "states": -0.08, "riders_meter": 0.10,
   "weight": {"NEC": 0.5, "SS": 0.5, "LD": 1.0},
   "src": {
-    "all": ["est", "Sized so a reduction saves roughly the food and beverage loss Congress has pressed Amtrak to end since the 2015 FAST Act, and an enhancement costs about as much again. Rider responses are game estimates"]
+    "food": ["est", "Food service on each route in December 2026, from Travels with Kev's café-car, flex-dining and traditional-dining guides and Amtrak's route pages. Keystone, Hartford Line, Valley Flyer and Hiawatha trains carry no food; Gold Runner café counters are closed; the Piedmont has vending machines; the Palmetto has a café but no dining car"],
+    "all": ["est", "Sized so cutting service saves roughly the food and beverage loss Congress has pressed Amtrak to end since the 2015 FAST Act. On state routes the state pays for the change (Section 209). Rider responses are game estimates; improving traditional dining does about half what bringing it back to a flex route does"]
   }
 };
 
@@ -111,7 +129,8 @@ RW.data.capacity = {
     "CSX":  {"chance": 0.35, "lagQ": 4},
     "NS":   {"chance": 0.45, "lagQ": 3},
     "CN":   {"chance": 0.30, "lagQ": 4},
-    "CPKC": {"chance": 0.55, "lagQ": 3}
+    "CPKC": {"chance": 0.55, "lagQ": 3},
+    "MTA":  {"chance": 0.65, "lagQ": 2, "meter": "necPartners", "name": "Metro-North (MTA)"}   // asked only for work on its own Hudson Line
   },
   "freightCostPerMile": 0.6,       // $M per route-mile per added round trip, first 150 miles of each host
   "freightCostPerMileBeyond": 0.12,

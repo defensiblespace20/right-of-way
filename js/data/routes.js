@@ -17,7 +17,8 @@ RW.data.routes = [
 
   {"id":"downeaster","name":"Downeaster","line":"SS","sponsor":"Maine (NNEPRA)","hosts":{"CSX":0.55,"COMM":0.45},"miles":145,"rt":5,"rt0":5,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":549120,"otp26":[86,86],"season":[0.273,0.220,0.202,0.305],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"empire-south","name":"Empire Service (New York to Albany)","line":"SS","sponsor":"New York","hosts":{"AMTK":0.5,"COMM":0.5},"miles":142,"rt":13,"rt0":13,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":1351223,"otp26":[86,84],"season":[0.281,0.238,0.250,0.231],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
-  {"id":"empire-west","name":"Empire Service West and Maple Leaf","line":"SS","sponsor":"New York","hosts":{"CSX":0.75,"CN":0.1,"AMTK":0.15},"miles":460,"rt":4,"rt0":4,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":464421,"otp26":[71,68],"note":"OTP blends FRA's New York to Niagara Falls (83, 77) and Maple Leaf (59, 59) rows","season":[0.264,0.217,0.252,0.267],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"empire-west","name":"Empire Service West (Buffalo and Niagara Falls)","line":"SS","sponsor":"New York","hosts":{"CSX":0.8,"AMTK":0.2},"miles":460,"rt":3,"rt0":3,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":325095,"otp26":[83,77],"note":"FRA's New York to Niagara Falls OTP row. Riders: 70% of the FY25 Empire West and Maple Leaf total (est; Amtrak reports the two together)","season":[0.264,0.217,0.252,0.267],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"maple-leaf","name":"Maple Leaf (New York to Toronto)","line":"SS","sponsor":"New York","hosts":{"CSX":0.6,"CN":0.25,"AMTK":0.15},"miles":544,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":139326,"otp26":[59,59],"note":"FRA's Maple Leaf OTP row. Riders: 30% of the FY25 Empire West and Maple Leaf total (est; Amtrak reports the two together, and the Maple Leaf is the one long train of four)","season":[0.264,0.217,0.252,0.267],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"adirondack","name":"Adirondack","line":"SS","sponsor":"New York","hosts":{"CPKC":0.55,"CSX":0.2,"CN":0.1,"AMTK":0.15},"miles":381,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":83938,"otp26":[63,64],"season":[0.239,0.212,0.239,0.310],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"ethan-allen","name":"Ethan Allen Express","line":"SS","sponsor":"Vermont","hosts":{"CPKC":0.5,"SHORT":0.35,"AMTK":0.15},"miles":310,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":85314,"otp26":[70,76],"season":[0.239,0.212,0.239,0.310],"seasonNote":"Estimate patterned on the Adirondack (summer and fall leisure peak)"},
   {"id":"vermonter","name":"Vermonter","line":"SS","sponsor":"Vermont","hosts":{"SHORT":0.45,"AMTK":0.35,"COMM":0.2},"miles":611,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":5,"riders25":115940,"otp26":[72,70],"season":[0.239,0.212,0.239,0.310],"seasonNote":"Estimate patterned on the Adirondack (summer and fall leisure peak)"},
@@ -29,7 +30,8 @@ RW.data.routes = [
   {"id":"va-richmond","name":"Northeast Regional to Richmond","line":"SS","sponsor":"Virginia (VPRA)","hosts":{"COMM":0.7,"CSX":0.3},"miles":110,"rt":2,"rt0":2,"pools":["amfleet1","dieselLoco"],"cars":7,"riders25":155337,"otp26":[76,72],"season":[0.256,0.226,0.260,0.258],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"va-roanoke","name":"Northeast Regional to Roanoke","line":"SS","sponsor":"Virginia (VPRA)","hosts":{"NS":0.6,"COMM":0.4},"miles":245,"rt":2,"rt0":2,"pools":["amfleet1","dieselLoco"],"cars":7,"riders25":361072,"otp26":[82,75],"season":[0.264,0.226,0.259,0.250],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"mardi-gras","name":"Mardi Gras Service","line":"SS","sponsor":"Louisiana, Mississippi and Alabama","hosts":{"CSX":1.0},"miles":145,"rt":2,"rt0":2,"pools":["amfleet1","dieselLoco"],"cars":3,"riders25":18906,"annualOverride":145000,"otp26":[88,82],"note":"Began August 2025; riders25 is a partial year. Annual base 145,000 uses Amtrak's statement that first-year riders were more than twice the 71,000 forecast (src inquirer-oct26)","season":[0.264,0.220,0.251,0.265],"seasonNote":"Estimate: state-supported line profile (service began August 2025)"},
-  {"id":"carolinian-piedmont","name":"Carolinian and Piedmont","line":"SS","sponsor":"North Carolina","hosts":{"COMM":0.6,"CSX":0.3,"AMTK":0.1},"miles":260,"rt":6,"rt0":6,"pools":["state","dieselLoco"],"cars":4,"riders25":737879,"otp26":[74,73],"note":"OTP blends FRA's Carolinian (71, 67) and Piedmont (76, 78) rows","season":[0.281,0.233,0.250,0.236],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
+  {"id":"carolinian","name":"Carolinian","line":"SS","sponsor":"North Carolina","hosts":{"CSX":0.4,"AMTK":0.35,"COMM":0.25},"miles":704,"rt":1,"rt0":1,"pools":["amfleet1","dieselLoco"],"cars":7,"riders25":363300,"otp26":[71,67],"note":"Split from the Carolinian and Piedmont in December 2026. Riders: 49.2% of the FY25 combined total, the Carolinian's FY24 share (347,360 of 705,560: Wikipedia and the Rail Passengers Association's Piedmont fact sheet). OTP is FRA's Carolinian row","season":[0.281,0.233,0.250,0.236],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for the Carolinian and Piedmont (shares only)"},
+  {"id":"piedmont","name":"Piedmont","line":"SS","sponsor":"North Carolina","hosts":{"COMM":1.0},"miles":173,"rt":5,"rt0":5,"pools":["state","dieselLoco"],"cars":4,"riders25":374579,"otp26":[76,78],"note":"Split from the Carolinian and Piedmont in December 2026. Riders: the rest of the FY25 combined total. OTP is FRA's Piedmont row","season":[0.281,0.233,0.250,0.236],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for the Carolinian and Piedmont (shares only)"},
   {"id":"heartland-flyer","name":"Heartland Flyer","line":"SS","sponsor":"Oklahoma and Texas","hosts":{"BNSF":1.0},"miles":206,"rt":1,"rt0":1,"pools":["slCoach","dieselLoco"],"cars":3,"riders25":80876,"otp26":[57,67],"season":[0.259,0.210,0.272,0.259],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"wolverine","name":"Wolverine","line":"SS","sponsor":"Michigan","hosts":{"AMTK":0.45,"COMM":0.25,"CN":0.2,"NS":0.1},"miles":304,"rt":3,"rt0":3,"pools":["state"],"cars":5,"riders25":438427,"otp26":[66,71],"season":[0.262,0.225,0.251,0.262],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
   {"id":"blue-water","name":"Blue Water","line":"SS","sponsor":"Michigan","hosts":{"CN":0.6,"AMTK":0.4},"miles":319,"rt":1,"rt0":1,"pools":["state"],"cars":5,"riders25":177739,"otp26":[69,66],"season":[0.253,0.213,0.258,0.275],"seasonNote":"FRA FY25 Q4 report, route-profile deboardings for FY25 Q1 to Q4 (shares only)"},
@@ -69,13 +71,15 @@ RW.data.restorable = [
 
 // FY26 ridership by route (src fy26-ridership): the game's base riders. Amtrak's FY26 report moved most
 // Washington–Richmond riders to Washington–Newport News, so those two share their FY26 total in FY25 proportions.
-// The Carolinian and Piedmont are added together, as the game runs them as one route.
+// The Carolinian and Piedmont are reported together; they are split by their FY24 shares (49.2% Carolinian).
+// "carolinian-piedmont" stays for games begun before December 2026, which keep the two as one route.
 RW.data.riders26 = {
   "acela": 3305892,
   "ner": 12915590,
   "downeaster": 579776,
   "empire-south": 1388301,
-  "empire-west": 481172,
+  "empire-west": 336820,
+  "maple-leaf": 144352,
   "adirondack": 89157,
   "ethan-allen": 90997,
   "vermonter": 110903,
@@ -85,6 +89,8 @@ RW.data.riders26 = {
   "va-norfolk": 516902,
   "va-roanoke": 379036,
   "carolinian-piedmont": 731083,
+  "carolinian": 359700,
+  "piedmont": 371383,
   "heartland-flyer": 77455,
   "wolverine": 475234,
   "blue-water": 176755,

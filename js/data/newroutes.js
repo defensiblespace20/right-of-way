@@ -83,6 +83,12 @@ RW.data.newRoutes = [
     status: 'Funded: $108M CRISI (2023), $36.8M for Springfield Union Station, and $130M CRISI (October 2026). Two round trips between Springfield and Worcester are planned by about 2030; Albany to Boston is a 2045 goal.',
     src: ['ma-crisi-130', 'ma-inland', 'est'], note: 'Riders are an estimate.' },
 
+  { id: 'berkshire-flyer', name: 'New York to Pittsfield (Berkshire Flyer, every day)', kind: 'new', addOld: true, hostName: 'CSX', sponsor: 'Massachusetts', connects: 'State pilot made seasonal; Massachusetts rail vision',
+    equip: 'none', done: ['plan'], build: 2, capital: 40, pace: { host: 0.05, fund: 0.05 },
+    route: { id: 'berkshire-flyer', name: 'Berkshire Flyer', line: 'SS', sponsor: 'Massachusetts', hosts: { COMM: 0.38, AMTK: 0.36, CSX: 0.26 }, miles: 191, rt: 1, rt0: 1, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 60000, otp26: [80, 80] },
+    status: 'Runs on summer weekends only, as an Empire Service train extended over CSX from Albany to Pittsfield; it began as a 2022 pilot. A daily train needs CSX\'s agreement and money for track and a layover at Pittsfield.',
+    src: ['wiki-berkshire-flyer', 'est'], note: 'Riders, cost and odds are estimates. On the Empire Corridor it uses New York to Albany.' },
+
   { id: 'scranton', name: 'New York to Scranton', kind: 'new', hostName: 'NJ Transit', sponsor: 'Pennsylvania (PNRRA) and New Jersey', connects: 'Connects US new route; Corridor ID step 2',
     equip: 'sponsor', done: [], build: 12, capital: 1400, planCost: 6, pace: { plan: 0.1, host: 0.04, fund: 0.02 },
     route: { id: 'scranton', name: 'Scranton', line: 'SS', sponsor: 'Pennsylvania and New Jersey', hosts: { COMM: 0.65, SHORT: 0.35 }, miles: 135, rt: 3, rt0: 3, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 452000, otp26: [80, 80] },

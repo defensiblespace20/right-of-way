@@ -295,25 +295,25 @@
     out += '<h2>Disruption playbook</h2><p class="muted">How the operations center handles the wire failures, derailments and storms that strike during the quarter. Incidents are listed in the quarter\'s notes.</p><p><select data-playbook="1">' + Object.keys(PB.options).map(function (k) { return '<option value="' + k + '"' + (lv.playbook === k ? ' selected' : '') + '>' + PB.options[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(PB.options[lv.playbook || 'hold'].describe) + '</span></p>';
     var CH = D.specials.charter.levels, chk = lv.charter || D.specials.charter['default'], chM = E.specialsMoney({ excursions: {}, nightSleeper: null, fareIndex: state.fareIndex, costIndex: state.costIndex, turn: state.turn }, lv, 0);
     out += '<h2>Charter and private-car program</h2><p class="muted">Charter trains and privately owned cars carried on long-distance trains. Set the rates, or suspend the program.</p><p><select data-charter="1">' + Object.keys(CH).map(function (k) { return '<option value="' + k + '"' + (chk === k ? ' selected' : '') + '>' + CH[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(CH[chk].describe) + ' About $' + chM.rev.toFixed(1) + 'M a quarter in revenue against $' + chM.cost.toFixed(1) + 'M in costs' + (CH[chk].otp ? '; long-distance OTP ' + CH[chk].otp + ' point' : '') + '.</span></p>';
-    out += '<h2>National timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Initiatives tab). Freight railroads allow no extra trains without one. On-board service: enhanced adds riders and rider goodwill but costs more and annoys appropriators; reduced does the opposite.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
+    out += '<h2>National timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Infrastructure and capital tab). Freight railroads allow no extra trains without one. Food service: the choices depend on what each route serves today (no food, a café, or a dining car). Adding to it brings riders and rider goodwill but costs more; cutting it saves money but loses riders. Congress likes cuts on the NEC and long-distance trains; on state routes the state pays for the change and reacts instead.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
     out += poolBanner() + spareCard();
-    out += '<p class="small">Routes marked <strong>NEC</strong> also run on the Northeast Corridor. This table sets their round trips, cars, fares and service, and "Max" is the ceiling off the corridor. Where each one starts or ends on the NEC, and the corridor slots it takes, are set on the NEC timetable, along with Acela and the Northeast Regional. <button class="ghost small" data-goto="nec">Open the NEC timetable</button></p>';
+    out += '<p class="small">Routes marked <strong>NEC</strong>, <strong>Empire</strong> or <strong>VA–NC</strong> also run on a shared corridor. This table sets their round trips, cars, fares and service, and "Max" is the ceiling off the corridor; routes that run only on shared corridors (the Virginia trains, the Carolinian and Piedmont) say "by segment", because each segment\'s ceiling limits them. Where each one starts or ends on the corridor, and the corridor slots it takes, are set on the Corridors tab, along with Acela, the Northeast Regional and Empire Service (whose round trips are set by service pattern there). <button class="ghost small" data-goto="nec">Open the Corridors tab</button></p>';
     out += timetableTable(s, ['SS', 'LD'], fc);
     out += viewLdEquipment();
     return out;
   };
 
-  function timetableTable(s, lines, fc) {
+  function timetableTable(s, lines, fc, only) {
     var out = '';
     var PC = E.poolCheck(s, lv);
     // click a column heading to sort the routes in each group by it (again to reverse; a third time for the usual order)
     var sh = function (key, label, cls) { var on = ttSort.key === key; return '<th class="sortable' + (on ? ' sorted' : '') + (cls ? ' ' + cls : '') + '" data-ttsort="' + key + '" title="Sort by ' + label.toLowerCase() + '">' + label + (on ? (ttSort.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; };
-    out += '<div class="card"><table><tr>' + sh('name', 'Route') + sh('rt', 'Round trips') + sh('max', 'Max') + '<th>Padding %</th><th>Cars</th><th>Service</th><th>Fare %</th>' + sh('fc', 'Forecast riders', 'fc') + '<th class="fc">Season</th>' + sh('load', 'Load', 'fc') + sh('away', 'Turned away', 'fc') + sh('riders', 'Riders (last qtr)') + sh('otp', 'OTP') + sh('result', 'Result') + '</tr>';
+    out += '<div class="card"><table><tr>' + sh('name', 'Route') + sh('rt', 'Round trips') + sh('max', 'Max') + '<th>Padding %</th><th>Cars</th><th title="On-board food service. The choices depend on what the route serves today: no food, a café, or a dining car.">Food service</th><th>Fare %</th>' + sh('fc', 'Forecast riders', 'fc') + '<th class="fc">Season</th>' + sh('load', 'Load', 'fc') + sh('away', 'Turned away', 'fc') + sh('riders', 'Riders (last qtr)') + sh('otp', 'OTP') + sh('result', 'Result') + '</tr>';
     var sortVal = function (r) {
       var f = fc[r.id] || {}, q = r.q || {}, k = ttSort.key;
       if (k === 'name') return r.name;
       if (k === 'rt') return +lv.routes[r.id].rt || 0;
-      if (k === 'max') return r.line === 'NEC' ? 0 : s.slotCap[E.capKey(r)] || 0;
+      if (k === 'max') return r.line === 'NEC' || E.isProduct(r.id) || E.isInside(r.id) ? 0 : s.slotCap[E.capKey(r)] || 0;
       if (k === 'fc') return f.riders || 0;
       if (k === 'load') return f.cap > 0 ? f.demand / f.cap : 0;
       if (k === 'away') return (f.demand || 0) - ((f.riders || 0) - (f.spill || 0));
@@ -326,8 +326,10 @@
       return rs.slice().sort(function (a, b) { var x = sortVal(a), y = sortVal(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * ttSort.dir; });
     };
     lines.forEach(function (line) {
+      var inLine = s.routes.filter(function (r) { return r.line === line && (r.active || (s.restoreAt !== null && r.restorable)) && (!only || only.indexOf(r.id) >= 0); });
+      if (!inLine.length) return;
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="30" data-linefare="' + line + '"' + lock('yield') + ' placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
-      sortRoutes(s.routes.filter(function (r) { return r.line === line && (r.active || (s.restoreAt !== null && r.restorable)); })).forEach(function (r) {
+      sortRoutes(inLine).forEach(function (r) {
         var x = lv.routes[r.id], q = r.q;
         var hosts = Object.keys(r.hosts).filter(function (h) { return r.hosts[h] >= 0.1; }).map(function (h) { return h === 'AMTK' ? 'Amtrak' : h === 'COMM' ? 'commuter' : h === 'SHORT' ? 'regional' : h; }).join(', ');
         var lost = q ? q.demand - q.riders : 0;
@@ -335,17 +337,19 @@
         var seas = r.season ? r.season[s.info.fq - 1] * 4 - 1 : 0;
         var peakQ = r.season ? r.season.indexOf(Math.max.apply(null, r.season)) : -1;
         var fixedCars = r.pools[0] === 'acela' || r.pools[0] === 'airo';
-        var bd = r.line !== 'NEC' && E.branchDef(r.id), necTag = '';
-        if (bd && lv.nec) {
-          var alT = lv.nec.alloc[r.id] || {}, endTxt = Object.keys(bd.opts).filter(function (k) { return alT[k] > 0; }).map(function (k) { return alT[k] + ' to ' + bd.opts[k].name; }).join(', ');
-          necTag = ' <button class="ghost small necflag" data-goto="nec" title="This train also runs on the Northeast Corridor. Round trips, cars, fares and service are set here; where it starts or ends on the NEC, and the NEC slots it uses, are set on the NEC timetable. On the NEC now: ' + esc(endTxt) + '.">NEC</button>';
-        }
+        var necTag = '', isProd = r.line !== 'NEC' && E.isProduct(r.id), inside = r.line !== 'NEC' && E.isInside(r.id);
+        if (r.line !== 'NEC' && lv.nec) E.routeCorrs(r.id).forEach(function (rc) {
+          var bd = rc.b, X = E.cLv(lv, rc.C); if (!X) return;
+          var alT = X.alloc[r.id] || {}, endTxt = Object.keys(bd.opts).filter(function (k) { return alT[k] > 0; }).map(function (k) { return alT[k] + ' ' + (bd.opts[k].word || 'to') + ' ' + bd.opts[k].name; }).join(', ');
+          necTag += ' <button class="ghost small necflag" data-goto="nec" data-gocorr="' + rc.C.key + '" title="This train also runs on the ' + esc(rc.C.name) + '. Round trips, cars, fares and service are set here; where it starts or ends there, and the slots it uses, are set on the ' + esc(rc.C.ttName) + ' (Corridors tab). Now: ' + esc(endTxt) + '.">' + esc(rc.C.label) + '</button>';
+        });
+        if (isProd) { var pc = E.CORR().filter(function (c) { return c.products.indexOf(r.id) >= 0; })[0]; necTag += ' <button class="ghost small necflag" data-goto="nec" data-gocorr="' + pc.key + '" title="Round trips are set by service pattern on the ' + esc(pc.ttName) + ' (Corridors tab); cars, fares and service are set here.">' + esc(pc.label) + '</button>'; }
         out += '<tr><td><span class="tipname" data-tipr="' + r.id + '">' + esc(r.name) + '</span>' + necTag + (r.active ? '' : ' <span class="muted small">(starts soon)</span>') + '</td>';
         var cutP = s.ldCuts[r.id], restP = s.ldRestore[r.id];
         if (r.suspended || cutP || restP) out += '<td class="small warn">' + (r.suspended ? (restP ? 'returns ' + E.turnInfo(restP).label : 'suspended') : (cutP.target === 0 ? 'suspends ' : '3/week from ') + E.turnInfo(cutP.effTurn).label) + '</td>';
-        else if (r.line === 'NEC') out += '<td title="Set by the service patterns below"><strong>' + x.rt + '</strong></td>';
+        else if (r.line === 'NEC' || isProd) out += '<td title="Set by the service patterns on the Corridors tab"><strong>' + x.rt + '</strong></td>';
         else out += '<td><input type="number" step="' + (r.rt < 1 ? '0.14' : '1') + '" min="0" max="40" data-rt="' + r.id + '" value="' + x.rt + '"></td>';
-        if (r.line === 'NEC') { out += '<td class="small muted">by segment</td>'; } else {
+        if (r.line === 'NEC' || isProd || inside) { out += '<td class="small muted" title="' + (inside ? 'This route runs only on shared corridors: its trains count against each segment\'s ceiling there (Corridors tab).' : '') + '">by segment</td>'; } else {
         var ck = E.capKey(r), grp = D.slotGroups[ck], neg = s.negotiations.filter(function (n) { return n.route === ck; })[0];
         var capTip = grp ? 'Shared with ' + grp.routes.filter(function (id) { return id !== r.id; }).map(function (id) { return routeById(id).name; }).join(' and ') + ': ' + E.fmtRt(E.capUsed(s, ck, lv)) + ' of ' + E.fmtRt(s.slotCap[ck]) + ' round trips in use. Move trips between them freely.' : '';
         if (neg) capTip += (capTip ? ' ' : '') + 'Talks under way, answer in ' + E.turnInfo(neg.resolveTurn).label + '.';
@@ -363,7 +367,9 @@
         }
         if (CB) eqSel += '<div class="small addcars" title="' + esc('How each train is driven back the other way. ' + Object.keys(CB).map(function (k) { return CB[k].name + ': ' + CB[k].describe; }).join(' ')) + '">cab: <select data-cab="' + r.id + '">' + Object.keys(CB).map(function (k) { return '<option value="' + k + '"' + ((x.cab || state.routes.filter(function (q) { return q.id === r.id; })[0].cab) === k ? ' selected' : '') + '>' + esc(CB[k].name) + '</option>'; }).join('') + '</select></div>';
         out += '<td>' + (fixedCars ? '<span class="muted">sets</span>' : r.line === 'LD' ? '<span class="muted" title="Set coaches and sleepers below">' + (x.coaches + x.sleepers + r.support) + '</span>' : '<input type="number" step="1" min="2" max="20" data-cars="' + r.id + '"' + (lock('inventory', 'cars:' + r.id) || carTip(PC, r, r.pools[0])) + ' value="' + x.cars + '">') + eqSel + '</td>';
-        out += '<td><select data-svc="' + r.id + '">' + [[-1, 'reduced'], [0, 'standard'], [1, 'enhanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((x.svc || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>';
+        var fT = E.foodType(r), FT = D.service.types[fT], fR = E.svcRange(r), fV = Math.max(fR[0], Math.min(fR[1], x.svc || 0)), fD = D.service.describe[fT] || {};
+        var fTip = 'Food service today: ' + FT.name.toLowerCase() + '. ' + Object.keys(FT.opts).sort(function (a, b) { return a - b; }).filter(function (k) { return fD[k]; }).map(function (k) { return (k === '1' && D.service.upLabel[r.id] || FT.opts[k]) + ': ' + fD[k]; }).join(' ') + (r.line === 'SS' ? ' The state pays for any change and its satisfaction reacts; riders react too.' : ' Congress and riders react.');
+        out += '<td><select data-svc="' + r.id + '" title="' + esc(fTip) + '">' + Object.keys(FT.opts).map(Number).sort(function (a, b) { return a - b; }).map(function (v) { return '<option value="' + v + '"' + (fV === v ? ' selected' : '') + '>' + esc(v === 1 && D.service.upLabel[r.id] || FT.opts[v]) + '</option>'; }).join('') + '</select></td>';
         out += '<td><input type="number" step="1" min="-20" max="30" data-rfare="' + r.id + '"' + lock('yield', 'fare:' + r.id) + ' value="' + (x.fare || 0) + '"></td>';
         var f = fc[r.id];
         if (f) {
@@ -540,9 +546,22 @@
       out += '<td>' + (m.done ? '<span class="good">complete</span>' : '<select data-mega="' + m.id + '">' + ['fund', 'slow', 'defer'].map(function (o) { return '<option' + (lv.megaPace[m.id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>') + '</td></tr>';
     });
     out += '</table>' + '<p class="cite">Project budgets and spend to date are rough estimates for now. Underfunding a project adds 2% of its remaining cost each quarter. The Hudson Tunnel Project finishes on its partners\' schedule rather than when Amtrak\'s share is spent; its progress bar shows time to the second opening. A finished project raises the NEC ceiling on Acela and Northeast Regional round trips by the amount shown.</p></div>';
+    out += trackCapacityPanel(s);
     out += upgradePanel(s);
     return out;
   };
+  // capacity deals and corridor capacity projects (initiatives, queued here rather than on the Initiatives tab)
+  function trackCapacityPanel(s) {
+    var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
+    var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
+    var keys = Object.keys(RW.initiatives).filter(function (k) { return RW.initiatives[k].group === 'Track capacity'; }), done = [];
+    var cards = initCards(keys, slots, pcLeft, done);
+    var talks = s.negotiations.map(function (n) { return 'Capacity talks for the ' + E.capName(s, n.route) + ' (+' + E.fmtRt(n.add) + ' round trips, about ' + pct(n.chance) + ' chance), answer after ' + E.turnInfo(n.resolveTurn).label; });
+    var out = '<h2 id="trackcap">Track capacity</h2><p class="muted">Ask track owners for more trains than a route or corridor segment allows today, or build a project that raises a segment\'s physical limit. These use the same initiative slots and political capital as the Initiatives tab: ' + slots + ' slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    if (talks.length) out += '<ul class="notes">' + talks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    if (cards) out += '<div class="grid">' + cards + '</div>';
+    return out + doneSection(done, 'doneT');
+  }
   // corridor upgrades: pick a route, then queue sidings, an additional main track, 110 mph or electrification
   var upgSel = {};
   function upgType(k) { return 'upg' + k.charAt(0).toUpperCase() + k.slice(1); }
@@ -551,6 +570,8 @@
     var slots = RW.data.params.initiativeSlots - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; });
     var cand = s.routes.filter(function (r) { return r.active && !r.suspended && r.line !== 'NEC'; }).sort(function (a, b) { return a.line === b.line ? a.name.localeCompare(b.name) : a.line === 'SS' ? -1 : 1; });
+    // segments of the shared corridors outside the NEC are upgraded once for every train that uses them
+    E.CORR().forEach(function (C) { if (C.key !== 'nec') C.segments.forEach(function (g) { var t = E.upgTarget(s, g.id); if (t) cand.push(t); }); });
     if (!cand.length) return '';
     // every route at a glance: what is done, under way, refused or still open to start
     var ustat = function (q, k) {
@@ -567,10 +588,10 @@
     var r = cand.filter(function (q) { return q.id === upgSel.route; })[0] || shown[0] || cand[0];
     var glance = '<details class="newgroup" data-keep="upgGlance"' + (keepOpen.upgGlance ? ' open' : '') + '><summary>All routes at a glance</summary><p class="small"><label><input type="checkbox" data-upgleft="1"' + (onlyLeft ? ' checked' : '') + '> Show only routes with upgrades still to do</label> (' + cand.filter(function (q) { return leftOf(q) > 0; }).length + ' of ' + cand.length + ')</p>';
     glance += '<table class="text"><tr><th style="text-align:left">Route</th>' + Object.keys(X.kinds).map(function (k) { return '<th>' + esc(X.kinds[k].name) + '</th>'; }).join('') + '</tr>' + shown.map(function (q) {
-      return '<tr><td style="text-align:left"><a href="#" data-upgpick="' + q.id + '">' + esc(q.name) + '</a>' + (q.line === 'LD' ? ' <span class="small muted">long-distance</span>' : '') + '</td>' + Object.keys(X.kinds).map(function (k) { var u = ustat(q, k); return '<td class="small ' + u[2] + '">' + u[1] + '</td>'; }).join('') + '</tr>';
+      return '<tr><td style="text-align:left"><a href="#" data-upgpick="' + q.id + '">' + esc(q.name) + '</a>' + (q.seg ? ' <span class="small muted">corridor segment</span>' : q.line === 'LD' ? ' <span class="small muted">long-distance</span>' : '') + '</td>' + Object.keys(X.kinds).map(function (k) { var u = ustat(q, k); return '<td class="small ' + u[2] + '">' + u[1] + '</td>'; }).join('') + '</tr>';
     }).join('') + '</table></details>';
-    var out = '<h2>Corridor upgrades</h2><p class="muted">Pay for better track on a state or long-distance route. Each upgrade costs money and political capital, takes several quarters to build and needs the agreement of any freight railroad that owns much of the line; paying for its track makes that railroad friendlier. States pay part of the cost on their own routes, more when relations are good. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
-    out += '<div class="card">' + glance + '<p>Route: <select data-upgsel="route">' + cand.map(function (q) { return '<option value="' + q.id + '"' + (q === r ? ' selected' : '') + '>' + esc(q.name) + (q.line === 'LD' ? ' (long-distance)' : '') + (leftOf(q) ? '' : ', nothing left to start') + '</option>'; }).join('') + '</select> <span class="small muted">' + r.miles + ' miles; ' + esc(E.upgOwners(r).length ? 'needs ' + E.upgOwners(r).join(' and ') + ' to agree (' + pct(E.upgChance(s, r)) + ' chance, answer in ' + E.upgLag(r) + ' quarter' + (E.upgLag(r) > 1 ? 's' : '') + ')' : 'no freight owner needs to agree') + '</span></p>';
+    var out = '<h2>Corridor upgrades</h2><p class="muted">Pay for better track on a state or long-distance route, or on a segment of a shared corridor such as the Hudson Line, where one upgrade helps every train that uses it (in proportion to the miles each runs there; wire helps a train only once its whole run is wired). This list now also covers what used to be the separate 110 mph pilot initiative: its stretches are the 110 mph upgrade on the Hartford Line, Hiawatha, Cascades and Capitol Corridor routes, on the Empire Corridor\'s Poughkeepsie–Albany and Albany–Schenectady segments and on Washington–Alexandria and Alexandria–Richmond, where it now speeds every train on the segment rather than one route. A pilot already built in an older game keeps its speed-up; the larger of the two counts. Each upgrade costs money and political capital, takes several quarters to build and needs the agreement of any freight railroad that owns much of the line; paying for its track makes that railroad friendlier. States pay part of the cost on their own routes, more when relations are good. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    out += '<div class="card">' + glance + '<p>Route: <select data-upgsel="route">' + cand.map(function (q) { return '<option value="' + q.id + '"' + (q === r ? ' selected' : '') + '>' + esc(q.name) + (q.seg ? ' (corridor segment)' : q.line === 'LD' ? ' (long-distance)' : '') + (leftOf(q) ? '' : ', nothing left to start') + '</option>'; }).join('') + '</select> <span class="small muted">' + (r.seg ? r.miles + ' miles, used by every train on the segment; ' : Math.round(E.upgMiles(s, r)) < Math.round(r.miles) ? Math.round(E.upgMiles(s, r)) + ' miles off the shared corridors (' + r.miles + ' in all); ' : r.miles + ' miles; ') + esc(E.upgOwners(r).length ? 'needs ' + E.upgOwnerNames(r).join(' and ') + ' to agree (' + pct(E.upgChance(s, r)) + ' chance, answer in ' + E.upgLag(r) + ' quarter' + (E.upgLag(r) > 1 ? 's' : '') + ')' : 'no freight owner needs to agree') + '</span>' + (r.upgNote ? '<br><span class="small muted">' + esc(r.upgNote) + '.</span>' : '') + '</p>';
     var st = E.upgStateShare(s, r);
     out += '<table><tr><th style="text-align:left">Upgrade</th><th>Cost</th><th>Amtrak pays</th><th>Build</th><th style="text-align:left">When done</th><th></th></tr>';
     Object.keys(X.kinds).forEach(function (k) {
@@ -586,11 +607,11 @@
       var act = qi >= 0 ? 'Queued <button class="ghost small" data-unqueue="' + qi + '">Remove</button>' : b ? '<span class="small muted">' + esc(b) + '</span>' : '<button data-upgq="' + t + '" data-upgr="' + r.id + '"' + (slots < 1 || pcLeft < K.pc ? ' disabled' : '') + '>Start (' + K.pc + ' PC)</button>';
       out += '<tr><td style="text-align:left" title="' + esc(K.describe) + '">' + esc(K.name) + '</td><td>' + M(c) + (E.upgShared(s, r, k) && !E.upgDone(s, r.id, k) ? '<br><span class="small muted">' + esc(E.upgShared(s, r, k).name) + ' wire already paid for</span>' : '') + '</td><td>' + M(c * (1 - st)) + '</td><td>' + K.buildQ + ' quarters</td><td class="small" style="text-align:left">' + esc(fx.join('; ')) + '</td><td>' + act + '</td></tr>';
     });
-    out += '</table><p class="small muted">' + (st > 0 ? r.sponsor + ' would pay ' + pct(st) + '. ' : r.line === 'LD' ? 'Long-distance upgrades are Amtrak\'s to pay for. ' : '') + 'Amtrak\'s share comes out of capital money in equal parts while the work goes on. Electrification is possible only on corridors next to existing wire or with a state electrification study: ' + X.electrifiable.map(function (id) { var q = state.routes.filter(function (z) { return z.id === id; })[0]; return q ? q.name : id; }).join(', ') + '.</p>';
+    out += '</table><p class="small muted">' + (st > 0 ? r.sponsor + ' would pay ' + pct(st) + '. ' : r.line === 'LD' ? 'Long-distance upgrades are Amtrak\'s to pay for. ' : '') + 'Amtrak\'s share comes out of capital money in equal parts while the work goes on. Electrification is possible only on corridors next to existing wire or with a state electrification study: ' + X.electrifiable.map(function (id) { var q = state.routes.filter(function (z) { return z.id === id; })[0]; return q ? q.name : id; }).concat(cand.filter(function (q) { return q.seg && q.elec; }).map(function (q) { return q.name; })).join(', ') + '.</p>';
     var mine = Object.keys(s.upgrades || {}).map(function (k) { return s.upgrades[k]; }).concat((s.upgPending || []).map(function (a) { return { route: a.route, kind: a.kind, pending: a }; }));
     if (mine.length) {
       out += '<h3>Upgrades so far</h3><table><tr><th style="text-align:left">Route</th><th style="text-align:left">Upgrade</th><th>Status</th><th>Cost</th></tr>' + mine.map(function (u) {
-        var q = s.routes.filter(function (z) { return z.id === u.route; })[0];
+        var q = E.upgTarget(s, u.route);
         var stt = u.pending ? 'waiting for the owner, ' + E.turnInfo(u.pending.resolveTurn).label : u.done ? '<span class="good">done</span>' : 'building, done ' + E.turnInfo(u.buildEnd).label;
         return '<tr><td style="text-align:left">' + esc(q ? q.name : u.route) + '</td><td style="text-align:left">' + esc(X.kinds[u.kind].name) + '</td><td>' + stt + '</td><td>' + (u.total ? M(u.total) + (u.statePay ? ' <span class="small muted">(state ' + M(u.statePay) + ')</span>' : '') : '') + '</td></tr>';
       }).join('') + '</table>';
@@ -667,7 +688,7 @@
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {}, doneI = [];
     Object.keys(RW.initiatives).forEach(function (k) { var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
-    ['Track capacity', 'Financing', 'Network', 'Leadership', 'Hosts and partners', 'Partnerships', 'Advertising', 'Sales', 'Technology', 'Stations'].forEach(function (g) {
+    ['Financing', 'Network', 'Leadership', 'Hosts and partners', 'Partnerships', 'Advertising', 'Sales', 'Technology', 'Stations'].forEach(function (g) {
       if (!groups[g]) return;
       var cards = initCards(groups[g], slots, pcLeft, doneI);
       if (cards) out += '<h3>' + g + '</h3><div class="grid">' + cards + '</div>';
@@ -675,64 +696,77 @@
     out += doneSection(doneI, 'doneI');
     out += '<p class="small">Equipment orders, stopgap cars, life extensions and dome cars are on the Equipment management tab. <button class="ghost small" data-goto="equipment">Open it</button></p>';
     out += '<p class="small">New-route projects (service plans, host deals and funding bids) are queued from the New routes tab. <button class="ghost small" data-goto="newroutes">Open it</button></p>';
-    out += '<p class="small">Corridor upgrades (sidings, additional main track, 110 mph and electrification) are queued from the Infrastructure and capital tab. <button class="ghost small" data-goto="capital">Open it</button></p>';
+    out += '<p class="small">Track capacity deals, corridor capacity projects and corridor upgrades (sidings, additional main track, 110 mph and electrification) are queued from the Infrastructure and capital tab. <button class="ghost small" data-goto="capital">Open it</button></p>';
     out += '<p class="muted small">Marketing costs and effects are game estimates; each card says how its effect builds and fades. Running a program again while it is still working tops it back up to full strength; runs never add up to more than one full-strength program.</p>';
     return out;
   };
 
 
-  // ---------- NEC timetable ----------
-  function necBar(u, cap) {
-    var kinds = [['acela', 'Acela'], ['ner', 'Regional'], ['state', 'State branch'], ['ld', 'Long-distance']], w = Math.max(cap, u.total);
-    return '<div class="necbar" title="' + kinds.map(function (k) { return k[1] + ' ' + E.fmtRt(u[k[0]]); }).join(', ') + '">' + kinds.map(function (k) { return u[k[0]] > 0 ? '<i class="nk-' + k[0] + '" style="width:' + (100 * u[k[0]] / w).toFixed(1) + '%"></i>' : ''; }).join('') + (cap < w ? '' : '<b style="left:' + (100 * cap / w).toFixed(1) + '%"></b>') + '</div>';
+  // ---------- corridor timetables (the NEC, the Empire Corridor and others) ----------
+  var corrSel = 'nec';
+  function corrBar(C, u, cap) {
+    var kinds = C.products.map(function (p) { return [p, (C.prodNames || {})[p] || routeById(p).name, (C.prodCls || {})[p] || p]; }).concat([['state', 'State branch', 'state'], ['ld', 'Long-distance', 'ld']]), w = Math.max(cap, u.total);
+    return '<div class="necbar" title="' + kinds.map(function (k) { return k[1] + ' ' + E.fmtRt(u[k[0]]); }).join(', ') + '">' + kinds.map(function (k) { return u[k[0]] > 0 ? '<i class="nk-' + k[2] + '" style="width:' + (100 * u[k[0]] / w).toFixed(1) + '%"></i>' : ''; }).join('') + (cap < w ? '' : '<b style="left:' + (100 * cap / w).toFixed(1) + '%"></b>') + '</div>';
   }
   VIEWS.nec = function () {
-    var s = state, out = assistPanel(), N = D.nec;
+    var s = state, out = assistPanel();
+    var C = E.corrOf(corrSel) || D.nec, isN = C.key === 'nec', K = C.key;
     E.necLevers(s, lv);
-    var fc = E.forecast(s, lv), u = E.necUse(s, lv);
-    // the forecast at last quarter's NEC timetable, to show what each change does
-    var lvB = E.clone(lv); lvB.nec = E.clone(s.necEnds || lv.nec); E.necLevers(s, lvB);
-    var fcB = E.forecast(s, lvB), changed = JSON.stringify(lvB.nec) !== JSON.stringify(lv.nec);
+    var X = E.cLv(lv, C), fc = E.forecast(s, lv), u = E.necUse(s, lv, C);
+    // the forecast at last quarter's timetable for this corridor, to show what each change does
+    var lvB = E.clone(lv), ends = E.cEnds(s, C) || X;
+    if (isN) lvB.nec = E.clone(ends); else lvB.corr[K] = E.clone(ends);
+    E.necLevers(s, lvB);
+    var fcB = E.forecast(s, lvB), changed = JSON.stringify(E.cLv(lvB, C)) !== JSON.stringify(X);
     function dR(id) { var a = fc[id], b = fcB[id]; if (!a || !b) return ''; var d = a.riders - b.riders; return Math.abs(d) < 500 ? '' : ' <span class="small ' + (d > 0 ? 'good' : 'bad') + '">' + (d > 0 ? '+' : '−') + riders(Math.abs(d)) + '</span>'; }
-    var necIds = ['acela', 'ner'].concat(N.branches.map(function (b) { return b.route; }));
-    var dTot = E.sum(necIds, function (id) { return fc[id] && fcB[id] ? fc[id].riders - fcB[id].riders : 0; });
-    out += '<h2>NEC timetable</h2><p class="muted">The Northeast Corridor runs as four segments, each with its own ceiling: the trains a day its owners have agreed to. Acela and the Northeast Regional are set by service pattern, so every train stays whole end to end; for the state and long-distance trains that use the corridor, you choose how many of each route\'s trains end at each point. Each segment counts every train that runs on it. Riders follow city pairs: a train that stops short loses the trips it no longer serves, and about a third of riders on a train cut back ride the Regional instead. Branch and long-distance trains count half toward Regional markets.</p>';
-    out += '<div class="necreset card small">' + (changed ? 'You have changed the NEC timetable this quarter: riders on the trains it covers ' + (dTot >= 0 ? 'up ' : 'down ') + riders(Math.abs(dTot)) + ' next quarter against last quarter\'s timetable (green and red figures below). <button class="ghost small" data-necreset="1">Reset to last quarter\'s NEC timetable</button>' : 'This is last quarter\'s NEC timetable. Change anything below and the forecast shows the gain or loss in riders against it, with a button to put it back.') + '</div>';
-    out += '<div class="card"><table><tr><th style="text-align:left">Segment</th><th>In use</th><th>Ceiling</th><th style="text-align:left;width:45%">Acela · Regional · state · long-distance</th><th></th></tr>';
-    N.segments.forEach(function (g) {
+    var ids = C.products.concat(C.branches.map(function (b) { return b.route; }));
+    var dTot = E.sum(ids, function (id) { return fc[id] && fcB[id] ? fc[id].riders - fcB[id].riders : 0; });
+    out += '<h2>Corridor timetables</h2><p class="corrpick">' + E.CORR().map(function (c) { return '<button class="' + (c.key === K ? 'primary' : 'ghost') + ' small" data-corr="' + c.key + '">' + esc(c.name) + '</button>'; }).join(' ') + '</p>';
+    out += '<h3>' + esc(C.name) + '</h3><p class="muted">' + C.intro + '</p>';
+    var tt = C.ttName;
+    out += '<div class="necreset card small">' + (changed ? 'You have changed the ' + tt + ' this quarter: riders on the trains it covers ' + (dTot >= 0 ? 'up ' : 'down ') + riders(Math.abs(dTot)) + ' next quarter against last quarter\'s timetable (green and red figures below). <button class="ghost small" data-necreset="' + K + '">Reset to last quarter\'s ' + tt + '</button>' : 'This is last quarter\'s ' + tt + '. Change anything below and the forecast shows the gain or loss in riders against it, with a button to put it back.') + '</div>';
+    var kindHead = C.products.map(function (p) { return (C.prodNames || {})[p] || routeById(p).name; }).concat(['state', 'long-distance']).join(' · ');
+    out += '<div class="card"><table><tr><th style="text-align:left">Segment</th><th>In use</th><th>Ceiling</th><th>Limit</th><th style="text-align:left;width:40%">' + esc(kindHead) + '</th><th></th></tr>';
+    C.segments.forEach(function (g) {
       var x = u[g.id], cap = s.slotCap[g.id], neg = s.negotiations.filter(function (n) { return n.route === g.id; })[0];
-      out += '<tr><td style="text-align:left">' + esc(g.name) + ' <span class="small muted">' + (g.owner === 'COMM' ? 'Metro-North and Connecticut' : 'Amtrak') + '</span></td><td class="' + (x.total > cap + 1e-6 ? 'bad' : x.total > cap - 1 ? 'warn' : '') + '">' + E.fmtRt(x.total) + '</td><td>' + E.fmtRt(cap) + (neg ? ' <span class="small muted">talks, answer ' + E.turnInfo(neg.resolveTurn).label + '</span>' : '') + '</td><td style="text-align:left">' + necBar(x, cap) + '</td><td><button class="ghost small" data-capseg="' + g.id + '">More capacity</button></td></tr>';
+      if (cap === undefined) { out += '<tr><td style="text-align:left">' + esc(g.name) + '</td><td colspan="5" class="small muted" style="text-align:left">' + esc(g.notYet || 'Not open yet.') + '</td></tr>'; return; }
+      var lim = E.necLimit(s, g.id);
+      out += '<tr><td style="text-align:left">' + esc(g.name) + ' <span class="small muted">' + esc(g.ownerName || (g.owner === 'COMM' ? 'Metro-North and Connecticut' : 'Amtrak')) + '</span></td><td class="' + (x.total > cap + 1e-6 ? 'bad' : x.total > cap - 1 ? 'warn' : '') + '">' + E.fmtRt(x.total) + '</td><td>' + E.fmtRt(cap) + (neg ? ' <span class="small muted">talks, answer ' + E.turnInfo(neg.resolveTurn).label + '</span>' : '') + '</td><td>' + (isFinite(lim) ? E.fmtRt(lim) : '') + '</td><td style="text-align:left">' + corrBar(C, x, cap) + '</td><td><button class="ghost small" data-capseg="' + g.id + '">More capacity</button></td></tr>';
     });
-    out += '</table><p class="small"><span class="nkey nk-acela"></span> Acela <span class="nkey nk-ner"></span> Regional <span class="nkey nk-state"></span> state branch <span class="nkey nk-ld"></span> long-distance. Portal North and Sawtooth raise Philadelphia–New York, the East River Tunnel raises New York–New Haven, the Connecticut River Bridge raises New Haven–Boston, and the Susquehanna Bridge and Frederick Douglass Tunnel raise Washington–Philadelphia.</p></div>';
+    out += '</table><p class="small">' + C.products.map(function (p) { return '<span class="nkey nk-' + ((C.prodCls || {})[p] || p) + '"></span> ' + esc((C.prodNames || {})[p] || routeById(p).name); }).join(' ') + ' <span class="nkey nk-state"></span> state branch <span class="nkey nk-ld"></span> long-distance. ' + C.segNote + '</p></div>';
     // patterns
-    out += '<h3>Acela and Northeast Regional service patterns</h3><div class="grid">';
-    [['acela', 'Acela'], ['ner', 'Northeast Regional']].forEach(function (p) {
-      var tot = 0;
-      out += '<div class="card"><h3>' + p[1] + '</h3><table><tr><th style="text-align:left">Pattern</th><th>Miles</th><th>Round trips</th></tr>';
-      N.patterns[p[0]].forEach(function (pt) { var v = lv.nec[p[0]][pt.id] || 0; tot += v; out += '<tr><td style="text-align:left">' + esc(pt.name) + '</td><td>' + E.patMiles(pt) + '</td><td><input type="number" min="0" max="40" step="1" data-necpat="' + p[0] + ':' + pt.id + '" value="' + v + '"></td></tr>'; });
-      var r = routeById(p[0]), f = fc[p[0]];
-      out += '<tr><td style="text-align:left"><strong>Total</strong></td><td>' + Math.round(E.necAvg(lv.nec, p[0])) + ' avg</td><td><strong>' + tot + '</strong></td></tr></table>';
-      if (f) out += '<p class="small">Forecast: ' + riders(f.riders) + ' riders next quarter' + dR(p[0]) + '.</p>';
+    if (C.products.length) {
+      var pn = C.products.map(function (p) { return (C.prodNames || {})[p] || routeById(p).name; }).join(' and ');
+      out += '<h3>' + esc(/Service$/.test(pn) ? pn + ' patterns' : pn + ' service patterns') + '</h3><div class="grid">';
+      C.products.forEach(function (p) {
+        var tot = 0, r = routeById(p), f = fc[p];
+        out += '<div class="card"><h3>' + esc((C.prodLong || {})[p] || r.name) + '</h3><table><tr><th style="text-align:left">Pattern</th><th>Miles</th><th>Round trips</th></tr>';
+        C.patterns[p].forEach(function (pt) { var v = X[p][pt.id] || 0; tot += v; out += '<tr><td style="text-align:left">' + esc(pt.name) + '</td><td>' + E.patMiles(pt, C) + '</td><td><input type="number" min="0" max="40" step="1" data-necpat="' + K + ':' + p + ':' + pt.id + '" value="' + v + '"></td></tr>'; });
+        out += '<tr><td style="text-align:left"><strong>Total</strong></td><td>' + Math.round(E.necAvg(X, p, C)) + ' avg</td><td><strong>' + tot + '</strong></td></tr></table>';
+        if (f) out += '<p class="small">Forecast: ' + riders(f.riders) + ' riders next quarter' + dR(p) + '.</p>';
+        out += '</div>';
+      });
       out += '</div>';
-    });
-    out += '</div>';
-    out += '<h3>Fares, cars and service</h3>' + timetableTable(s, ['NEC'], fc);
+      out += '<h3>Fares, cars and service</h3>' + (isN ? timetableTable(s, ['NEC'], fc) : timetableTable(s, ['SS', 'LD'], fc, C.products));
+    }
     // branch trains
-    out += '<h3>State and long-distance trains on the corridor</h3><div class="card"><table><tr><th style="text-align:left">Route</th><th style="text-align:left">Trains ending at each point (* today\'s end)</th><th style="text-align:left">Uses</th><th>Forecast riders</th></tr>';
-    N.branches.forEach(function (b) {
+    out += '<h3>State and long-distance trains on the corridor</h3><div class="card"><table><tr><th style="text-align:left">Route</th><th style="text-align:left">' + (C.products.length || K === 'nec' ? 'Trains at each end' : 'Trains by each path') + ' (* today\'s)</th><th style="text-align:left">Uses</th><th>Forecast riders</th></tr>';
+    C.branches.forEach(function (b) {
       var r = routeById(b.route); if (!r || !(r.active || (s.restoreAt !== null && r.restorable))) return;
       var x = lv.routes[b.route], rt = +x.rt, ctl;
       if (r.suspended || !(rt > 0)) ctl = '<span class="muted small">not running</span>';
       else {
-        var nT = E.branchTrains(b, rt), al = lv.nec.alloc[b.route] || {};
-        ctl = Object.keys(b.opts).map(function (k) { return '<label class="necend">' + esc(b.opts[k].name) + (k === b.def ? '<span class="muted">*</span>' : '') + ' <input type="number" min="0" max="' + nT + '" step="1" data-necalloc="' + b.route + ':' + k + '" value="' + (al[k] || 0) + '"' + (nT <= 1 && Object.keys(b.opts).length > 1 ? '' : '') + '></label>'; }).join(' ') +
+        var nT = E.branchTrains(b, rt), al = X.alloc[b.route] || {};
+        var openN = Object.keys(b.opts).filter(function (k) { return E.optOpen(s, b, k); }).length;
+        ctl = Object.keys(b.opts).map(function (k) { var shut = !E.optOpen(s, b, k) && !(al[k] > 0); return '<label class="necend"' + (shut ? ' title="' + esc(C.segments.filter(function (g) { return g.id === b.opts[k].needs; }).map(function (g) { return g.notYet || 'Not open yet.'; })[0] || 'Not open yet.') + '"' : '') + '>' + esc(b.opts[k].name) + (k === b.def ? '<span class="muted">*</span>' : '') + (shut ? ' <span class="small muted">(not open)</span>' : '') + ' <input type="number" min="0" max="' + nT + '" step="1" data-necalloc="' + K + ':' + b.route + ':' + k + '" value="' + (al[k] || 0) + '"' + (shut || openN < 2 ? ' disabled' : '') + '></label>'; }).join(' ') +
           ' <span class="small muted">' + nT + ' train' + (nT === 1 ? '' : 's') + (b.trains ? ' (the Carolinian)' : '') + (b.endWord ? ', ' + b.endWord : '') + '</span>';
       }
-      var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var sp = b.opts[a.opt].span; if (sp[0] !== sp[1]) segs.push(E.fmtRt(a.n) + ' × ' + N.nodeNames[sp[0]] + '–' + N.nodeNames[sp[1]]); });
+      var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var o = b.opts[a.opt]; if (E.oOn(o)) segs.push(E.fmtRt(a.n) + ' × ' + (o.path ? o.path.map(function (n) { return C.nodeNames[n]; }).join('–') : C.nodeNames[o.span[0]] + '–' + C.nodeNames[o.span[1]])); });
+      var rn = E.restTrains(s, lv, b); if (rn > 0) segs.push(E.fmtRt(rn) + ' other × ' + b.rest.path.map(function (n) { return C.nodeNames[n]; }).join('–'));
       var f = fc[b.route];
-      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no NEC slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
+      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no ' + esc(C.label) + ' slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
     });
-    out += '</table><p class="small muted">Cutting a state train back costs standing with its state (and the state pays for fewer miles); cutting a long-distance train back to Washington costs a little with authorizers. Extending north uses more slots and adds riders and cost. Round trips for these routes are set on the National timetable.</p><p class="cite">Segment ceilings, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
+    out += '</table><p class="small muted">' + C.branchNote + '</p><p class="cite">Segment ceilings, limits, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
     return out;
   };
 
@@ -889,7 +923,7 @@
     if (it.type === 'nrHost') return 'Host talks: ' + E.projectDef(it.project).name + (it.offer ? ' (offering ' + M(E.hostOfferCost(state, E.projectDef(it.project))) + ')' : '');
     if (it.type === 'nrFund') return 'Funding bid: ' + E.projectDef(it.project).name + (+it.share ? ' (Amtrak ' + pct(+it.share) + ')' : '');
     if (it.type === 'capacity') return 'Capacity talks: ' + E.capName(state, it.route) + ' +' + E.fmtRt(+it.add) + ' round trips';
-    if (/^upg/.test(it.type)) return x.name + ': ' + routeById(it.route).name;
+    if (/^upg/.test(it.type)) return x.name + ': ' + (E.upgTarget(state, it.route) || {}).name;
     if (it.type === 'ldCut') return D.ldCut.options[it.option].name + ': ' + routeById(it.route).name;
     if (it.type === 'ldRestore') return 'Restore the ' + routeById(it.route).name;
     if (it.type === 'bond') return 'Issue ' + M(+it.amount) + ' in bonds';
@@ -934,17 +968,17 @@
     if (k === 'capacity') {
       // one entry per ceiling: grouped routes appear once, as their group. NEC segments at their physical limit drop out.
       var keys = [];
-      D.nec.segments.forEach(function (g) { keys.push(g.id); });
-      s.routes.forEach(function (r) { if (!r.active || r.line === 'NEC') return; var ck = E.capKey(r); if (keys.indexOf(ck) < 0) keys.push(ck); });
-      var atLimit = D.nec.segments.filter(function (g) { return E.necRoom(s, g.id) < 1; });
+      var allSegs = []; E.CORR().forEach(function (C) { C.segments.forEach(function (g) { if (s.slotCap[g.id] !== undefined) { keys.push(g.id); allSegs.push(g); } }); });
+      s.routes.forEach(function (r) { if (!r.active || r.line === 'NEC' || E.isProduct(r.id) || E.isInside(r.id)) return; var ck = E.capKey(r); if (keys.indexOf(ck) < 0) keys.push(ck); });
+      var atLimit = allSegs.filter(function (g) { return E.necRoom(s, g.id) < 1; });
       var cand = keys.filter(function (ck) { return !s.negotiations.some(function (n) { return n.route === ck; }) && !(s.capRetry[ck] > s.turn) && !lv.initiatives.some(function (i) { return i.type === 'capacity' && i.route === ck; }) && !(E.necSeg(ck) && E.necRoom(s, ck) < 1); });
       // last quarter's figures for the routes behind each ceiling, to sort by
       var capStat = function (ck) {
-        var ids = E.necSeg(ck) ? ['acela', 'ner'] : D.slotGroups[ck] ? D.slotGroups[ck].routes : [ck], st = { riders: 0, cap: 0, away: 0, result: 0 };
+        var ids = E.necSeg(ck) ? E.segCorr(ck).products : D.slotGroups[ck] ? D.slotGroups[ck].routes : [ck], st = { riders: 0, cap: 0, away: 0, result: 0 };
         ids.forEach(function (id) { var rr = routeById(id), q = rr && rr.q; if (!q) return; st.riders += q.riders; st.cap += q.cap; st.away += Math.max(0, q.demand - q.riders); st.result += q.result; });
         st.load = st.cap > 0 ? st.riders / st.cap : 0; return st;
       };
-      var csort = capSel.sort || 'name', groupOf = function (ck) { if (E.necSeg(ck)) return 'NEC'; var rr = D.slotGroups[ck] ? routeById(D.slotGroups[ck].routes[0]) : routeById(ck); return rr && rr.line === 'LD' ? 'LD' : 'SS'; };
+      var csort = capSel.sort || 'name', groupOf = function (ck) { if (E.necSeg(ck)) return 'C:' + E.segCorr(ck).key; var rr = D.slotGroups[ck] ? routeById(D.slotGroups[ck].routes[0]) : routeById(ck); return rr && rr.line === 'LD' ? 'LD' : 'SS'; };
       var sorter = function (a, b) {
         if (csort === 'name') return E.capName(s, a).localeCompare(E.capName(s, b));
         var A = capStat(a), B = capStat(b);
@@ -953,7 +987,7 @@
         return A.result - B.result;   // biggest losses first
       };
       var sel = capSel.route && cand.indexOf(capSel.route) >= 0 ? capSel.route : null;
-      var grouped = [['NEC', 'Northeast Corridor'], ['SS', 'State-supported routes'], ['LD', 'Long-distance routes']].map(function (gp) { return [gp, cand.filter(function (ck) { return groupOf(ck) === gp[0]; }).sort(sorter)]; }).filter(function (x) { return x[1].length; });
+      var grouped = E.CORR().map(function (C) { return ['C:' + C.key, C.name]; }).concat([['SS', 'State-supported routes'], ['LD', 'Long-distance routes']]).map(function (gp) { return [gp, cand.filter(function (ck) { return groupOf(ck) === gp[0]; }).sort(sorter)]; }).filter(function (x) { return x[1].length; });
       if (!sel && grouped.length) sel = grouped[0][1][0];
       var r = sel ? E.capDealRoute(s, sel) : null, adds = sel && s.slotCap[sel] < 1 ? [[1 - s.slotCap[sel], 'to daily service']] : [[1, '+1 round trip'], [2, '+2 round trips'], [4, '+4 round trips']];
       if (sel && E.necSeg(sel)) adds = adds.filter(function (a) { return a[0] <= E.necRoom(s, sel); });
@@ -972,20 +1006,20 @@
       extra += '<select id="cap-route" data-capsel="route">' + grouped.map(function (x) { return '<optgroup label="' + x[0][1] + '">' + x[1].map(function (ck) { return '<option value="' + ck + '"' + (ck === sel ? ' selected' : '') + '>' + optTxt(ck) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select> ';
       extra += '<select id="cap-add" data-capsel="add">' + adds.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === add ? ' selected' : '') + '>' + a[1] + '</option>'; }).join('') + '</select> ';
       if (r) { var dl = E.capacityDeal(s, r, add); extra += '<p class="small">With ' + esc(dl.who.join(', ')) + ': about ' + pct(dl.chance) + ' chance, answer in ' + dl.lag + ' quarter' + (dl.lag > 1 ? 's' : '') + ', ' + M(dl.amtrakCost) + ' to Amtrak if signed' + (dl.stateShare ? ' (state pays ' + pct(dl.stateShare) + ')' : '') + '. Studies cost ' + M(D.capacity.studyCost) + ' either way; a refusal sours the owner and you must wait ' + D.capacity.retryWaitQ + ' quarters.</p>'; }
-      if (atLimit.length) extra += '<p class="small warn">At the physical limit, so no deal can add trains: ' + esc(atLimit.map(function (g) { return g.name + ' (' + E.fmtRt(E.necLimit(s, g.id)) + ')'; }).join(', ')) + '. An NEC capacity project raises the limit.</p>';
+      if (atLimit.length) extra += '<p class="small warn">At the physical limit, so no deal can add trains: ' + esc(atLimit.map(function (g) { return g.name + ' (' + E.fmtRt(E.necLimit(s, g.id)) + ')'; }).join(', ')) + '. A corridor capacity project raises the limit.</p>';
       if (!cand.length) blocked = 'No route is open for talks right now.';
       capSel.route = sel; capSel.add = add;
     }
     if (k === 'necProject') {
       s.necProjects = s.necProjects || {};
-      var NP = (D.nec.capProjects || []).filter(function (p) { return !s.necProjects[p.id] && !lv.initiatives.some(function (i) { return i.type === 'necProject' && i.project === p.id; }); });
+      var NP = E.allProjects().filter(function (p) { return !s.necProjects[p.id] && !lv.initiatives.some(function (i) { return i.type === 'necProject' && i.project === p.id; }); });
       var npOk = NP.filter(function (p) { return !E.necProjectBlocked(s, p.id); });
-      if (!npOk.length) blocked = NP.length ? 'Each remaining project needs an earlier one finished: ' + NP.map(function (p) { return p.name + ' (' + E.necProjectBlocked(s, p.id).replace(/\.$/, '').toLowerCase() + ')'; }).join('; ') + '.' : 'Every NEC capacity project has been started.';
+      if (!npOk.length) blocked = NP.length ? 'Each remaining project needs an earlier one finished: ' + NP.map(function (p) { return p.name + ' (' + E.necProjectBlocked(s, p.id).replace(/\.$/, '').toLowerCase() + ')'; }).join('; ') + '.' : 'Every corridor capacity project has been started.';
       else {
-        extra = '<select id="np-id">' + npOk.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + ': +' + p.add + ' round trips ' + esc(E.necSeg(p.seg).short) + ', ' + M(p.cost * s.costIndex) + ' over ' + p.buildQ + ' quarters</option>'; }).join('') + '</select>';
+        extra = '<select id="np-id">' + npOk.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + (p.add ? ': +' + p.add + ' round trips ' + esc(E.segCorr(p.seg).label + ' ' + E.necSeg(p.seg).short) : ': ' + esc(p.effect || '')) + ', ' + M(p.cost * s.costIndex) + ' over ' + p.buildQ + ' quarters</option>'; }).join('') + '</select>';
         extra += '<ul class="small">' + npOk.map(function (p) { return '<li><strong>' + esc(p.name) + '.</strong> ' + esc(p.describe) + '</li>'; }).join('') + '</ul>';
       }
-      var going = (D.nec.capProjects || []).filter(function (p) { return s.necProjects[p.id] && !s.necProjects[p.id].done; });
+      var going = E.allProjects().filter(function (p) { return s.necProjects[p.id] && !s.necProjects[p.id].done; });
       if (going.length) extra += '<p class="small">Under way: ' + esc(going.map(function (p) { return p.name + ' (done ' + E.turnInfo(s.necProjects[p.id].end).label + ')'; }).join('; ')) + '.</p>';
     }
     if (k === 'ldCut') {
@@ -1466,10 +1500,11 @@
     main.querySelectorAll('[data-ordmix]').forEach(function (el) { el.addEventListener('change', function () { var k = ordSel.kind, X0 = D.orders[k] && D.orders[k].mix; if (!X0) return; ordSel.mix = ordSel.mix || {}; ordSel.mix[k] = ordSel.mix[k] || {}; ordSel.mix[k][el.dataset.ordmix] = E.clamp(Math.round(num(el) / X0.step) * X0.step, 0, X0.total); render(); }); });
     main.querySelectorAll('[data-oxmix]').forEach(function (el) { el.addEventListener('change', function () { var k = ordSel.xkind, X0 = D.orders[k] && D.orders[k].mix; if (!X0) return; ordSel.xmix = ordSel.xmix || {}; ordSel.xmix[k] = ordSel.xmix[k] || {}; ordSel.xmix[k][el.dataset.oxmix] = E.clamp(Math.round(num(el) / X0.step) * X0.step, 0, X0.total); render(); }); });
     main.querySelectorAll('[data-ordsel]').forEach(function (el) { el.addEventListener('change', function () { if (el.dataset.ordsel === 'kind') { ordSel.kind = el.value; ordSel.n = 1; } else if (el.dataset.ordsel === 'xkind') { ordSel.xkind = el.value; ordSel.xn = 1; } else if (el.dataset.ordsel === 'xn') ordSel.xn = +el.value; else ordSel.n = +el.value; render(); }); });
-    main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); lv.nec[k[0]][k[1]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
-    main.querySelectorAll('[data-necreset]').forEach(function (el) { el.addEventListener('click', function () { lv.nec = E.clone(state.necEnds); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
-    main.querySelectorAll('[data-necalloc]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necalloc.split(':'); E.setAlloc(state, lv, k[0], k[1], num(el)); save(); render(); }); });
-    main.querySelectorAll('[data-capseg]').forEach(function (el) { el.addEventListener('click', function () { capSel.route = el.dataset.capseg; tab = 'initiatives'; render(); window.scrollTo(0, 0); }); });
+    main.querySelectorAll('[data-necpat]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necpat.split(':'); E.cLv(lv, E.corrOf(k[0]))[k[1]][k[2]] = E.clamp(Math.round(num(el)), 0, 40); E.necLevers(state, lv); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-necreset]').forEach(function (el) { el.addEventListener('click', function () { var C = E.corrOf(el.dataset.necreset), x = E.clone(E.cEnds(state, C)); if (C.key === 'nec') lv.nec = x; else lv.corr[C.key] = x; E.necLevers(state, lv); assistRun(true); save(); render(); }); });
+    main.querySelectorAll('[data-corr]').forEach(function (el) { el.addEventListener('click', function () { corrSel = el.dataset.corr; render(); }); });
+    main.querySelectorAll('[data-necalloc]').forEach(function (el) { el.addEventListener('change', function () { var k = el.dataset.necalloc.split(':'); E.setAlloc(state, lv, k[1], k[2], num(el), E.corrOf(k[0])); save(); render(); }); });
+    main.querySelectorAll('[data-capseg]').forEach(function (el) { el.addEventListener('click', function () { capSel.route = el.dataset.capseg; tab = 'capital'; render(); var h = document.getElementById('trackcap'); if (h) h.scrollIntoView(); else window.scrollTo(0, 0); }); });
     main.querySelectorAll('[data-retire]').forEach(function (el) { el.addEventListener('change', function () { lv.retire = lv.retire || {}; lv.retire[el.dataset.retire] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-keepold]').forEach(function (el) { el.addEventListener('change', function () { lv.keepOld = lv.keepOld || {}; lv.keepOld[el.dataset.keepold] = E.clamp(Math.round(num(el)), 0, +el.max || 0); save(); render(); }); });
     main.querySelectorAll('[data-upgsel]').forEach(function (el) { el.addEventListener('change', function () { upgSel.route = el.value; render(); }); });
@@ -1513,7 +1548,7 @@
     main.querySelectorAll('details.assistgrp').forEach(function (el) { el.addEventListener('toggle', function () { assistGroupOpen[el.dataset.agrp] = el.open; }); });
     main.querySelectorAll('details.assists').forEach(function (el) { el.addEventListener('toggle', function () { assistOpen = el.open; }); });
     bindContact('ct');
-    main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; render(); }); });
+    main.querySelectorAll('[data-goto]').forEach(function (el) { el.addEventListener('click', function () { tab = el.dataset.goto; if (el.dataset.gocorr) corrSel = el.dataset.gocorr; render(); }); });
     var ce = $('#btn-endless'); if (ce) ce.addEventListener('click', function () { state = E.continueEndless(state); lv = E.clone(state.levers); lv.initiatives = []; lv.mine = {}; assistRun(true); tab = 'briefing'; save(); render(); window.scrollTo(0, 0); });
     var rt = $('#btn-retire'); if (rt) rt.addEventListener('click', function () { if (!retireArmed) { retireArmed = true; render(); return; } retireArmed = false; state = E.retire(state); tab = 'briefing'; save(); render(); window.scrollTo(0, 0); });
     var rc = $('#btn-retire-no'); if (rc) rc.addEventListener('click', function () { retireArmed = false; render(); });

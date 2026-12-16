@@ -26,7 +26,7 @@ RW.data.specials = {
     {"id": "hbg", "name": "Harrisburg Transportation Center", "value": 8},
     {"id": "lnc", "name": "Lancaster Station", "value": 6}
   ]},
-  // Raise top speeds on part of a state corridor. The state pays half; the track owner must agree.
+  // Retired 110 mph pilots (now corridor upgrades): kept so pilots built in older games keep working.
   "hsr": {"pc": 3, "studyCost": 3, "buildQ": 6, "amtrakShare": 0.5, "retryQ": 4, "baseChance": 0.35, "relSlope": 0.006, "meters": {"states": 3, "usdot": 2}, "segments": [
     {"id": "hartford", "route": "hartford", "name": "Hartford Line, New Haven to Springfield, to 110 mph", "cost": 120, "speedup": 0.08, "chance": 0.9},
     {"id": "hudson", "route": "empire-south", "name": "Hudson Line, Poughkeepsie to Schenectady, to 110 mph", "cost": 150, "speedup": 0.07, "chance": 0.85},
@@ -77,16 +77,17 @@ RW.data.upgrades = {
                  "describe": "Another main track alongside the existing ones on the busiest 30% of the route: two more round trips, far fewer freight delays and a slightly faster trip."},
     "speed":    {"name": "Track and signals for 110 mph", "pc": 3, "perMile": 3, "share": 0.5, "buildQ": 8, "ssOnly": true,
                  "fx": {"rt": 0, "hostCut": 0, "time": 0.08, "otp": 0, "sat": 0, "cost": 0},
-                 "describe": "Higher top speeds on half the route, with positive train control and sealed crossings. Does not add to a 110 mph pilot on the same route; the larger speed-up counts."},
+                 "describe": "Higher top speeds on half the route, with positive train control and sealed crossings. In games begun before December 2026, it does not add to a 110 mph pilot already built on the same route; the larger speed-up counts."},
     "electrify":{"name": "Electrification", "pc": 4, "perMile": 8, "share": 1, "buildQ": 12, "elecOnly": true,
                  "fx": {"rt": 0, "hostCut": 0, "time": 0.04, "otp": 1, "sat": 0.02, "cost": 0.06},
                  "describe": "Overhead wire and substations along the whole route. Faster acceleration, cheaper running and quieter trains; Amtrak trains switch from diesel to electric locomotives."}
   },
   // stretches several routes share: once wire is up (or going up) for one of them, the others pay only for
   // their own miles. Washington–Richmond carries the Richmond, Newport News and Norfolk trains (est)
-  "shared": [{"name": "Washington–Richmond", "miles": 110, "kinds": ["electrify"], "routes": ["va-richmond", "va-newport-news", "va-norfolk"]}],
+  // (Washington–Richmond is now a segment of the Virginia and Carolina corridor, wired once for every train on it)
+  "shared": [],
   "sharedFloor": 0.1,
   // corridors next to existing wire, or whose states have studied electrification
-  "electrifiable": ["pennsylvanian", "empire-south", "hartford", "downeaster", "va-richmond", "va-newport-news", "va-norfolk", "va-roanoke", "cascades", "surfliner", "capitol-corridor", "gold-runner"],
+  "electrifiable": ["pennsylvanian", "hartford", "downeaster", "cascades", "surfliner", "capitol-corridor", "gold-runner"],
   "src": ["mwrri-costs", "caltrain-enr", "est", "Unit costs: the Midwest Regional Rail Initiative priced second main track at $1.1M to $1.7M a mile plus about $0.3M a mile for signals (2010 dollars); $5M a mile today allows for inflation, bridges and crossings. Caltrain's electrification cost $2.4B for 52 miles including new trains; $8M a route-mile is the wire and substations alone. Sidings, shares of route covered and all effects are game estimates."]
 };

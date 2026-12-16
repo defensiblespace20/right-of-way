@@ -470,16 +470,16 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // fields a new route's data carries beyond the route itself (kept in the data, so older saves pick them up)
   function routeExtra(r) { var pj = (D.newRoutes || []).filter(function (p) { return p.kind === 'new' && p.id === r.id; })[0]; return (pj && pj.route) || r; }
   function capKey(r) { return slotGroupOf(r) || r.id; }
-  function capName(s, key) { var g = necSeg(key); return g ? 'NEC ' + g.name : D.slotGroups[key] ? D.slotGroups[key].name : routeOf(s, key).name; }
+  function capName(s, key) { var g = necSeg(key); return g ? corrOf(g.corr).label + ' ' + g.name : D.slotGroups[key] ? D.slotGroups[key].name : routeOf(s, key).name; }
   function capDealRoute(s, key) {
     var g = necSeg(key);
-    if (g) return { id: g.id, name: 'NEC ' + g.name, line: 'NEC', hosts: g.hosts, miles: g.miles, rt: s.slotCap[g.id] || g.cap0 };
+    if (g) { var C = corrOf(g.corr); return { id: g.id, name: C.label + ' ' + g.name, line: C.dealLine || 'NEC', sponsor: C.sponsor, ownerName: isNec(C) ? null : g.ownerName, hosts: g.hosts, miles: g.miles, rt: s.slotCap[g.id] || g.cap0 }; }
     return routeOf(s, D.slotGroups[key] ? D.slotGroups[key].dealRoute : key);
   }
   function routeOf(s, id) { return s.routes.filter(function (x) { return x.id === id; })[0]; }
   // round trips scheduled against a ceiling (all routes in a group count)
   function capUsed(s, key, lv) {
-    if (necSeg(key)) return necUse(s, lv || s.levers)[key].total;
+    if (necSeg(key)) return necUse(s, lv || s.levers, segCorr(key))[key].total;
     var ids = D.slotGroups[key] ? D.slotGroups[key].routes : [key];
     return sum(ids, function (id) { var r = routeOf(s, id); return r && r.active ? +(lv ? lv.routes[id].rt : r.rt) : 0; });
   }
@@ -518,7 +518,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var x = C.owner[k], c = x.chance + C.meterSlope * (s.meters[x.meter] - 50);
       chance *= clamp(c, 0.05, 0.97); lag = Math.max(lag, x.lagQ);
       cost += add * x.costPerMile * r.hosts[k] * r.miles;
-      who.push(k === 'COMM' ? 'commuter and state track owners' : 'NEC commuter partners');
+      who.push(r.ownerName ? r.ownerName : k === 'COMM' ? 'commuter and state track owners' : 'NEC commuter partners');
     });
     chance = clamp(chance * (1 - C.extraTripPenalty * Math.max(0, Math.ceil(add) - 1)), 0.02, 0.97);
     var stateShare = r.line === 'SS' && s.meters.states >= 45 ? C.stateCofund : 0;
@@ -526,12 +526,44 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
 
-  // ---------- the NEC spine: four segments, service patterns and branch-train ends ----------
+  // ---------- corridors: the NEC spine and the other shared-track corridors ----------
+  // Each corridor (RW.data.corridors) has nodes, segments with ceilings and physical limits, optional pattern
+  // products (Acela and the Regional on the NEC, Empire Service on the Empire corridor) and branch routes whose
+  // trains use part of it. The NEC keeps its own lever and state fields (lv.nec, s.necEnds, s.necBase); the
+  // others keep theirs under lv.corr[key], s.corrEnds[key] and s.corrBase[key].
+  function CORR() {
+    var L = D.corridors || (D.nec ? (D.corridors = [D.nec]) : []);
+    if (!L.inited) {
+      L.forEach(function (C) {
+        C.key = C.key || 'nec'; C.products = C.products || []; C.patterns = C.patterns || {}; C.branches = C.branches || [];
+        C.segments.forEach(function (g) { g.corr = C.key; });
+        C.branches.forEach(function (b) { b.corr = C.key; });
+        (C.capProjects || []).forEach(function (p) { p.corr = C.key; });
+      });
+      Object.defineProperty(L, 'inited', { value: true, enumerable: false });
+    }
+    return L;
+  }
+  function corrOf(key) { return CORR().filter(function (C) { return C.key === (key || 'nec'); })[0]; }
+  function isNec(C) { return !C || C.key === 'nec'; }
+  function cLv(lv, C) { if (!lv) return null; if (isNec(C)) return lv.nec; return lv.corr ? lv.corr[C.key] : null; }
+  function cEnds(s, C) { return isNec(C) ? s.necEnds : (s.corrEnds || {})[C.key]; }
+  function setEnds(s, C, x) { if (isNec(C)) s.necEnds = x; else { s.corrEnds = s.corrEnds || {}; s.corrEnds[C.key] = x; } }
+  function cBase(s, C) { return isNec(C) ? s.necBase : (s.corrBase || {})[C.key]; }
+  function segCorr(id) { var g = necSeg(id); return g ? corrOf(g.corr) : null; }
+  function isProduct(id) { return CORR().some(function (C) { return C.products.indexOf(id) >= 0; }); }
+  function allProjects() { var o = []; CORR().forEach(function (C) { o = o.concat(C.capProjects || []); }); return o; }
+  // the corridors a route runs on as a branch: [{ C, b }]
+  function routeCorrs(id) { var o = []; CORR().forEach(function (C) { var b = branchDef(id, C); if (b) o.push({ C: C, b: b }); }); return o; }
+
   // what a segment's tracks, tunnels and stations can physically take: deals stop here; projects raise it
   function necLimit(s, id) {
     var g = necSeg(id); if (!g || !(g.limit > 0)) return Infinity;
-    var add = sum(s.megaprojects || [], function (m) { if (!m.done || D.nec.megaSeg[m.id] !== id) return 0; var d = D.megaprojects.filter(function (x) { return x.id === m.id; })[0] || m; return d.benefit.necSlots || 0; });
-    add += sum(D.nec.capProjects || [], function (p) { return p.seg === id && s.necProjects && s.necProjects[p.id] && s.necProjects[p.id].done ? p.add : 0; });
+    var C = corrOf(g.corr);
+    var add = sum(s.megaprojects || [], function (m) { if (!m.done || !C.megaSeg || C.megaSeg[m.id] !== id) return 0; var d = D.megaprojects.filter(function (x) { return x.id === m.id; })[0] || m; return d.benefit.necSlots || 0; });
+    add += sum(allProjects(), function (p) { return p.seg === id && s.necProjects && s.necProjects[p.id] && s.necProjects[p.id].done ? p.add : 0; });
+    if (D.upgrades && s.upgrades) add += sum(Object.keys(D.upgrades.kinds), function (k) { return upgDone(s, id, k) ? D.upgrades.kinds[k].fx.rt : 0; });
+    if (g.flagAdd) add += sum(Object.keys(g.flagAdd), function (f) { return s.flags && s.flags[f] ? g.flagAdd[f] : 0; });
     return g.limit + add;
   }
   // round trips a deal can still add on a segment (counting talks already open)
@@ -539,12 +571,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var open = sum(s.negotiations.filter(function (n) { return n.route === id; }), function (n) { return n.add; });
     return Math.max(0, necLimit(s, id) - (s.slotCap[id] || 0) - open);
   }
-  function necProjectDef(id) { return (D.nec.capProjects || []).filter(function (p) { return p.id === id; })[0]; }
+  function necProjectDef(id) { return allProjects().filter(function (p) { return p.id === id; })[0]; }
   // '' if the project can start now, otherwise why not
   function necProjectBlocked(s, id) {
     var p = necProjectDef(id); if (!p) return 'Unknown project.';
     if (s.necProjects && s.necProjects[id]) return s.necProjects[id].done ? 'Built.' : 'Under way.';
     if (p.needs) { var m = (s.megaprojects || []).filter(function (x) { return x.id === p.needs; })[0]; if (m && !m.done) return 'Needs the ' + m.name + ' first.'; }
+    if (p.needsSeg && s.slotCap[p.needsSeg] === undefined) return 'Needs its line open first.';
     return '';
   }
   function necProjectStep(s, R) {
@@ -554,46 +587,80 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (x.paidQ < p.buildQ) { chargeCapital(s, x.total / p.buildQ); x.paidQ++; }
       if (now >= x.end) {
         x.done = true;
-        if (s.slotCap[p.seg] !== undefined) s.slotCap[p.seg] += p.add;
-        R.notes.push(p.name + ' is complete. ' + necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day, and its limit rises to ' + fmtRt(necLimit(s, p.seg)) + '.');
+        if (p.add && s.slotCap[p.seg] !== undefined) s.slotCap[p.seg] += p.add;
+        R.notes.push(p.name + ' is complete. ' + (p.add ? necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day, and its limit rises to ' + fmtRt(necLimit(s, p.seg)) + '.' : (p.doneNote || '')));
       }
     });
   }
-  function necSeg(id) { return D.nec && D.nec.segments.filter(function (g) { return g.id === id; })[0]; }
-  function nIdx(n) { return D.nec.nodes.indexOf(n); }
-  function spanMiles(a, b) { return Math.abs(D.nec.mp[b] - D.nec.mp[a]); }
-  function spanSegIds(a, b) { var i = nIdx(a), j = nIdx(b), lo = Math.min(i, j), hi = Math.max(i, j); return D.nec.segments.slice(lo, hi).map(function (g) { return g.id; }); }
-  function covers(a, b, x, y) { var lo = Math.min(nIdx(a), nIdx(b)), hi = Math.max(nIdx(a), nIdx(b)); return nIdx(x) >= lo && nIdx(x) <= hi && nIdx(y) >= lo && nIdx(y) <= hi && lo !== hi; }
-  function patMiles(pt) { return spanMiles(pt.from, pt.to) + (pt.off || 0); }
-  function branchDef(id) { return D.nec.branches.filter(function (b) { return b.route === id; })[0]; }
-  // the starting NEC levers; an older save's Acela and Regional trips are spread over the starting patterns
-  function necStart(prod, total) {
-    var ps = D.nec.patterns[prod], t0 = sum(ps, function (pt) { return pt.start; }), o = {}, acc = 0;
-    ps.forEach(function (pt) { o[pt.id] = Math.floor(pt.start * total / t0); acc += o[pt.id]; });
+  function necSeg(id) { var out = null; if (!D.nec) return null; CORR().some(function (C) { out = C.segments.filter(function (g) { return g.id === id; })[0]; return !!out; }); return out || undefined; }
+  // the nodes a span passes through, in order: an option's own "path", or the stretch of a straight corridor
+  function spanNodes(C, a, b, path) {
+    if (path) return path;
+    var i = C.nodes.indexOf(a), j = C.nodes.indexOf(b), lo = Math.min(i, j), hi = Math.max(i, j);
+    return C.nodes.slice(lo, hi + 1);
+  }
+  // segments join nodes in order on a straight corridor, or name their ends ("a", "b") on a branching one
+  function segBetween(C, x, y) {
+    for (var k = 0; k < C.segments.length; k++) {
+      var g = C.segments[k];
+      if (g.a !== undefined) { if ((g.a === x && g.b === y) || (g.a === y && g.b === x)) return g; }
+      else { var i = C.nodes.indexOf(x), j = C.nodes.indexOf(y); if (i >= 0 && j >= 0 && Math.abs(i - j) === 1 && Math.min(i, j) === k) return g; }
+    }
+    return null;
+  }
+  function nodesSegs(C, ns) { var o = []; for (var k = 1; k < ns.length; k++) { var g = segBetween(C, ns[k - 1], ns[k]); if (g) o.push(g.id); } return o; }
+  function spanSegIds(a, b, C, path) { C = C || D.nec; return nodesSegs(C, spanNodes(C, a, b, path)); }
+  function spanMiles(a, b, C, path) { C = C || D.nec; return sum(spanSegIds(a, b, C, path), function (id) { return necSeg(id).miles; }); }
+  function covers(a, b, x, y, C, path) { var ns = spanNodes(C || D.nec, a, b, path); return ns.length > 1 && ns.indexOf(x) >= 0 && ns.indexOf(y) >= 0; }
+  // a branch option: the segments it uses, its miles on the corridor, whether it uses the corridor at all
+  function oSegs(C, o) { return spanSegIds(o.span[0], o.span[1], C, o.path); }
+  function oMiles(C, o) { return spanMiles(o.span[0], o.span[1], C, o.path); }
+  function oOn(o) { return o.path ? o.path.length > 1 : o.span[0] !== o.span[1]; }
+  function oCovers(C, o, x, y) { return covers(o.span[0], o.span[1], x, y, C, o.path); }
+  function patMiles(pt, C) { return spanMiles(pt.from, pt.to, C, pt.path) + (pt.off || 0); }
+  function branchDef(id, C) { C = C || D.nec; return C ? C.branches.filter(function (b) { return b.route === id; })[0] : undefined; }
+  // the starting levers; an older save's trips are spread over the starting patterns
+  function necStart(prod, total, C) {
+    var ps = (C || D.nec).patterns[prod], t0 = sum(ps, function (pt) { return pt.start; }), o = {}, acc = 0;
+    ps.forEach(function (pt) { o[pt.id] = t0 > 0 ? Math.floor(pt.start * total / t0) : 0; acc += o[pt.id]; });
     var k = 0; while (acc < Math.round(total) && k < 50) { var pt = ps[k % ps.length]; if (pt.start > 0) { o[pt.id] += 1; acc += 1; } k++; }
     return o;
   }
   function necLevers(s, lv) {
     if (!D.nec || !lv || !lv.routes) return;
-    var x = lv.nec;
+    var x;
+    CORR().forEach(function (C) { var y = corrLevers(s, lv, C); if (isNec(C)) x = y; });
+    return x;
+  }
+  function corrLevers(s, lv, C) {
+    var x = cLv(lv, C);
     if (!x) {
-      x = lv.nec = { acela: necStart('acela', +(lv.routes.acela || {}).rt || 16), ner: necStart('ner', +(lv.routes.ner || {}).rt || 24), alloc: {} };
+      x = {};
+      C.products.forEach(function (prod) { x[prod] = necStart(prod, +(lv.routes[prod] || {}).rt || (isNec(C) ? (prod === 'acela' ? 16 : 24) : 0), C); });
+      x.alloc = {};
+      if (isNec(C)) lv.nec = x; else { lv.corr = lv.corr || {}; lv.corr[C.key] = x; }
     }
     if (!x.alloc) x.alloc = {};
-    ['acela', 'ner'].forEach(function (prod) { D.nec.patterns[prod].forEach(function (pt) { x[prod][pt.id] = clamp(Math.round(+x[prod][pt.id] || 0), 0, 40); }); });
-    D.nec.branches.forEach(function (b) {
+    C.products.forEach(function (prod) {
+      if (!x[prod]) x[prod] = necStart(prod, +(lv.routes[prod] || {}).rt || 0, C);
+      // trips on a pattern that no longer exists move to the first one
+      Object.keys(x[prod]).forEach(function (k) { if (!C.patterns[prod].some(function (pt) { return pt.id === k; })) { x[prod][C.patterns[prod][0].id] = (+x[prod][C.patterns[prod][0].id] || 0) + (+x[prod][k] || 0); delete x[prod][k]; } });
+      C.patterns[prod].forEach(function (pt) { x[prod][pt.id] = clamp(Math.round(+x[prod][pt.id] || 0), 0, 40); });
+    });
+    C.branches.forEach(function (b) {
       var rr = lv.routes[b.route], n = branchTrains(b, rr ? +rr.rt : 0);
       x.alloc[b.route] = fitAlloc(b, allocOf(b, x, n), n);
     });
     delete x.ends; delete x.split;
-    // Acela and the Regional run as many trains as their patterns add up to
-    ['acela', 'ner'].forEach(function (prod) { if (lv.routes[prod]) lv.routes[prod].rt = sum(Object.keys(x[prod]), function (k) { return x[prod][k]; }); });
+    // pattern products run as many trains as their patterns add up to
+    C.products.forEach(function (prod) { if (lv.routes[prod]) lv.routes[prod].rt = sum(Object.keys(x[prod]), function (k) { return x[prod][k]; }); });
     return x;
   }
-  // the trains of a branch route that use the NEC (the Carolinian is one of the Carolinian and Piedmont's trains)
+  // the trains of a branch route that use the corridor (the Carolinian is one of the Carolinian and Piedmont's trains)
   function branchTrains(b, rt) { rt = +rt > 0 ? Math.max(1, Math.round(+rt)) : 0; return Math.max(0, b.trains ? Math.min(rt, b.trains) : rt); }
-  // a branch route's trains by NEC end, { opt: n }; reads the older one-end ('ends') and Keystone ('split') forms
+  // a branch route's trains by end, { opt: n }; reads the older one-end ('ends') and Keystone ('split') forms
   function allocOf(b, x, n) {
+    x = x || {};
     if (x.alloc && x.alloc[b.route]) return clone(x.alloc[b.route]);
     var o = {};
     if (x.split && x.split[b.route] !== undefined) { o.N = Math.min(n, +x.split[b.route] || 0); o.P = n - o.N; return o; }
@@ -617,14 +684,25 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return out;
   }
   // set one end's count; the difference comes from or goes to the other ends (the default end first)
-  function setAlloc(s, lv, route, opt, v) {
-    var b = branchDef(route); if (!b || !lv.nec) return;
-    var n = branchTrains(b, (lv.routes[route] || {}).rt), o = fitAlloc(b, allocOf(b, lv.nec, n), n);
+  function setAlloc(s, lv, route, opt, v, C) {
+    C = C || D.nec;
+    var b = branchDef(route, C), x = cLv(lv, C); if (!b || !x) return;
+    var n = branchTrains(b, (lv.routes[route] || {}).rt), o = fitAlloc(b, allocOf(b, x, n), n);
+    // a path over a line that is not open yet (the S-Line) cannot take trains, and trains cut from one path cannot go to it
+    var open = function (k) { return optOpen(s, b, k); };
+    if (!open(opt)) v = 0;
+    var others = [b.def].concat(optsByK(b)).filter(function (k, i, a) { return k !== opt && a.indexOf(k) === i && open(k); });
+    if (!others.length) v = n;
     v = clamp(Math.round(+v || 0), 0, n); var d = v - o[opt]; o[opt] = v;
-    var others = [b.def].concat(optsByK(b)).filter(function (k, i, a) { return k !== opt && a.indexOf(k) === i; });
     others.forEach(function (k) { if (d > 0) { var c = Math.min(o[k], d); o[k] -= c; d -= c; } else if (d < 0) { o[k] -= d; d = 0; } });
-    lv.nec.alloc[route] = o;
+    x.alloc[route] = o;
   }
+  // on-board food service: the route's type today, and the effect of its level (-1, 0, +1)
+  function foodType(r) { var SV = D.service; return r.food || SV.food[r.id] || (r.line === 'LD' ? 'trad' : 'cafe'); }
+  function svcRange(r) { return foodType(r) === 'none' ? [0, 1] : [-1, 1]; }
+  function svcFx(r) { var T = D.service.types[foodType(r)], v = r.svc || 0; return (v > 0 ? T.up : v < 0 ? T.down : null) || {}; }
+  function svcRiders(r, k) { var fx = svcFx(r); return fx[k] !== undefined ? fx[k] : (fx.all || 0); }
+  function optOpen(s, b, k) { var o = b.opts[k]; return !!o && (!o.needs || s.slotCap[o.needs] !== undefined); }
   function allocK(b, o) { var n = 0, k = 0; Object.keys(o || {}).forEach(function (j) { if (b.opts[j]) { n += o[j]; k += o[j] * b.opts[j].k; } }); return n > 0 ? k / n : null; }
   // a save from before the Hudson Tunnel Project was added gains it at its scheduled state
   function megaEnsure(s) {
@@ -635,79 +713,134 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     megaEnsure(s); cabEnsure(s);
     // saves from before state trains counted nearly in full re-base their starting frequencies the same way
     if (D.nec && s.necSeg && s.necBase && s.necBase.wv !== 2) necBaseFreq(s);
-    if (!D.nec || s.necSeg) return;
-    // an older save had one shared NEC ceiling; what it gained from deals and megaprojects goes to every segment
-    var gained = s.slotCap.nec !== undefined ? Math.max(0, s.slotCap.nec - 46) : 0;   // the shared ceiling started at 46 (Acela 16 + Regional 24, plus headroom)
-    D.nec.segments.forEach(function (g) { if (s.slotCap[g.id] === undefined) s.slotCap[g.id] = g.cap0 + gained; });
-    delete s.slotCap.nec; delete s.capRetry.nec;
-    s.necBase = { f0: {}, k0: {} };
-    var lv0 = necBaseFreq(s);
-    D.nec.branches.forEach(function (b) { var r = routeOf(s, b.route); if (r) s.necBase.k0[b.route] = branchK(s, lv0, b, r.rtStart || 1); });
-    s.necEnds = clone(lv0.nec);
-    s.necSeg = true;
+    if (!D.nec) return;
+    if (!s.necSeg) {
+      // an older save had one shared NEC ceiling; what it gained from deals and megaprojects goes to every segment
+      var gained = s.slotCap.nec !== undefined ? Math.max(0, s.slotCap.nec - 46) : 0;   // the shared ceiling started at 46 (Acela 16 + Regional 24, plus headroom)
+      D.nec.segments.forEach(function (g) { if (s.slotCap[g.id] === undefined) s.slotCap[g.id] = g.cap0 + gained; });
+      delete s.slotCap.nec; delete s.capRetry.nec;
+      s.necBase = { f0: {}, k0: {} };
+      var lv0 = necBaseFreq(s);
+      D.nec.branches.forEach(function (b) { var r = routeOf(s, b.route); if (r) s.necBase.k0[b.route] = branchK(s, lv0, b, r.rtStart || 1); });
+      s.necEnds = clone(lv0.nec);
+      s.necSeg = true;
+    }
+    CORR().forEach(function (C) { if (!isNec(C)) corrEnsure(s, C); });
   }
-  function necAvg(x, prod) { var ps = D.nec.patterns[prod], n = sum(ps, function (pt) { return x[prod][pt.id] || 0; }); return n > 0 ? sum(ps, function (pt) { return (x[prod][pt.id] || 0) * patMiles(pt); }) / n : 0; }
-  // how a branch route's trains split among its NEC ends: [{ opt, n }]
+  // a corridor added after a save began: markets are based on the starting timetable, segment ceilings start at
+  // their usual room and never below the trains the save already runs, and the ends in use become the last ones
+  function corrEnsure(s, C) {
+    s.corrBase = s.corrBase || {};
+    // a segment that opens with a new line takes its ceiling when the line opens
+    C.segments.forEach(function (g) { if (g.opensWith && s.slotCap[g.id] === undefined) { var r = routeOf(s, g.opensWith); if (r && r.active) s.slotCap[g.id] = g.cap0; } });
+    if (s.corrBase[C.key]) return;
+    var lv0 = corrBaseFreq(s, C), b0 = s.corrBase[C.key];
+    C.branches.forEach(function (b) { var r = routeOf(s, b.route); if (r) b0.k0[b.route] = branchK(s, lv0, b, r.rtStart || 1); });
+    var u = null;
+    if (s.levers && s.levers.routes) { corrLevers(s, s.levers, C); u = necUse(s, s.levers, C); }
+    C.segments.forEach(function (g) {
+      if (g.opensWith) return;   // a segment that opens with a new line gets its ceiling then
+      if (s.slotCap[g.id] === undefined) s.slotCap[g.id] = Math.max(g.cap0, u ? Math.ceil(u[g.id].total - 1e-9) : 0);
+    });
+    setEnds(s, C, clone(s.levers && cLv(s.levers, C) ? cLv(s.levers, C) : cLv(lv0, C)));
+  }
+  // raise a corridor's ceilings to the trains now scheduled (a state's own added trains come with track rights)
+  function corrFit(s, key, lv) {
+    var C = corrOf(key); if (!C) return;
+    lv = lv || s.levers; corrLevers(s, lv, C);
+    var u = necUse(s, lv, C);
+    C.segments.forEach(function (g) { if (s.slotCap[g.id] !== undefined) s.slotCap[g.id] = Math.max(s.slotCap[g.id], Math.ceil(u[g.id].total - 1e-9)); });
+  }
+  function corrBaseFreq(s, C) {
+    if (isNec(C)) return necBaseFreq(s);
+    var lv0 = { routes: {} };
+    s.routes.forEach(function (r) { lv0.routes[r.id] = { rt: r.rtStart }; });
+    corrLevers(s, lv0, C);
+    var b0 = s.corrBase[C.key] = { f0: {}, k0: {}, wv: 2 };
+    C.products.forEach(function (prod) { b0.f0[prod] = necFreq(s, lv0, prod, C); b0[prod] = necAvg(cLv(lv0, C), prod, C); });
+    return lv0;
+  }
+  function necAvg(x, prod, C) { var ps = (C || D.nec).patterns[prod], n = sum(ps, function (pt) { return x[prod][pt.id] || 0; }); return n > 0 ? sum(ps, function (pt) { return (x[prod][pt.id] || 0) * patMiles(pt, C); }) / n : 0; }
+  // how a branch route's trains split among its ends: [{ opt, n }]
   function branchAlloc(s, lv, b, rtOverride) {
-    var r = routeOf(s, b.route), x = lv.routes[b.route];
+    var r = routeOf(s, b.route), x = lv.routes[b.route], C = corrOf(b.corr);
     if (!r || !x) return [];
     var rt = rtOverride !== undefined ? rtOverride : (r.active && !r.suspended ? +x.rt : 0);
     if (!(rt > 0)) return [];
     var n = b.trains ? Math.min(rt, b.trains) : rt, nr = branchTrains(b, rt);
-    var o = rtOverride !== undefined ? startAlloc(b, nr) : fitAlloc(b, allocOf(b, lv.nec, nr), nr);
+    var o = rtOverride !== undefined ? startAlloc(b, nr) : fitAlloc(b, allocOf(b, cLv(lv, C), nr), nr);
     // fractional round trips (a train a few days a week) scale the whole-train split
     return Object.keys(o).filter(function (k) { return o[k] > 0; }).map(function (k) { return { opt: k, n: nr > 0 ? o[k] * n / nr : 0 }; });
   }
+  function restTrains(s, lv, b) {
+    if (!b.rest || !b.trains) return 0;
+    var r = routeOf(s, b.route), x = lv.routes[b.route];
+    if (!r || !x || !r.active || r.suspended || !(+x.rt > 0)) return 0;
+    return Math.max(0, +x.rt - Math.min(+x.rt, b.trains));
+  }
+  function isInside(id) { return CORR().some(function (C) { var b = branchDef(id, C); return b && b.inside; }); }
   function branchK(s, lv, b, rt) {
     var al = branchAlloc(s, lv, b, rt), n = sum(al, function (a) { return a.n; });
     return n > 0 ? sum(al, function (a) { return a.n * b.opts[a.opt].k; }) / n : 1;
   }
   // trains a day on each segment, by kind
-  function necUse(s, lv) {
+  function necUse(s, lv, C) {
+    C = C || D.nec;
     var out = {};
-    D.nec.segments.forEach(function (g) { out[g.id] = { acela: 0, ner: 0, state: 0, ld: 0, total: 0 }; });
-    if (!lv || !lv.nec) return out;
-    ['acela', 'ner'].forEach(function (prod) {
+    C.segments.forEach(function (g) { var o = {}; C.products.forEach(function (p) { o[p] = 0; }); o.state = 0; o.ld = 0; o.total = 0; out[g.id] = o; });
+    var x = cLv(lv, C);
+    if (!lv || !x) return out;
+    C.products.forEach(function (prod) {
       var r = routeOf(s, prod); if (!r || !r.active) return;
-      D.nec.patterns[prod].forEach(function (pt) { var n = lv.nec[prod][pt.id] || 0; spanSegIds(pt.from, pt.to).forEach(function (id) { out[id][prod] += n; out[id].total += n; }); });
+      C.patterns[prod].forEach(function (pt) { var n = x[prod][pt.id] || 0; spanSegIds(pt.from, pt.to, C, pt.path).forEach(function (id) { out[id][prod] += n; out[id].total += n; }); });
     });
-    D.nec.branches.forEach(function (b) {
-      branchAlloc(s, lv, b).forEach(function (a) { var sp = b.opts[a.opt].span; spanSegIds(sp[0], sp[1]).forEach(function (id) { out[id][b.kind] += a.n; out[id].total += a.n; }); });
+    C.branches.forEach(function (b) {
+      branchAlloc(s, lv, b).forEach(function (a) { oSegs(C, b.opts[a.opt]).forEach(function (id) { out[id][b.kind] += a.n; out[id].total += a.n; }); });
+      // the route's other trains (the Piedmonts), which have no choice of path
+      var rn = restTrains(s, lv, b);
+      if (rn > 0) nodesSegs(C, b.rest.path).forEach(function (id) { out[id][b.kind] += rn; out[id].total += rn; });
     });
     return out;
   }
   function necErrors(s, lv) {
     if (!D.nec || !lv.nec) return [];
-    var u = necUse(s, lv), errs = [];
-    D.nec.segments.forEach(function (g) {
-      if (u[g.id].total > s.slotCap[g.id] + 1e-6) errs.push('NEC ' + g.name + ': ' + fmtRt(u[g.id].total) + ' trains a day is above the ' + fmtRt(s.slotCap[g.id]) + ' the owners have agreed to. Move trains between services on the NEC timetable or negotiate more capacity.');
+    var errs = [];
+    CORR().forEach(function (C) {
+      if (!cLv(lv, C)) return;
+      var u = necUse(s, lv, C);
+      C.segments.forEach(function (g) {
+        if (s.slotCap[g.id] === undefined) { if (u[g.id].total > 1e-6) errs.push(C.label + ' ' + g.name + ' is not open yet. ' + (g.notYet || '') + ' Move those trains on the ' + C.ttName + '.'); return; }
+        if (u[g.id].total > s.slotCap[g.id] + 1e-6) errs.push(C.label + ' ' + g.name + ': ' + fmtRt(u[g.id].total) + ' trains a day is above the ' + fmtRt(s.slotCap[g.id]) + ' the owners have agreed to. ' + (C.products.length ? 'Move trains between services on the ' + C.ttName + ' or negotiate more capacity.' : 'Cut round trips on the National timetable, change paths on the ' + C.ttName + ', or negotiate more capacity.'));
+      });
     });
     return errs;
   }
   // state trains (Virginia, Keystone, Vermonter) are Regionals in all but name on the NEC and count nearly in full
   // in Regional markets; long-distance trains, with few reservable coach seats on the corridor, count at part weight
-  function stateWeight() { return D.nec.stateWeight !== undefined ? D.nec.stateWeight : D.nec.branchWeight; }
-  function branchW(b) { return b.kind === 'ld' ? D.nec.branchWeight : stateWeight(); }
+  function stateWeight(C) { C = C || D.nec; return C.stateWeight !== undefined ? C.stateWeight : C.branchWeight; }
+  function branchW(b) { var C = corrOf(b.corr); return b.kind === 'ld' ? C.branchWeight : stateWeight(C); }
   function necBaseFreq(s) {
     var lv0 = { routes: {}, nec: null };
     s.routes.forEach(function (r) { lv0.routes[r.id] = { rt: r.rtStart }; });
-    necLevers(s, lv0);
+    corrLevers(s, lv0, D.nec);
     ['acela', 'ner'].forEach(function (prod) { s.necBase.f0[prod] = necFreq(s, lv0, prod); s.necBase[prod] = necAvg(lv0.nec, prod); });
     s.necBase.wv = 2;
     return lv0;
   }
-  // riders turned away from a full Acela or Regional take spare seats on the other, or on state trains that run
-  // on the corridor; they are counted (and pay) as Regional or Acela riders
-  function necSpill(s, lv, lines, push) {
-    var X = D.nec.spill, ac = routeOf(s, 'acela'), ne = routeOf(s, 'ner');
-    if (!X || !ac || !ne || !ac.q || !ne.q || !ac.active || !ne.active) return;
+  // riders turned away from a full Acela or Regional (or Empire Service) take spare seats on the other, or on state
+  // trains that run on the corridor; they are counted (and pay) as riders of the service they wanted
+  function necSpill(s, lv, lines, push, C) {
+    C = C || D.nec;
+    var X = C.spill, ne = C.main ? routeOf(s, C.main) : null, ac = C.premium ? routeOf(s, C.premium) : null;
+    if (!X || !ne || !ne.q || !ne.active) return;
+    if (C.premium && (!ac || !ac.q || !ac.active)) return;
     function spare(r) { return Math.max(0, r.q.cap * X.usable - r.q.riders); }
     function turned(r) { return Math.max(0, r.q.demand - r.q.riders); }
     function add(r, n) {
       if (!(n > 0)) return;
       var per = r.q.rev / Math.max(1, r.q.riders);
       r.q.riders += n; r.q.rev += n * per; r.q.result += n * per; r.q.spill = (r.q.spill || 0) + n; r.q.spillRev = (r.q.spillRev || 0) + n * per;
-      lines.NEC.riders += n; lines.NEC.rev += n * per; lines.NEC.otpW += n * r.q.otp; push.capacity += n;
+      lines[r.line].riders += n; lines[r.line].rev += n * per; lines[r.line].otpW += n * r.q.otp; push.capacity += n;
     }
     // sell-outs the starting timetable would have had are already in the calibrated ridership: only riders turned
     // away beyond what that many trains would have turned away look for another train
@@ -716,83 +849,91 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var baseTurned = d > 0 ? d * (1 - servedShare(capB / d, r.segs[0].cv)) : 0;
       return Math.max(0, turned(r) - baseTurned);
     }
-    var tA = excess(ac), tN = excess(ne);
-    var toN = Math.min(tA * X.acelaToNer, spare(ne));
-    var toA = Math.min(tN * X.nerToAcela, spare(ac));
-    add(ne, toN); add(ac, toA);
-    // Regional riders still turned away can ride state trains through the corridor, on the seats those trains
-    // have spare on the trips that run on the NEC
-    var left = Math.max(0, tN - toA) * X.nerToState, room = 0, rooms = [];
-    D.nec.branches.forEach(function (b) {
+    var tA = ac ? excess(ac) : 0, tN = excess(ne);
+    var toN = ac ? Math.min(tA * X.acelaToNer, spare(ne)) : 0;
+    var toA = ac ? Math.min(tN * X.nerToAcela, spare(ac)) : 0;
+    add(ne, toN); if (ac) add(ac, toA);
+    // riders still turned away can ride state trains through the corridor, on the seats those trains have spare
+    // on the trips that run on it
+    var left = Math.max(0, tN - toA) * X.nerToState, room = 0;
+    C.branches.forEach(function (b) {
       if (b.kind === 'ld') return;
       var r = routeOf(s, b.route); if (!r || !r.active || !r.q || !lv.routes[r.id] || !(+lv.routes[r.id].rt > 0)) return;
       var al = branchAlloc(s, lv, b), n = sum(al, function (a) { return a.n; });
-      var onNec = sum(al, function (a) { var sp = b.opts[a.opt].span; return sp[0] !== sp[1] ? a.n : 0; });
-      var x = n > 0 ? spare(r) * onNec / n : 0;
-      if (x > 0) { rooms.push(x); room += x; }
+      var onC = sum(al, function (a) { return oOn(b.opts[a.opt]) ? a.n : 0; });
+      var x = n > 0 ? spare(r) * onC / n : 0;
+      if (x > 0) room += x;
     });
     var toS = Math.min(left, room);
     add(ne, toS);
     // a state or long-distance train run past its usual end (a Virginia train on to Boston) adds seats on the
-    // new leg that its own riders barely use: Regional riders shut out of the city pairs that leg serves can
-    // take them. These seats were not in the starting timetable, so every rider turned away counts here.
-    var M = D.nec.markets.ner, mTot = sum(Object.keys(M), function (m) { return M[m]; });
+    // new leg that its own riders barely use: riders shut out of the city pairs that leg serves can take them.
+    // These seats were not in the starting timetable, so every rider turned away counts here.
+    var M = C.markets[C.main], mTot = sum(Object.keys(M), function (m) { return M[m]; });
     var pool = Math.max(0, turned(ne) - toA - toS) * X.nerToState, legRoom = 0;
-    if (pool > 0 && X.legFree) D.nec.branches.forEach(function (b) {
+    if (pool > 0 && X.legFree) C.branches.forEach(function (b) {
       var r = routeOf(s, b.route); if (!r || !r.active || !r.q || !lv.routes[r.id] || !(+lv.routes[r.id].rt > 0)) return;
-      var d = b.opts[b.def].span, perTrip = r.q.cap / Math.max(0.01, +lv.routes[r.id].rt), wt = b.kind === 'ld' ? D.nec.branchWeight : 1;
+      var d = b.opts[b.def], perTrip = r.q.cap / Math.max(0.01, +lv.routes[r.id].rt), wt = b.kind === 'ld' ? C.branchWeight : 1;
       branchAlloc(s, lv, b).forEach(function (al) {
-        var sp = b.opts[al.opt].span; if (al.opt === b.def || !(al.n > 0) || spanMiles(sp[0], sp[1]) <= spanMiles(d[0], d[1])) return;
-        // the share of Regional riders whose trip the new leg serves and the usual end did not
-        var nNew = spanSegIds(sp[0], sp[1]).length - (d[0] !== d[1] ? spanSegIds(d[0], d[1]).length : 0);
+        var sp = b.opts[al.opt]; if (al.opt === b.def || !(al.n > 0) || oMiles(C, sp) <= oMiles(C, d)) return;
+        // the share of riders whose trip the new leg serves and the usual end did not
+        var nNew = oSegs(C, sp).length - (oOn(d) ? oSegs(C, d).length : 0);
         var w = sum(Object.keys(M), function (m) {
-          if (m === 'local') return M[m] * nNew / D.nec.segments.length;
-          return covers(sp[0], sp[1], m[0], m[1]) && !(d[0] !== d[1] && covers(d[0], d[1], m[0], m[1])) ? M[m] : 0;
+          if (m === 'local') return M[m] * nNew / C.segments.length;
+          return oCovers(C, sp, m[0], m[1]) && !(oOn(d) && oCovers(C, d, m[0], m[1])) ? M[m] : 0;
         }) / mTot;
         legRoom += Math.min(pool * w, perTrip * al.n * X.legFree * wt);
       });
     });
     add(ne, Math.min(pool, legRoom));
   }
-  // trains serving each city pair; branch and long-distance trains count at part weight in Regional markets
-  function necFreq(s, lv, prod) {
-    var f = {}, nodes = D.nec.nodes;
-    Object.keys(D.nec.markets[prod]).forEach(function (m) {
+  // trains serving each city pair; branch and long-distance trains count at part weight in the main product's markets
+  function necFreq(s, lv, prod, C) {
+    C = C || D.nec;
+    var f = {}, x = cLv(lv, C), main = prod === C.main;
+    Object.keys(C.markets[prod]).forEach(function (m) {
       var tot = 0;
       if (m === 'local') {
-        var u = necUse(s, lv);
-        tot = sum(D.nec.segments, function (g) { return u[g.id][prod] + (prod === 'ner' ? stateWeight() * u[g.id].state + D.nec.branchWeight * u[g.id].ld : 0); }) / D.nec.segments.length;
+        var u = necUse(s, lv, C);
+        tot = sum(C.segments, function (g) { return u[g.id][prod] + (main ? stateWeight(C) * u[g.id].state + C.branchWeight * u[g.id].ld : 0); }) / C.segments.length;
       } else {
         var a = m[0], b2 = m[1];
-        D.nec.patterns[prod].forEach(function (pt) { if (covers(pt.from, pt.to, a, b2)) tot += lv.nec[prod][pt.id] || 0; });
-        if (prod === 'ner') D.nec.branches.forEach(function (b) { branchAlloc(s, lv, b).forEach(function (al) { var sp = b.opts[al.opt].span; if (covers(sp[0], sp[1], a, b2)) tot += branchW(b) * al.n; }); });
+        C.patterns[prod].forEach(function (pt) { if (covers(pt.from, pt.to, a, b2, C, pt.path)) tot += x[prod][pt.id] || 0; });
+        if (main) C.branches.forEach(function (b) { branchAlloc(s, lv, b).forEach(function (al) { if (oCovers(C, b.opts[al.opt], a, b2)) tot += branchW(b) * al.n; }); });
       }
       f[m] = tot;
     });
     return f;
   }
-  // riders against the starting timetable, market by market (the NEC frequency elasticity applies to each)
-  function necMarketK(s, lv, prod) {
-    var M = D.nec.markets[prod], f = necFreq(s, lv, prod), f0 = s.necBase.f0[prod], e = P().elasticity.freq.NEC, k = 0, w = 0;
+  // riders against the starting timetable, market by market (the corridor's frequency elasticity applies to each)
+  function necMarketK(s, lv, prod, C) {
+    C = C || D.nec;
+    var M = C.markets[prod], f = necFreq(s, lv, prod, C), f0 = cBase(s, C).f0[prod], e = P().elasticity.freq[C.elastLine || 'NEC'], k = 0, w = 0;
     Object.keys(M).forEach(function (m) {
       if (!(M[m] > 0) || !(f0[m] > 0)) return;
       w += M[m]; k += M[m] * (f[m] > 0 ? Math.pow(f[m] / f0[m], e) : 0);
     });
     return w > 0 ? k / w : 1;
   }
-  // effective miles: a route's miles change by the spine miles its trains gain or lose
-  function setMilesDelta(r, d) { r.miles = r.miles - (r.necDelta || 0) + d; r.necDelta = d; }
-  function necMilesDelta(s, lv, r) {
-    if (r.id === 'acela' || r.id === 'ner') {
-      var a = necAvg(lv.nec, r.id), a0 = s.necBase[r.id];
-      return a0 > 0 && a > 0 ? (r.miles - (r.necDelta || 0)) * (a / a0 - 1) : 0;
+  // effective miles: a route's miles change by the corridor miles its trains gain or lose
+  function setMilesDelta(r, d, C) {
+    if (isNec(C)) { r.miles = r.miles - (r.necDelta || 0) + d; r.necDelta = d; return; }
+    r.corrDelta = r.corrDelta || {};
+    r.miles = r.miles - (r.corrDelta[C.key] || 0) + d; r.corrDelta[C.key] = d;
+  }
+  function baseMiles(r) { return r.miles - (r.necDelta || 0) - sum(Object.keys(r.corrDelta || {}), function (k) { return r.corrDelta[k]; }); }
+  function necMilesDelta(s, lv, r, C) {
+    C = C || D.nec;
+    if (C.products.indexOf(r.id) >= 0) {
+      var a = necAvg(cLv(lv, C), r.id, C), a0 = cBase(s, C)[r.id];
+      return a0 > 0 && a > 0 ? baseMiles(r) * (a / a0 - 1) : 0;
     }
-    var b = branchDef(r.id); if (!b) return 0;
+    var b = branchDef(r.id, C); if (!b) return 0;
     var al = branchAlloc(s, lv, b), x = lv.routes[r.id], rt = +x.rt;
     if (!(rt > 0)) return 0;
     var st = b.start || {}; if (!b.start) st[b.def] = 1;
-    var stN = sum(Object.keys(st), function (k) { return st[k]; }), m0 = sum(Object.keys(st), function (k) { var sp = b.opts[k].span; return st[k] * spanMiles(sp[0], sp[1]); }) / stN;
-    var tot = sum(al, function (a) { var sp = b.opts[a.opt].span; return a.n * spanMiles(sp[0], sp[1]); });
+    var stN = sum(Object.keys(st), function (k) { return st[k]; }), m0 = sum(Object.keys(st), function (k) { return st[k] * oMiles(C, b.opts[k]); }) / stN;
+    var tot = sum(al, function (a) { return a.n * oMiles(C, b.opts[a.opt]); });
     var share = b.trains ? Math.min(rt, b.trains) / rt : 1;
     var d = share * (tot / Math.max(1e-6, sum(al, function (a) { return a.n; })) - m0);
     // the Virginia routes' miles count only the Virginia part, so a cut-back saves no NEC miles (none were counted)
@@ -801,30 +942,38 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function necApply(s, lv, R) {
     if (!D.nec || !lv.nec) return;
     necLevers(s, lv);
-    ['acela', 'ner'].forEach(function (prod) { var r = routeOf(s, prod); if (r) { r.rt = lv.routes[prod].rt; } });
+    CORR().forEach(function (C) { corrApply(s, lv, R, C); });
+  }
+  function corrApply(s, lv, R, C) {
+    var x = cLv(lv, C); if (!x) return;
+    C.products.forEach(function (prod) { var r = routeOf(s, prod); if (r && lv.routes[prod]) { r.rt = lv.routes[prod].rt; } });
     var lost = 0;
     s.routes.forEach(function (r) {
-      if (r.id !== 'acela' && r.id !== 'ner' && !branchDef(r.id)) return;
-      setMilesDelta(r, necMilesDelta(s, lv, r));
-      if (r.id === 'acela' || r.id === 'ner') return;
-      var b = branchDef(r.id), k0 = s.necBase.k0[r.id] || 1;
-      r.necK = r.active && +lv.routes[r.id].rt > 0 ? branchK(s, lv, b) / k0 : 1;
-      if (r.necK < 1 && r.active) lost += r.B0 * (1 - r.necK);
+      var isP = C.products.indexOf(r.id) >= 0, b = !isP && branchDef(r.id, C);
+      if ((!isP && !b) || !lv.routes[r.id]) return;
+      setMilesDelta(r, necMilesDelta(s, lv, r, C), C);
+      if (isP) return;
+      var k0 = cBase(s, C).k0[r.id] || 1, k = r.active && +lv.routes[r.id].rt > 0 ? branchK(s, lv, b) / k0 : 1;
+      (C.capProjects || []).forEach(function (p) { if (p.riders && p.riders[r.id] && s.necProjects && s.necProjects[p.id] && s.necProjects[p.id].done) k *= 1 + p.riders[r.id]; });
+      if (isNec(C)) r.necK = k; else { r.corrK = r.corrK || {}; r.corrK[C.key] = k; }
+      if (k < 1 && r.active) lost += r.B0 * (1 - k);
     });
-    var ac = routeOf(s, 'acela'), ne = routeOf(s, 'ner');
-    if (ac) ac.necMarket = necMarketK(s, lv, 'acela');
-    if (ne) ne.necMarket = necMarketK(s, lv, 'ner') + D.nec.recapture * lost / Math.max(1, ne.B0);
-    // cutting a state train back costs standing with the states; a long-distance train cut to Washington, with authorizers
-    var prev = s.necEnds || lv.nec;
-    D.nec.branches.forEach(function (b) {
-      var r = routeOf(s, b.route); if (!r || !r.active) return;
-      var n = branchTrains(b, lv.routes[b.route].rt), now = allocK(b, lv.nec.alloc[b.route]), was = allocK(b, allocOf(b, prev, n));
+    var fld = isNec(C) ? 'necMarket' : 'corrMarket';
+    C.products.forEach(function (prod) {
+      var r = routeOf(s, prod); if (!r) return;
+      r[fld] = necMarketK(s, lv, prod, C) + (prod === C.main ? C.recapture * lost / Math.max(1, r.B0) : 0);
+    });
+    // cutting a state train back costs standing with the states; a long-distance train cut back, with authorizers
+    var prev = cEnds(s, C) || x;
+    C.branches.forEach(function (b) {
+      var r = routeOf(s, b.route); if (!r || !r.active || !lv.routes[b.route]) return;
+      var n = branchTrains(b, lv.routes[b.route].rt), now = allocK(b, x.alloc[b.route]), was = allocK(b, allocOf(b, prev, n));
       if (now === null || was === null || now >= was - 1e-9) return;
-      var o = lv.nec.alloc[b.route], desc = optsByK(b).reverse().filter(function (k) { return o[k] > 0; }).map(function (k) { return o[k] + ' to ' + b.opts[k].name; }).join(', ');
-      if (b.kind === 'state') { bumpMetersNec(s, { states: D.nec.stateCutMeter }); R.notes.push((b.label || r.name) + ' trains now run ' + desc + '. ' + (r.sponsor || 'The state') + ' is not pleased.'); }
-      else { bumpMetersNec(s, { authorizers: D.nec.ldCutMeter }); R.notes.push((b.label || r.name) + ' now runs ' + desc + '.'); }
+      var o = x.alloc[b.route], desc = optsByK(b).reverse().filter(function (k) { return o[k] > 0; }).map(function (k) { return o[k] + ' ' + (b.opts[k].word || 'to') + ' ' + b.opts[k].name; }).join(', ');
+      if (b.kind === 'state') { bumpMetersNec(s, { states: C.stateCutMeter }); R.notes.push((b.label || r.name) + ' trains now run ' + desc + '. ' + (r.sponsor || 'The state') + ' is not pleased.'); }
+      else { bumpMetersNec(s, { authorizers: C.ldCutMeter }); R.notes.push((b.label || r.name) + ' now runs ' + desc + '.'); }
     });
-    s.necEnds = clone(lv.nec);
+    setEnds(s, C, clone(x));
   }
   function bumpMetersNec(s, ms) { Object.keys(ms).forEach(function (k) { if (s.meters[k] !== undefined) s.meters[k] = clamp(s.meters[k] + ms[k], 0, 100); }); }
 
@@ -929,8 +1078,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (x.extra && (!D.corridorOptions[r.id] || D.corridorOptions[r.id].indexOf(x.extraType) < 0)) errs.push(r.name + ': those Amtrak cars cannot run on this route.');
       if (x.extra && (x.extra < 0 || x.extra > D.corridorEquip.max)) errs.push(r.name + ': add 0 to ' + D.corridorEquip.max + ' Amtrak cars.');
       var ck = capKey(r);
-      if (r.line !== 'NEC' && ck === r.id && +x.rt > s.slotCap[ck] + 1e-6) errs.push(r.name + ': ' + x.rt + ' round trips is above the ' + fmtRt(s.slotCap[ck]) + ' the track owners have agreed to. Negotiate more capacity on the Initiatives tab.');
-      if (ck !== r.id && D.slotGroups[ck].routes[0] === r.id && capUsed(s, ck, lv) > s.slotCap[ck] + 1e-6) errs.push(D.slotGroups[ck].name + ': ' + fmtRt(capUsed(s, ck, lv)) + ' round trips in all is above the ' + fmtRt(s.slotCap[ck]) + ' the corridor\'s owners have agreed to. Move trips between the services or negotiate more capacity on the Initiatives tab.');
+      if (r.line !== 'NEC' && !isProduct(r.id) && !isInside(r.id) && ck === r.id && +x.rt > s.slotCap[ck] + 1e-6) errs.push(r.name + ': ' + x.rt + ' round trips is above the ' + fmtRt(s.slotCap[ck]) + ' the track owners have agreed to. Negotiate more capacity on the Infrastructure and capital tab.');
+      if (ck !== r.id && D.slotGroups[ck].routes[0] === r.id && capUsed(s, ck, lv) > s.slotCap[ck] + 1e-6) errs.push(D.slotGroups[ck].name + ': ' + fmtRt(capUsed(s, ck, lv)) + ' round trips in all is above the ' + fmtRt(s.slotCap[ck]) + ' the corridor\'s owners have agreed to. Move trips between the services or negotiate more capacity on the Infrastructure and capital tab.');
       if (r.line === 'LD') {
         if (r.suspended && +x.rt > 0 && !s.ldRestore[r.id]) errs.push(r.name + ' is suspended. Restore it on the Initiatives tab first.');
         if (!r.suspended && +x.rt < r.rt - 1e-6 && !s.ldCuts[r.id]) errs.push(r.name + ': cutting long-distance service needs 180 days\' notice. Use "Cut or suspend a long-distance route" on the Initiatives tab.');
@@ -976,7 +1125,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var x = lv.routes[r.id];
       if (!x) return;
       r.rt = clamp(+x.rt, 0, 40); r.pad = clamp(+x.pad, -5, p.paddingMax);
-      r.svc = clamp(Math.round(+x.svc || 0), -1, 1);
+      var sr = svcRange(r); r.svc = clamp(Math.round(+x.svc || 0), sr[0], sr[1]);
       r.fare = clamp(+x.fare || 0, p.fareMin, p.fareMax);
       r.switching = false;
       if (r.line === 'LD') {
@@ -1004,7 +1153,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
           r.extra = ex; r.extraType = et;
           r.pools = r.ownPools.slice(); if (ex > 0 && r.pools.indexOf(extraPool(r)) < 0) r.pools.push(extraPool(r));
         }
-        if (upgDone(s, r.id, 'electrify')) { r.ownPools = elecPools(s, r, r.ownPools || r.pools); r.pools = elecPools(s, r, r.pools); }
+        if (routeWired(s, r)) { r.ownPools = elecPools(s, r, r.ownPools || r.pools); r.pools = elecPools(s, r, r.pools); }
         if (r.cab) {
           var cb = D.cabCars.options[x.cab] ? x.cab : r.cab;
           if (r.active && cb !== r.cab) R.notes.push(r.name + ' now runs with ' + (cb === 'loco' ? 'a second locomotive at the far end' : cb === 'turn' ? 'trains turned at each end' : D.cabCars.options[cb].name.toLowerCase() + 's') + '.');
@@ -1304,7 +1453,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var cabO = cabOpt(r) || {};
       var lostAvail = sum(pools, function (pl) { return Math.max(0, 1 - pl.availability / avail0(pl)); }) / pools.length;
       var Mamtrak = 1 + p.fleet.lostAvailDelay * lostAvail + 0.5 * (1 - crewFactor) + (r.pools.indexOf('acela') >= 0 || r.pools.indexOf('amfleet1') >= 0 ? s.teething : 0);
-      var onNec = r.line === 'NEC' || r.id === 'keystone' || r.id.indexOf('va-') === 0 || r.id === 'vermonter' || r.id === 'carolinian-piedmont' || r.id === 'pennsylvanian' || r.id === 'hartford';
+      var onNec = r.line === 'NEC' || r.id === 'keystone' || r.id.indexOf('va-') === 0 || r.id === 'vermonter' || r.id === 'carolinian-piedmont' || r.id === 'carolinian' || r.id === 'pennsylvanian' || r.id === 'hartford';
       if (onNec) Mamtrak += (r.line === 'NEC' ? 1 : 0.4) * nec.delay;
       if (r.pools.indexOf('acela') >= 0) {
         // Acela I sets kept in service are older and fail more often
@@ -1331,8 +1480,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       // riders
       var fareKey = r.id === 'acela' ? 'acela' : r.line;
       var fare = (r.fare || 0) / 100;
-      var tFreq = r.necMarket !== undefined && (r.id === 'acela' || r.id === 'ner') ? r.necMarket * r.freqAdj0 : Math.pow(Math.max(0.01, r.rt / r.rt0), ep.freq[r.line]);
+      var tFreq = r.necMarket !== undefined && (r.id === 'acela' || r.id === 'ner') ? r.necMarket * r.freqAdj0 : r.corrMarket !== undefined && isProduct(r.id) ? r.corrMarket * r.freqAdj0 : Math.pow(Math.max(0.01, r.rt / r.rt0), ep.freq[r.line]);
       if (r.necK !== undefined) tFreq *= r.necK;
+      if (r.corrK) Object.keys(r.corrK).forEach(function (k) { if (corrOf(k)) tFreq *= r.corrK[k]; });
       var tFare = Math.pow(1 + fare, ep.fare[fareKey]);
       var tOtp = 1 + ep.otpPerPoint * (otp - r.otp0);
       var timeChange = r.pad / 100 + (onNec && r.line === 'NEC' ? nec.tripTime : 0) - Math.max(hsrSpeedup(s, r), ufx.speed) - ufx.time + (cabO.time || 0);
@@ -1348,8 +1498,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       r.segs.forEach(function (g) {
         var fareG = g.k === 'sleeper' ? r.slFare / 100 : fare;
         var tFareG = g.k === 'sleeper' ? Math.pow(1 + fareG, D.sleeper.fareElasticity) : tFare;
-        var svcK = g.k === 'all' ? SV.riders[r.line] : SV.riders[g.k];
-        var tSvc = 1 + (r.svc || 0) * svcK;
+        var tSvc = 1 + svcRiders(r, g.k);
         var mk = programEffect(s, r, g.k);
         var noiseG = s.forecastMode ? 0 : randn(s) * (g.k === 'sleeper' ? p.demandNoiseSd.sleeper : p.demandNoiseSd[r.line]);
         var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * equipLift(s, r) * delivered * domeLift(s, r) * (1 + ufx.sat) * Math.max(0.5, 1 + noiseG);
@@ -1386,11 +1535,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var carPools = (r.extra ? r.ownPools : r.pools).filter(function (id) { return id !== 'dieselLoco' && id !== 'elecLoco'; });
       var carRun = carPools.length ? Math.min(1, Math.min.apply(null, carPools.map(function (id) { return poolObj(s, id).seatRatio * p.fleet.spareRatio; }))) : 1;
       var consistF = 1 - p.carCostShare + p.carCostShare * carsEq(r) / r.carsEq0 * carRun;
-      var svcCost = 1 + SV.costShare[r.line] * ((r.svc || 0) > 0 ? r.svc * SV.costPerLevel.up : (r.svc || 0) * SV.costPerLevel.down);
+      var svcCost = 1 + (svcFx(r).cost || 0);
       var cost = (r.cost0 / 4) * s.costIndex * (p.fixedCostShare + (1 - p.fixedCostShare) * tmQ / (r.trainMiles0 / 4) * consistF) * svcCost * otMult * (1 + 0.1 * Math.max(0, 1 - condF)) * (1 + shockSum(s, 'cost', r)) * (1 - ufx.cost) * (1 + (cabO.cost || 0));
       if (r.switching) cost += D.familySwitch.costOnce;
       if (domeOn(s, r)) cost += D.domes.perRoute * D.domes.upkeepQ * s.costIndex;
-      var statePay = r.line === 'SS' ? Math.max(0, cost - rev) * stateShare : 0;
+      // Section 209: on a state route the state pays the whole change in food service cost
+      var svcD = cost * (1 - 1 / svcCost);
+      var statePay = r.line === 'SS' ? Math.max(0, Math.max(0, cost - svcD - rev) * stateShare + svcD) : 0;
       if (r.line === 'SS' && s.flags['stateBalk_' + r.id] && s.flags['stateBalk_' + r.id] > s.turn) statePay *= 0.5;
       r.q = { otp: otp, riders: riders, demand: demand, cap: cap, rev: rev, cost: cost, statePay: statePay, delivered: delivered, result: rev + statePay - cost, fleetF: fleetF, seg: segQ, stopgapPenalty: sgPen };
       r.otpHist = (r.otpHist || []).concat([otp]).slice(-8);
@@ -1408,7 +1559,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       riderPush.marketing += base * wMkt;
       riderPush.capacity += riders - demand;
     });
-    if (D.nec && lv.nec) necSpill(s, lv, lines, riderPush);
+    if (D.nec && lv.nec) CORR().forEach(function (C) { necSpill(s, lv, lines, riderPush, C); });
 
     // corporate lines
     var L = D.lines;
@@ -1474,7 +1625,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     m.riders += 0.3 * (sysOtp - 75) - 0.3 * avgFare;
     m.usdot += 0.2 * (sysOtp - 75);
     var svcScore = sum(actR, function (r) { return (r.svc || 0) * D.service.weight[r.line]; });
-    m.approps += D.service.approps * svcScore;
+    m.approps += D.service.approps * sum(actR, function (r) { return r.line === 'SS' ? 0 : (r.svc || 0) * D.service.weight[r.line]; });
+    m.states += D.service.states * sum(actR, function (r) { return r.line === 'SS' ? (r.svc || 0) * D.service.weight[r.line] : 0; });
     m.riders += D.service.riders_meter * svcScore;
     m.riders += D.domes.ridersQ * actR.filter(function (r) { return domeOn(s, r); }).length;
     var chM = charterLevel(lv).meters; Object.keys(chM).forEach(function (k) { m[k] += chM[k]; });
@@ -2021,11 +2173,69 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       fx.rt += f.rt; fx.hostCut = 1 - (1 - fx.hostCut) * (1 - f.hostCut); fx.otp += f.otp; fx.sat += f.sat; fx.cost += f.cost;
       if (k === 'speed') fx.speed += f.time; else fx.time += f.time;
     });
+    // upgrades to the corridor segments the route runs on, in proportion to its miles on each; electrification
+    // helps only once every mile the route runs is wired
+    var sh = routeSegShares(s, r), ids = Object.keys(sh);
+    if (ids.length && ids.some(function (sid) { return Object.keys(UPG().kinds).some(function (k) { return upgDone(s, sid, k); }); })) {
+      var wired = segWired(s, r, sh);
+      ids.forEach(function (sid) {
+        Object.keys(UPG().kinds).forEach(function (k) {
+          if (!upgDone(s, sid, k) || (k === 'electrify' && !wired)) return;
+          var f = UPG().kinds[k].fx, w = sh[sid];
+          fx.hostCut = 1 - (1 - fx.hostCut) * (1 - f.hostCut * w); fx.otp += f.otp * w; fx.sat += f.sat * w; fx.cost += f.cost * w;
+          if (k === 'speed') fx.speed += f.time * w; else fx.time += f.time * w;
+        });
+      });
+    }
     return fx;
+  }
+  // the share of a route's miles on each segment of the corridors outside the NEC, by where its trains run now
+  function routeSegShares(s, r, lv) {
+    lv = lv || s.levers; var out = {};
+    if (!lv || !lv.routes || !(r.miles > 0) || !D.nec) return out;
+    CORR().forEach(function (C) {
+      if (isNec(C)) return;
+      var x = cLv(lv, C); if (!x) return;
+      function addSpan(segs, w) { segs.forEach(function (id) { out[id] = (out[id] || 0) + w * necSeg(id).miles / r.miles; }); }
+      if (C.products.indexOf(r.id) >= 0) {
+        var ps = C.patterns[r.id], n = sum(ps, function (pt) { return x[r.id][pt.id] || 0; });
+        ps.forEach(function (pt) { var k = x[r.id][pt.id] || 0; if (k > 0) addSpan(spanSegIds(pt.from, pt.to, C, pt.path), k / n); });
+        return;
+      }
+      var b = branchDef(r.id, C); if (!b) return;
+      var o = x.alloc[r.id] || startAlloc(b, 1), n2 = sum(Object.keys(o), function (k) { return o[k] || 0; });
+      if (!(n2 > 0)) { o = startAlloc(b, 1); n2 = 1; }
+      var rt = lv.routes[r.id] ? +lv.routes[r.id].rt : 0, part = b.trains && rt > 0 ? Math.min(rt, b.trains) / rt : 1;
+      Object.keys(o).forEach(function (k) { if (o[k] > 0 && b.opts[k]) addSpan(oSegs(C, b.opts[k]), part * o[k] / n2); });
+      if (b.rest && part < 1) addSpan(nodesSegs(C, b.rest.path), 1 - part);
+    });
+    Object.keys(out).forEach(function (k) { out[k] = Math.min(1, out[k]); });
+    return out;
+  }
+  // a route that runs only on corridor segments, all of them wired
+  function segWired(s, r, sh) {
+    sh = sh || routeSegShares(s, r); var ids = Object.keys(sh);
+    return ids.length > 0 && sum(ids, function (k) { return sh[k]; }) > 0.98 && ids.every(function (k) { return upgDone(s, k, 'electrify'); });
+  }
+  function routeWired(s, r) { return upgDone(s, r.id, 'electrify') || segWired(s, r); }
+  // what an upgrade is bought for: a route, or a segment of a corridor outside the NEC (shown like a route)
+  function upgTarget(s, id) {
+    var g = necSeg(id);
+    if (!g) return routeOf(s, id);
+    var C = corrOf(g.corr);
+    if (isNec(C) || s.slotCap[g.id] === undefined) return null;
+    return { id: g.id, seg: true, corr: C.key, name: C.label + ' ' + g.name, line: C.dealLine || 'SS', sponsor: C.sponsor, hosts: g.hosts, miles: g.miles, active: true, pools: [], elec: !!g.elec, upgOwners: g.upgOwners, upgBonus: g.upgBonus || 0, upgNote: g.upgNote };
+  }
+  // the miles a route upgrade covers: corridor segments are upgraded on their own
+  function upgMiles(s, r) {
+    if (r.seg) return r.miles;
+    if (isInside(r.id) || isProduct(r.id)) return 0;
+    var sh = routeSegShares(s, r);
+    return r.miles * Math.max(0, 1 - sum(Object.keys(sh), function (k) { return sh[k]; }));
   }
   function upgCost(s, r, kind) {
     var K = UPG().kinds[kind];
-    var c = K.perSiding ? K.perSiding * Math.max(1, Math.round(r.miles / K.every)) : K.perMile * K.share * r.miles;
+    var mi = upgMiles(s, r), c = K.perSiding ? K.perSiding * Math.max(1, Math.round(mi / K.every)) : K.perMile * K.share * mi;
     var sh = upgShared(s, r, kind);
     if (sh) c = Math.max(c * (UPG().sharedFloor || 0), c - K.perMile * K.share * sh.miles);
     return Math.round(c * s.costIndex);
@@ -2037,12 +2247,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     })[0] || null;
   }
   function upgStateShare(s, r) { var X = UPG(); return r.line === 'SS' ? clamp(X.stateShare0 + X.stateSlope * (s.meters.states - 50), 0, X.stateMax) : 0; }
-  function upgOwners(r) { return restrictiveOwners(r).freight; }
+  // owners who must agree to work on the track: a segment can name them (Metro-North on the Hudson Line, CSX as lessor)
+  function upgOwners(r) { return r.upgOwners ? r.upgOwners.slice() : restrictiveOwners(r).freight; }
   function upgChance(s, r) {
     var X = UPG(), C = D.capacity, fr = upgOwners(r);
     if (!fr.length) return 1;
-    return Math.min.apply(null, fr.map(function (h) { return clamp(C.owner[h].chance + X.hostBonus + C.meterSlope * ((s.meters[h] || 50) - 50), 0.05, 0.95); }));
+    return Math.min.apply(null, fr.map(function (h) { var o = C.owner[h], m = s.meters[o.meter || h]; return clamp(o.chance + X.hostBonus + (r.upgBonus || 0) + C.meterSlope * ((m || 50) - 50), 0.05, 0.95); }));
   }
+  function ownerLabel(h) { var o = D.capacity.owner[h]; return (o && o.name) || h; }
+  function upgOwnerNames(r) { return upgOwners(r).map(ownerLabel); }
   function upgLag(r) { var fr = upgOwners(r); return fr.length ? Math.max.apply(null, fr.map(function (h) { return D.capacity.owner[h].lagQ; })) : 1; }
   function upgElectric(r) { return (r.ownPools || r.pools).indexOf('elecLoco') >= 0 || r.id === 'keystone'; }
   // '' if the player may start this upgrade now, otherwise the reason
@@ -2051,22 +2264,25 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!K || !r) return 'Unknown upgrade.';
     if (r.line === 'NEC') return 'NEC track is improved through the megaprojects.';
     if (!r.active) return 'The route is not running.';
+    var uDone = (s.upgrades || {})[upgKey(r.id, kind)];
+    if (!r.seg && !uDone && upgMiles(s, r) < 1) return 'Runs only on the ' + routeCorrNames(r) + ': upgrade its segments instead (listed after the routes).';
     if (K.ssOnly && r.line !== 'SS') return 'Only on state corridors.';
     var xr = routeExtra(r); if (xr.noUpg && xr.noUpg[kind]) return xr.noUpgWhy || 'Not needed on this route.';
-    if (K.elecOnly) { if (upgElectric(r)) return 'Already electrified.'; if (X.electrifiable.indexOf(r.id) < 0) return 'No electrification plan for this route.'; }
+    if (K.elecOnly) { if (r.seg) { if (!r.elec) return 'No electrification plan for this segment.'; } else { if (upgElectric(r)) return 'Already electrified.'; if (X.electrifiable.indexOf(r.id) < 0) return 'No electrification plan for this route.'; } }
     var u = (s.upgrades || {})[upgKey(r.id, kind)];
     if (u) return u.done ? 'Done.' : 'Under construction until ' + turnInfo(u.buildEnd).label + '.';
     if ((s.upgPending || []).some(function (a) { return a.route === r.id && a.kind === kind; })) return 'Waiting for the track owner.';
     if (s.flags['upgRetry_' + upgKey(r.id, kind)] > s.turn) return 'Turned down; you can ask again in ' + turnInfo(s.flags['upgRetry_' + upgKey(r.id, kind)]).label + '.';
     return '';
   }
+  function routeCorrNames(r) { var o = []; CORR().forEach(function (C) { if (!isNec(C) && (C.products.indexOf(r.id) >= 0 || branchDef(r.id, C))) o.push(C.name); }); return o.join(' and ') || 'corridor'; }
   function upgApply(s, it, R) {
-    var r = routeOf(s, it.route), kind = it.kind;
+    var r = upgTarget(s, it.route), kind = it.kind;
     if (upgBlocked(s, r, kind)) return;
     var K = UPG().kinds[kind];
     s.upgPending = (s.upgPending || []).concat([{ route: r.id, kind: kind, resolveTurn: s.turn + upgLag(r), chance: upgChance(s, r) }]);
     var fr = upgOwners(r);
-    R.notes.push(K.name + ' on the ' + r.name + ': ' + (fr.length ? 'asked ' + fr.join(' and ') + ' to allow the work; an answer is due ' + turnInfo(s.turn + upgLag(r)).label + '.' : 'the owners have agreed; work starts next quarter.'));
+    R.notes.push(K.name + ' on the ' + r.name + ': ' + (fr.length ? 'asked ' + fr.map(ownerLabel).join(' and ') + ' to allow the work; an answer is due ' + turnInfo(s.turn + upgLag(r)).label + '.' : 'the owners have agreed; work starts next quarter.'));
   }
   function upgStep(s, R) {
     if (!UPG()) return;
@@ -2074,7 +2290,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.upgrades = s.upgrades || {};
     s.upgPending = (s.upgPending || []).filter(function (a) {
       if (now < a.resolveTurn) return true;
-      var r = routeOf(s, a.route), K = X.kinds[a.kind], key = upgKey(a.route, a.kind);
+      var r = upgTarget(s, a.route), K = X.kinds[a.kind], key = upgKey(a.route, a.kind);
       if (!r) return false;
       if (rand(s) < a.chance) {
         var total = upgCost(s, r, a.kind), st = upgStateShare(s, r);
@@ -2085,27 +2301,27 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       } else {
         s.flags['upgRetry_' + key] = now + X.retryQ;
         upgOwners(r).forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] - 1, 0, 100); });
-        R.notes.push(upgOwners(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.');
+        R.notes.push(upgOwnerNames(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.');
       }
       return false;
     });
     Object.keys(s.upgrades).forEach(function (key) {
-      var u = s.upgrades[key], r = routeOf(s, u.route), K = X.kinds[u.kind];
+      var u = s.upgrades[key], r = upgTarget(s, u.route), K = X.kinds[u.kind];
       if (u.done || !r) return;
       // Amtrak pays its share as the work goes on
       var q = Math.min(u.amtrak - u.paid, u.amtrak / K.buildQ);
       if (q > 0) { chargeCapital(s, q); u.paid += q; }
       if (now >= u.buildEnd) {
         u.done = true;
-        var add = K.fx.rt, ck = capKey(r);
+        var add = K.fx.rt, ck = r.seg ? r.id : capKey(r);
         if (add && s.slotCap[ck] !== undefined) s.slotCap[ck] = Math.round((s.slotCap[ck] + add) * 100) / 100;
         s.meters.riders = clamp(s.meters.riders + 1, 0, 100);
-        R.notes.push(K.name + ' on the ' + r.name + ' is finished.' + (add ? ' The ceiling rises by ' + add + ' round trip' + (add > 1 ? 's' : '') + ' a day.' : '') + (u.kind === 'electrify' ? ' Amtrak trains on the route now use electric locomotives.' : ''));
+        R.notes.push(K.name + ' on the ' + r.name + ' is finished.' + (add ? ' The ceiling rises by ' + add + ' round trip' + (add > 1 ? 's' : '') + ' a day.' : '') + (u.kind === 'electrify' ? (r.seg ? ' Trains that run only on wired track now use electric locomotives.' : ' Amtrak trains on the route now use electric locomotives.') : ''));
       }
     });
   }
   // an electrified route's Amtrak trains draw electric locomotives instead of diesels
-  function elecPools(s, r, arr) { return upgDone(s, r.id, 'electrify') ? arr.map(function (id) { return id === 'dieselLoco' ? 'elecLoco' : id; }).filter(function (id, i, a) { return a.indexOf(id) === i; }) : arr; }
+  function elecPools(s, r, arr) { return routeWired(s, r) ? arr.map(function (id) { return id === 'dieselLoco' ? 'elecLoco' : id; }).filter(function (id, i, a) { return a.indexOf(id) === i; }) : arr; }
   function hsrSeg(id) { return SP().hsr.segments.filter(function (x) { return x.id === id; })[0]; }
   function hsrSpeedup(s, r) {
     return sum(Object.keys(s.hsr || {}), function (id) { var x = s.hsr[id], d = hsrSeg(id); return d && d.route === r.id && x.buildEnd !== null && s.turn >= x.buildEnd ? d.speedup : 0; });
@@ -2276,7 +2492,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.corridor.ldNet = s.corridor.ldNet || { open: false, pending: null, retry: 0 };
     // a save from before the second-round routes were added has no route objects for them: rebuild the
     // game's starting state from the same seed (route calibration depends only on today's network) and take them
-    var miss = (D.newRoutes || []).filter(function (pj) { return (pj.round2 || pj.ldNet || pj.unlockFlag) && pj.kind === 'new' && !routeOf(s, pj.id); });
+    var miss = (D.newRoutes || []).filter(function (pj) { return (pj.round2 || pj.ldNet || pj.unlockFlag || pj.addOld) && pj.kind === 'new' && !routeOf(s, pj.id); });
     if (miss.length && s.routes && s.levers) {
       var fresh = newGame(s.seed, { difficulty: s.difficulty });
       miss.forEach(function (pj) { var r = routeOf(fresh, pj.id); if (r) s.routes.push(clone(r)); });
@@ -2285,7 +2501,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     (D.newRoutes || []).forEach(function (pj) {
       var st = s.projects[pj.id];
       if (!st) s.projects[pj.id] = projectState(s, pj);
-      else if ((pj.round2 || pj.ldNet || pj.unlockFlag) && st.na && routeOf(s, pj.kind === 'new' ? pj.id : pj.target)) delete st.na;
+      else if ((pj.round2 || pj.ldNet || pj.unlockFlag || pj.addOld) && st.na && routeOf(s, pj.kind === 'new' ? pj.id : pj.target)) delete st.na;
     });
   }
   // ---- unlock rounds: a second Corridor ID round (Connects US routes FRA passed over), and Congress funding the
@@ -2522,13 +2738,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.engine = {
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,
     cabShare: cabShare, cabConvBlocked: cabConvBlocked, cabConvApply: cabConvApply, cabEnsure: cabEnsure, carsFrom: carsFrom,
-    upgFx: upgFx, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
+    upgFx: upgFx, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgOwnerNames: upgOwnerNames, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
     turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };
