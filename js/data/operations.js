@@ -29,7 +29,11 @@ RW.data.corridorOptions = {
   "hiawatha": ["amfleet"], "lincoln": ["amfleet", "superliner"], "illini-saluki": ["amfleet", "superliner"],
   "il-zephyr": ["amfleet", "superliner"], "missouri": ["amfleet", "superliner"], "borealis": ["amfleet", "superliner"],
   "surfliner": ["amfleet"], "capitol-corridor": ["amfleet"], "gold-runner": ["amfleet"],
-  "carolinian-piedmont": ["amfleet"], "piedmont": ["amfleet"]
+  "carolinian-piedmont": ["amfleet"], "piedmont": ["amfleet"],
+  // new state routes that run on state-bought cars (New routes tab)
+  "quad-cities": ["amfleet", "superliner"], "peoria": ["amfleet", "superliner"], "rockford": ["amfleet", "superliner"],
+  "front-range": ["amfleet", "superliner"], "nlx": ["amfleet", "superliner"], "phx-tucson": ["amfleet", "superliner"],
+  "s-line": ["amfleet"], "nc-wilmington": ["amfleet"], "nc-asheville": ["amfleet"], "nc-winston": ["amfleet"], "nc-fayetteville": ["amfleet"]
 };
 RW.data.corridorEquipSrc = {"all": ["est", "Amfleet I and Superliner coaches have been added to Midwest, California and North Carolina state trains when state cars were short or demand peaked; Superliners stay off routes that touch the NEC. The added cars come from Amtrak's own pools, so they shorten trains elsewhere"]};
 

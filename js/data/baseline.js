@@ -159,13 +159,44 @@ RW.data.megaprojects = [
   // is Amtrak's own share. It finishes on a schedule (new tunnel, then the rebuilt North River Tunnel), not when
   // Amtrak's share is spent: each quarter Amtrak funds less than half its share, or a federal pause hits, the dates slip.
   {"id": "hudson", "name": "Hudson Tunnel Project (Gateway)", "partner": true, "budget": 1500, "spent": 400, "quarterNeed": 25,
-   "phase1": 32, "phase2": 44, "benefit1": {"necDelay": 0.02}, "benefit": {"sogr": 5, "necDelay": 0.02, "necSlots": 6}}
+   "phase1": 32, "phase2": 44, "benefit1": {"necDelay": 0.02}, "benefit": {"sogr": 5, "necDelay": 0.02, "necSlots": 6}},
+  // Dec 17: proposed megaprojects. They draw no money until you start one (Proposed megaprojects, Infrastructure and
+  // capital tab). Budgets are Amtrak's estimated share of the sources' total costs; buildQ is quarters at full funding.
+  {"id": "wus", "name": "Washington Union Station expansion", "proposed": true, "pc": 6, "total": 11600, "budget": 4640, "buildQ": 40, "benefit": {"sogr": 2, "necDelay": 0.01, "necSlots": 4}},
+  {"id": "portalSouth", "name": "Portal South Bridge", "proposed": true, "pc": 4, "total": 2500, "budget": 1250, "buildQ": 24, "benefit": {"sogr": 2, "necDelay": 0.01, "necSlots": 4}},
+  {"id": "pelhamBay", "name": "Pelham Bay Bridge replacement", "proposed": true, "pc": 3, "total": 1000, "budget": 1000, "buildQ": 20, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
+  {"id": "devon", "name": "Devon Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 1075, "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
+  {"id": "saugatuck", "name": "Saugatuck River Bridge replacement", "proposed": true, "pc": 2, "total": 800, "budget": 200, "buildQ": 20, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
+  {"id": "walk", "name": "Walk Bridge replacement (Norwalk)", "proposed": true, "pc": 2, "total": 600, "budget": 150, "buildQ": 16, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
+  {"id": "cosCob", "name": "Cos Cob Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 1075, "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
+  {"id": "kingstonNH", "name": "Kingston–New Haven bypass", "proposed": true, "pc": 8, "total": 5000, "budget": 2500, "buildQ": 40, "benefit": {"sogr": 1, "necDelay": 0.01, "necTripTime": -0.04, "necSlots": 6}},
+  {"id": "sharonHP", "name": "Sharon–Hyde Park new segment", "proposed": true, "pc": 5, "total": 3000, "budget": 1500, "buildQ": 32, "benefit": {"sogr": 1, "necTripTime": -0.01, "necSlots": 4}},
+  {"id": "nrGreens", "name": "New Rochelle–Greens Farms new segment", "proposed": true, "pc": 10, "total": 15000, "budget": 6000, "buildQ": 48, "benefit": {"sogr": 1, "necDelay": 0.01, "necTripTime": -0.03, "necSlots": 8}},
+  {"id": "nhStamford", "name": "New Haven–Stamford bypasses", "proposed": true, "pc": 5, "total": 3900, "budget": 1950, "buildQ": 32, "benefit": {"sogr": 1, "necTripTime": -0.01, "necSlots": 2}},
+  {"id": "nbSecaucus", "name": "North Brunswick–Secaucus new segment", "proposed": true, "pc": 10, "total": 15000, "budget": 6000, "buildQ": 48, "benefit": {"sogr": 1, "necDelay": 0.01, "necTripTime": -0.02, "necSlots": 8}},
+  {"id": "phlBridesburg", "name": "30th Street–Bridesburg new segment and curve change", "proposed": true, "pc": 5, "total": 4000, "budget": 2000, "buildQ": 32, "benefit": {"sogr": 1, "necTripTime": -0.01, "necSlots": 3}},
+  {"id": "deAirport", "name": "Delaware and Philadelphia Airport new segments", "proposed": true, "pc": 6, "total": 6000, "budget": 3000, "buildQ": 36, "benefit": {"sogr": 1, "necTripTime": -0.015, "necSlots": 4}}
 ];
+RW.data.megaprojects.forEach(function (m) { if (m.proposed) { m.spent = 0; m.quarterNeed = Math.round(m.budget / m.buildQ); } });
 RW.data.megaprojectsSrc = {
   "gunpowder": ["amtrak-md-bridges", "est", "Built 1913. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 145 mph and adds track capacity. Budget and spend to date are estimates."],
   "bush": ["amtrak-md-bridges", "est", "113 years old. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 160 mph and adds track capacity. Budget and spend to date are estimates."],
   "dock": ["amtrak-md-bridges", "est", "Nearly a century old; Amtrak awarded construction contracts in summer 2026. Budget is an estimate."],
   "hudson": ["hudson-overview", "hudson-2026", "est", "Gateway Development Commission: a $16B project; the new tunnel enters service in 2035 and the rebuilt North River Tunnel in 2038. With one old tube closed, trans-Hudson service would fall from 24 to 6 trains an hour. Amtrak's share and the six added round trips are game estimates (the full doubling also needs Penn Station expansion, which is unfunded)."],
+  "wus": ["c37", "est", "CONNECT NEC 2037: about $11.6B for the long-term expansion of Washington Union Station. Amtrak's share (40%) is an estimate."],
+  "portalSouth": ["c37", "est", "CONNECT NEC 2037: about $2.5B; a second bridge over the Hackensack River that completes Gateway's four tracks. Amtrak's share (half) is an estimate."],
+  "pelhamBay": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate; Amtrak owns this bridge on the Hell Gate Line."],
+  "devon": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Connecticut owns the New Haven Line; Amtrak's quarter share is an estimate."],
+  "saugatuck": ["c37", "est", "CONNECT NEC 2037: about $0.8B. Amtrak's quarter share is an estimate."],
+  "walk": ["c37", "est", "CONNECT NEC 2037: about $0.6B, under construction by Connecticut. Amtrak's quarter share is an estimate."],
+  "cosCob": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Amtrak's quarter share is an estimate."],
+  "kingstonNH": ["transitcosts", "est", "Transit Costs Project (2024 prices): about $5.0B, saving about 32 minutes on express New York–Boston trips. Amtrak's 2026 New Haven–Providence study is looking at new alignments here."],
+  "sharonHP": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate."],
+  "nrGreens": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate."],
+  "nhStamford": ["transitcosts", "est", "Transit Costs Project (2024 prices): about $3.9B in the high-investment scenario, saving about 7 minutes."],
+  "nbSecaucus": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate."],
+  "phlBridesburg": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative, with a curve change near Bridesburg and Holmesburg. Cost is an estimate."],
+  "deAirport": ["necfuture", "est", "NEC FUTURE: new segments between Newport and Edgemoor (Delaware) and between Baldwin and 30th Street by Philadelphia International Airport. Cost is an estimate."],
   "necSlots": ["est", "Round trips added to the NEC ceiling when a project finishes: more for projects that add tracks or restore tunnel capacity (East River Tunnel, Susquehanna, Frederick Douglass Tunnel), one for single bridge replacements."],
   "all": ["est", "Project names from the design doc (NEC Commission, board deck). Budgets, spend to date and pace are rough estimates and are the top item to source next"]
 };
@@ -186,6 +217,7 @@ RW.data.capitalCategories = [
   {"id": "ada", "name": "ADA", "necOnly": false, "fy25": 182.0},
   {"id": "other", "name": "Safety, technology and other", "necOnly": false, "fy25": 914.9}
 ];
+RW.data.stationsBaseQ = 100;   // $M a quarter of station capital, FY25 pace including the Washington and Penn Station grants
 RW.data.capitalSrc = {"fy25": ["board-dec25", "FY25 capital spend by category, $M"]};
 
 // Stakeholders. All start near the middle; hosts start lower where STB history exists.

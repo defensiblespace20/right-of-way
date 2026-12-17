@@ -32,6 +32,49 @@ RW.data.compat = [
 RW.data.compatSrc = {"compat": ["est", "Clearance limits are widely documented (Superliners are confined to routes west of Chicago and New Orleans plus Washington and Lorton). Capacity per car from typical seating plans (wiki-rolling-stock)"]};
 
 // ---------- sleepers ----------
+// ---------- one-time actions aimed at a single group (Dec 17) ----------
+// cost: $M operating; now: meter change at once; perQ: meter change each quarter for "quarters"; otpK: extra riders points
+// a quarter for each point system OTP is below 80; coolQ: quarters before it can be started again. Game estimates.
+RW.data.meterActions = [
+  {"id": "laborCommittee", "name": "Set up a joint labor-management safety and training committee", "group": "Leadership", "pc": 2, "cost": 4, "now": {}, "perQ": {"labor": 0.8}, "quarters": 6, "coolQ": 8,
+   "describe": "Union and management leaders meet regularly on safety, training and scheduling. Relations improve slowly over a year and a half, without giving anything away at the bargaining table."},
+  {"id": "indReview", "name": "Commission an independent review of a troubled program", "group": "Leadership", "pc": 2, "cost": 5, "now": {"riders": -1, "approps": -1}, "perQ": {"oversight": 1.2}, "quarters": 4, "coolQ": 8,
+   "describe": "Bring in outside reviewers and publish what they find. The findings embarrass Amtrak at first, but the Inspector General and the oversight committees see a management that fixes its own problems."},
+  {"id": "custRecovery", "name": "Start a customer service recovery program", "group": "Sales", "pc": 1, "cost": 10, "now": {}, "perQ": {"riders": 0.6}, "otpK": 0.04, "quarters": 3, "coolQ": 4,
+   "describe": "Automatic refunds and credits for long delays, better delay alerts and more station staff when trains are late. Riders forgive more, especially when trains are running late."},
+  {"id": "stateSummit", "name": "Host a state partners summit", "group": "Hosts and partners", "pc": 1, "cost": 1, "now": {"states": 2}, "perQ": {}, "quarters": 0, "coolQ": 4,
+   "describe": "Bring the state rail directors together on costs, equipment and schedules. Cheap and welcome, but once a year at most."}
+];
+
+// ---------- long-distance levers (Dec 17) ----------
+// onboard staffing by route: lean, standard or enhanced. All figures are game estimates.
+RW.data.ldStaff = {
+  "levels": {
+    "-1": {"name": "Lean", "cost": -0.035, "sleeperRiders": -0.04, "coachRiders": -0.01, "sleeperYield": 0,
+           "describe": "One sleeping car attendant for every two sleepers, and coach attendants shared between cars"},
+    "0":  {"name": "Standard", "cost": 0, "sleeperRiders": 0, "coachRiders": 0, "sleeperYield": 0, "describe": "Today's staffing"},
+    "1":  {"name": "Enhanced", "cost": 0.02, "sleeperRiders": 0.02, "coachRiders": 0, "sleeperYield": 0.05,
+           "describe": "Turndown service, amenity kits and a lounge host"}
+  },
+  "leanLabor": -3,       // labor meter, once for each route moved to lean staffing
+  "src": ["est", "Onboard staffing savings and rider responses are game estimates"]
+};
+// refresh a family's sleeping cars: capital per car, paid over the build; afterwards sleeper riders pay and ride more
+RW.data.sleeperRefresh = {
+  "pc": 3, "perCar": 1.5, "buildQ": 4, "yield": 0.08, "riders": 0.03,
+  "families": {"single": {"pool": "vlSleeper", "name": "Viewliner sleepers"}, "bilevel": {"pool": "slSleeper", "name": "Superliner sleepers"}},
+  "src": ["est", "Refresh cost per car and the fare and rider lift are game estimates"]
+};
+// states pay part of the added cost of running a three-days-a-week long-distance train every day
+RW.data.ldState = {
+  "pc": 3, "studyCost": 1, "lagQ": 2, "base": 0.3, "perMeter": 0.008, "min": 0.1, "max": 0.7, "share": 0.35, "states": 2,
+  "routes": {
+    "cardinal": "Virginia, West Virginia, Kentucky, Ohio, Indiana and Illinois",
+    "sunset-limited": "Louisiana, Texas, New Mexico, Arizona and California"
+  },
+  "src": ["est", "Daily Cardinal and Sunset Limited service has long been urged by the states along both routes and was studied in FRA's long-distance study; the state share and odds are game estimates"]
+};
+
 RW.data.sleeper = {
   "riderShareLD": 0.15,        // share of long-distance riders in sleepers
   "revenueShareLD": 0.38,      // share of long-distance ticket revenue from sleepers
@@ -120,7 +163,11 @@ RW.data.slotGroups = {
 };
 RW.data.capacity = {
   "ceiling": {"AMTK": 0.25, "COMM": 0.15},   // extra round trips allowed without a deal, as a share of today's (at least 1); freight hosts allow none
-  "freightTrigger": 0.2,                     // a freight owner of this share of route-miles or more must agree
+  "freightTrigger": 0.2,
+  // what Amtrak offers to pay toward the owner's track work, above the standard estimate, and how much each offer lifts
+  // every owner's chance of agreeing; a finished upgrade, capacity project or megaproject on the same line adds builtBonus
+  "offers": [{"name": "Standard offer", "extra": 0, "bonus": 0}, {"name": "Pay 25% more", "extra": 0.25, "bonus": 0.07}, {"name": "Pay 50% more", "extra": 0.5, "bonus": 0.14}],
+  "builtBonus": 0.08,                     // a freight owner of this share of route-miles or more must agree
   "owner": {
     "AMTK": {"chance": 0.85, "lagQ": 1, "costPerMile": 0.02, "meter": "necPartners"},
     "COMM": {"chance": 0.65, "lagQ": 2, "costPerMile": 0.25, "meter": "necPartners"},

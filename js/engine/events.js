@@ -351,8 +351,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s) { return { nec: -40, flags: { delay_airoNec: s.turn + 2 } }; }
     ] });
 
-  card({ id: 'overrun', weight: function (s) { return s.megaprojects.some(function (m) { return !m.done; }) ? 0.1 : 0; }, setup: function (s) {
-      var open = s.megaprojects.filter(function (m) { return !m.done; }); var m = open[Math.floor(E().rand(s) * open.length)]; return { id: m.id, name: m.name }; },
+  card({ id: 'overrun', weight: function (s) { return s.megaprojects.some(function (m) { return !m.done && !E().megaIdle(m); }) ? 0.1 : 0; }, setup: function (s) {
+      var open = s.megaprojects.filter(function (m) { return !m.done && !E().megaIdle(m); }); var m = open[Math.floor(E().rand(s) * open.length)]; return { id: m.id, name: m.name }; },
     card: function (s, ctx) { return {
     title: 'Cost overrun on the ' + ctx.name,
     body: 'The contractor reports unforeseen ground conditions. The estimate to finish is up 12%.',
@@ -637,7 +637,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (room < 1) { R.notes.push('The ' + E().capName(s, key) + ' is at its physical limit of ' + E().fmtRt(E().necLimit(s, key)) + ' round trips a day. Only a capacity project can raise it.'); return; }
         it.add = Math.min(+it.add, Math.floor(room));
       }
-      var d = E().capacityDeal(s, r, +it.add);
+      var d = E().capacityDeal(s, r, +it.add, +it.offer || 0);
       s.negotiations.push({ route: key, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who });
       s.eventOpCost = (s.eventOpCost || 0) + RW.data.capacity.studyCost;
       R.notes.push('Opened capacity talks for the ' + E().capName(s, key) + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
@@ -749,6 +749,56 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.reprogramPending = { amount: amt, resolveTurn: s.turn + WC.reprogram.lagQ, chance: E().reprogramChance(s) };
       R.notes.push('Asked appropriators to let $' + amt + 'M of coming grants count as working capital. An answer is due ' + E().turnInfo(s.reprogramPending.resolveTurn).label + '.');
     } };
+  // one-time actions aimed at a single group
+  RW.data.meterActions.forEach(function (d) {
+    RW.initiatives['act_' + d.id] = { name: d.name, pc: d.pc, group: d.group, describe: d.describe, cost: d.cost, costKind: 'op', meterAction: d.id,
+      apply: function (s, it, R) {
+        if (E().meterActBlocked(s, d.id)) return;
+        s.programOpCost = (s.programOpCost || 0) + d.cost;
+        Object.keys(d.now).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + d.now[k], 0, 100); });
+        s.meterActs = (s.meterActs || []).concat([{ id: d.id, start: s.turn, until: s.turn + d.quarters }]);
+        R.notes.push(d.name + ': under way.');
+      } };
+  });
+  // it = { type: 'startMega', id }: start a proposed megaproject; it then draws on the bridges and tunnels share of capital
+  RW.initiatives.startMega = { name: 'Start a proposed megaproject', pc: 0, group: 'Megaprojects',
+    describe: 'Commit to a proposed NEC megaproject. From next quarter it draws on the bridges and tunnels share of capital like the others.',
+    apply: function (s, it, R) {
+      if (E().megaStartBlocked(s, it.id)) return;
+      var m = s.megaprojects.filter(function (x) { return x.id === it.id; })[0];
+      m.started = true; m.startTurn = s.turn;
+      if (s.levers && s.levers.megaPace) s.levers.megaPace[m.id] = s.levers.megaPace[m.id] || 'fund';
+      R.notes.push('Started the ' + m.name + ': Amtrak\'s share is about $' + Math.round(m.budget) + 'M, about $' + Math.round(m.quarterNeed) + 'M a quarter at full pace.');
+    } };
+  // it = { type: 'sleeperRefresh', family }: refresh one family's sleeping cars
+  RW.initiatives.sleeperRefresh = { name: 'Refresh the sleeping cars', pc: RW.data.sleeperRefresh.pc, group: 'Equipment',
+    describe: 'Rebuild the rooms in one family of sleeping cars: new mattresses, finishes, lighting, outlets and showers. Paid from capital over a year; afterwards sleeper riders on every route using those cars pay more and a few more of them ride.',
+    apply: function (s, it, R) {
+      var X = RW.data.sleeperRefresh, F = X.families[it.family]; if (!F || (s.slRefresh || {})[it.family]) return;
+      var total = E().refreshCost(s, it.family);
+      s.slRefresh = s.slRefresh || {}; s.slRefresh[it.family] = { start: s.turn, end: s.turn + 1 + X.buildQ, total: total, paidQ: 0, done: false };
+      R.notes.push('Started refreshing the ' + F.name + ': $' + Math.round(total) + 'M over ' + X.buildQ + ' quarters.');
+    } };
+  // it = { type: 'ldState', route }: ask the states along a three-days-a-week route to help pay for daily service
+  RW.initiatives.ldState = { name: 'Ask states to help pay for daily long-distance service', pc: RW.data.ldState.pc, group: 'Network',
+    describe: 'Ask the states along a long-distance train that runs three days a week to pay part of the cost of running it every day. If they agree, the host railroad\'s limit rises to one train a day, the train is set to run daily, and the states pay their share of the loss on the added trips. Better state relations raise the odds.',
+    apply: function (s, it, R) {
+      var X = RW.data.ldState, r = s.routes.filter(function (q) { return q.id === it.route; })[0];
+      if (!r || E().ldStateCands(s).indexOf(r) < 0) return;
+      s.eventOpCost = (s.eventOpCost || 0) + X.studyCost;
+      s.ldStatePending = (s.ldStatePending || []).concat([{ route: r.id, resolveTurn: s.turn + X.lagQ, chance: E().ldStateChance(s) }]);
+      R.notes.push('Asked the states along the ' + r.name + ' to help pay for daily service. An answer is due ' + E().turnInfo(s.turn + X.lagQ).label + '.');
+    } };
+  // it = { type: 'necTransfer', amount }: move NEC surplus to the National Network account
+  RW.initiatives.necTransfer = { name: 'Move NEC surplus to the National Network', pc: RW.data.params.necTransfer.pc, group: 'Financing',
+    describe: 'NEC money normally stays on the NEC. The law lets Amtrak move money between its NEC and National Network accounts, but only after telling Congress, and NEC commuter railroads and states object when NEC money leaves the corridor. Moved money pays state and long-distance losses first, then National Network capital such as new routes, corridor upgrades and equipment, instead of working capital.',
+    apply: function (s, it, R) {
+      var T = RW.data.params.necTransfer, amt = Math.min(Math.max(0, +it.amount || 0), Math.max(0, s.money.nec));
+      if (amt <= 0) { R.notes.push('There was no NEC money left to move to the National Network.'); return; }
+      s.money.nec -= amt; s.money.nn += amt;
+      bump(s, { necPartners: T.necPartners, approps: T.approps });
+      R.notes.push('Told Congress and moved $' + Math.round(amt) + 'M of NEC money to the National Network account. NEC commuter railroads and states are unhappy.');
+    } };
   RW.initiatives.realEstate = { name: 'Sell or lease property', pc: WC.realEstate.pc, group: 'Financing',
     describe: 'Turn real estate and commercial rights into money: sell for cash in working capital now, or sign a long lease that pays every quarter as ancillary revenue (starting after two quarters). Each property can be used once.',
     apply: function (s, it, R) {
@@ -793,7 +843,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         parts.push({ pool: ln.pool, id: pt.id });
         total += ln.units * n * O.costPer * share;
       });
-      E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare));
+      E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare), kind === 'acelaOption');
       s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + Math.max(O.firstQ, after), total: total, tranches: n, parts: parts, share: share, lease: lease, mix: mixUsed || undefined });
       if (lease) how = (how ? how + ', ' : '') + 'on an operating lease';
       Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
@@ -864,7 +914,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     apply: function (s, it, R) {
       var X = SPX.nightSleeper;
       if (s.nightSleeper) return;
-      E().chargeCapital(s, X.setup * s.costIndex);
+      E().chargeCapital(s, X.setup * s.costIndex, true);
       s.nightSleeper = { turn: s.turn, from: s.turn + X.lagQ };
       bump(s, X.meters);
       R.notes.push('Sleepers return to the overnight Boston to Washington train in ' + E().turnInfo(s.turn + X.lagQ).label + '.');
@@ -886,7 +936,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (s.acelaConv && s.acelaConv.done < s.acelaConv.target) return;
       if (n <= 0) return;
       var prev = s.acelaConv ? s.acelaConv.done : 0;
-      E().chargeCapital(s, n * A.costPer * A.depositShare * s.costIndex);
+      E().chargeCapital(s, n * A.costPer * A.depositShare * s.costIndex, true);
       s.acelaConv = { target: prev + n, done: prev, perQ: A.perQ, start: s.turn + A.firstQ };
       R.notes.push('Ordered cars to lengthen ' + n + ' NextGen Acela sets to 12 cars. Conversions start ' + E().turnInfo(s.turn + A.firstQ).label + '.');
     } };
@@ -925,7 +975,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       // deliveries carry on at the order's pace, shared so every car type finishes together
       var left = E().sum(live, function (x) { return Math.max(0, x.pt.target - x.pt.units); });
       if (rate > 0 && left > 0) live.forEach(function (x) { x.pt.perQuarter = rate * Math.max(0, x.pt.target - x.pt.units) / left; });
-      E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare));
+      E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare), it.kind === 'acelaOption');
       o.tranches = (o.tranches || 1) + n; o.total += add; if (mix) o.mix = mix;
       R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
     } };

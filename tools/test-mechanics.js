@@ -961,5 +961,111 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var h = E.newGame('bridges');
   check('The Maryland bridges and the Dock Bridge are NEC megaprojects; BWI fourth track is a capacity project', ['gunpowder', 'bush', 'dock'].every(function (id) { return h.megaprojects.some(function (m) { return m.id === id; }); }) && E.necProjectDef('bwiFour').seg === 'nec-wp');
 })();
+// Dec 17 political capital: a track record grows it, and money buys more
+(function () {
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv); }
+  var a = E.newGame('pc1'), b = E.newGame('pc1'); a.bc = 70; b.bc = 70;
+  var la = E.clone(a.levers), lb = E.clone(b.levers); lb.govSpend = 5;
+  var a1 = go(a, la), b1 = go(b, lb);
+  check('Public and government affairs spending buys political capital and costs money', b1.pc > a1.pc + 1.5 && b1.last.result < a1.last.result - 4, 'PC ' + a1.pc.toFixed(1) + ' -> ' + b1.pc.toFixed(1) + ', result ' + a1.last.result.toFixed(1) + ' -> ' + b1.last.result.toFixed(1));
+  check('Spending more buys less per dollar', E.govPc(6) / 6 < E.govPc(1) / 1 && E.govPc(100) <= RW.data.params.govAffairs.maxPc);
+  var g = E.newGame('pc2'); for (var i = 0; i < 8; i++) { g.bc = 70; g = go(g, E.clone(g.levers)); }
+  var w = E.newGame('pc2'); for (var j = 0; j < 8; j++) { w.bc = 20; w = go(w, E.clone(w.levers)); }
+  check('A successful leader earns more political capital each quarter, a struggling one does not', E.pcIncome(g, g.levers).total > E.pcIncome(w, w.levers).total + 1 && w.pcTrack === 0, 'track ' + g.pcTrack.toFixed(2) + ' vs ' + w.pcTrack.toFixed(2));
+})();
+// Dec 17 NEC surplus: extra NEC investment, and moving NEC money to the National Network
+(function () {
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv); }
+  function rich(seed) { var g = E.newGame(seed); g.money.nec += 3000; return g; }
+  var a = rich('nx'), b = rich('nx'), la = E.clone(a.levers), lb = E.clone(b.levers); lb.necExtra = { amt: 400, use: 'sogr' };
+  var a1 = go(a, la), b1 = go(b, lb);
+  check('Extra NEC investment spends NEC money on repair', b1.sogr > a1.sogr + 0.2 && a1.money.nec - b1.money.nec > 390, 'SOGR ' + a1.sogr.toFixed(2) + ' -> ' + b1.sogr.toFixed(2) + ', NEC account ' + Math.round(a1.money.nec) + ' -> ' + Math.round(b1.money.nec));
+  var c = rich('nx'), lc = E.clone(c.levers); lc.necExtra = { amt: 400, use: 'mega' };
+  var c1 = go(c, lc), mid = 'susquehanna', ma = a1.megaprojects.filter(function (m) { return m.id === mid; })[0], mc = c1.megaprojects.filter(function (m) { return m.id === mid; })[0];
+  check('Extra NEC money speeds NEC megaprojects', mc.spent > ma.spent + 10 && c1.last.capital.extra.mega > 0, mid + ' ' + Math.round(ma.spent) + ' -> ' + Math.round(mc.spent));
+  var d = rich('nx2'); d.necProjects = { southStation: { start: 0, end: 17, total: 1500, paidQ: 0, done: false } };
+  var e = E.clone(d), ld = E.clone(d.levers), le = E.clone(e.levers); le.necExtra = { amt: 500, use: 'cap' };
+  var d1 = go(d, ld), e1 = go(e, le);
+  check('Extra NEC money pays capacity projects ahead and finishes them sooner', e1.necProjects.southStation.end < d1.necProjects.southStation.end && e1.necProjects.southStation.end >= 1 + 8, 'done turn ' + d1.necProjects.southStation.end + ' -> ' + e1.necProjects.southStation.end);
+  var f = rich('nt'), g = rich('nt'), lf = E.clone(f.levers), lg = E.clone(g.levers); lg.initiatives = [{ type: 'necTransfer', amount: 1000 }];
+  var f1 = go(f, lf), g1 = go(g, lg);
+  check('Moving NEC surplus to the National Network costs political capital and NEC goodwill, and spares working capital', g1.pc < f1.pc - 5 && g1.meters.necPartners < f1.meters.necPartners - 2 && g1.money.nec < f1.money.nec - 500 && g1.money.reserve + g1.money.nn >= f1.money.reserve + f1.money.nn - 1e-6, 'reserve+NN ' + Math.round(f1.money.reserve + f1.money.nn) + ' -> ' + Math.round(g1.money.reserve + g1.money.nn) + ', pc ' + f1.pc.toFixed(1) + ' -> ' + g1.pc.toFixed(1) + ', partners ' + f1.meters.necPartners.toFixed(1) + ' -> ' + g1.meters.necPartners.toFixed(1) + ', nec ' + Math.round(f1.money.nec) + ' -> ' + Math.round(g1.money.nec));
+})();
+(function () {
+  var s = E.newGame('draw'); s.money.nn = 0; s.money.iija = 0; s.money.nec = 1000; var r0 = s.money.reserve;
+  E.chargeCapital(s, 100);
+  check('National Network capital no longer draws NEC money automatically', s.money.nec === 1000 && s.money.reserve === r0 - 100);
+  E.chargeCapital(s, 100, true);
+  check('NEC capital still draws the NEC account first', s.money.nec === 900);
+})();
+// Dec 17 long distance: staffing, sleeper refresh, state partners for daily service
+(function () {
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv); }
+  var a = E.newGame('ld1'), b = E.newGame('ld1'), c = E.newGame('ld1'), la = E.clone(a.levers), lb = E.clone(b.levers), lc = E.clone(c.levers);
+  lb.routes['empire-builder'].staff = -1; lc.routes['empire-builder'].staff = 1;
+  var a1 = go(a, la), b1 = go(b, lb), c1 = go(c, lc), qa = route(a1, 'empire-builder').q, qb = route(b1, 'empire-builder').q, qc = route(c1, 'empire-builder').q;
+  check('Lean onboard staffing cuts cost, loses sleeper riders and angers labor', qb.cost < qa.cost * 0.97 && qb.seg.sleeper.riders < qa.seg.sleeper.riders && b1.meters.labor < a1.meters.labor - 2, 'cost ' + qa.cost.toFixed(2) + ' -> ' + qb.cost.toFixed(2) + ', labor ' + a1.meters.labor.toFixed(1) + ' -> ' + b1.meters.labor.toFixed(1));
+  check('Enhanced staffing costs more and earns more per sleeper rider', qc.cost > qa.cost && qc.seg.sleeper.rev / qc.seg.sleeper.riders > qa.seg.sleeper.rev / qa.seg.sleeper.riders * 1.03);
+  var g = E.newGame('ld2'), lg = E.clone(g.levers); lg.initiatives = [{ type: 'sleeperRefresh', family: 'bilevel' }];
+  var h = E.newGame('ld2'), lh = E.clone(h.levers);
+  g = go(g, lg); h = go(h, lh);
+  for (var i = 0; i < 5; i++) { g = go(g, E.clone(g.levers)); h = go(h, E.clone(h.levers)); }
+  var rg = route(g, 'empire-builder').q.seg.sleeper, rh = route(h, 'empire-builder').q.seg.sleeper;
+  check('A finished Superliner sleeper refresh lifts sleeper revenue on Superliner routes', E.refreshDone(g, 'bilevel') && rg.rev > rh.rev * 1.05, 'sleeper revenue ' + rh.rev.toFixed(2) + ' -> ' + rg.rev.toFixed(2));
+  var k = E.newGame('ld3'); k.meters.states = 100;
+  check('The Cardinal and the Sunset Limited can ask their states for daily service', E.ldStateCands(k).map(function (r) { return r.id; }).sort().join(',') === 'cardinal,sunset-limited');
+  var ok = false, kk;
+  for (var tr = 0; tr < 6 && !ok; tr++) {
+    kk = E.newGame('ld3-' + tr); kk.meters.states = 100; var lk = E.clone(kk.levers); lk.initiatives = [{ type: 'ldState', route: 'cardinal' }];
+    kk = go(kk, lk); kk = go(kk, E.clone(kk.levers)); ok = !!(kk.ldState && kk.ldState.cardinal);
+  }
+  kk = go(kk, E.clone(kk.levers));
+  var cq = route(kk, 'cardinal');
+  check('When the states agree, the Cardinal runs daily and they pay part of its loss', ok && cq.rt === 1 && cq.q.statePay > 0, 'rt ' + (cq && cq.rt) + ', state pays ' + (cq && cq.q.statePay.toFixed(2)));
+})();
+// Dec 17 meters: affairs spending focus and one-time actions
+(function () {
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv); }
+  var a = E.newGame('m1'), b = E.newGame('m1'), c = E.newGame('m1'), la = E.clone(a.levers), lb = E.clone(b.levers), lc = E.clone(c.levers);
+  lb.govSpend = 6; lb.govFocus = 'states'; lc.govSpend = 6; lc.govFocus = 'public';
+  var a1 = go(a, la), b1 = go(b, lb), c1 = go(c, lc);
+  check('Affairs spending focused on the states lifts states and NEC partners', b1.meters.states > a1.meters.states + 0.5 && b1.meters.necPartners > a1.meters.necPartners + 0.5 && Math.abs(b1.meters.riders - a1.meters.riders) < 0.01);
+  check('Affairs spending focused on the public lifts riders', c1.meters.riders > a1.meters.riders + 0.5);
+  var g = E.newGame('m2'), h = E.newGame('m2'), lg = E.clone(g.levers); lg.initiatives = [{ type: 'act_laborCommittee' }];
+  g = go(g, lg); h = go(h, E.clone(h.levers));
+  for (var i = 0; i < 4; i++) { g = go(g, E.clone(g.levers)); h = go(h, E.clone(h.levers)); }
+  check('The labor-management committee lifts labor over several quarters, and cannot be repeated at once', g.meters.labor > h.meters.labor + 2 && E.meterActBlocked(g, 'laborCommittee') !== '', 'labor ' + h.meters.labor.toFixed(1) + ' -> ' + g.meters.labor.toFixed(1));
+  var o = E.newGame('m3'), lo = E.clone(o.levers); lo.initiatives = [{ type: 'act_indReview' }];
+  var o0 = go(E.newGame('m3'), E.clone(E.newGame('m3').levers)); o = go(o, lo);
+  check('An independent review lifts oversight but costs a little with riders and Congress', o.meters.oversight > o0.meters.oversight && o.meters.approps < o0.meters.approps);
+})();
+// Dec 17 capacity talks: richer offers and finished work raise the odds
+(function () {
+  var s = E.newGame('cap1'), r = E.capDealRoute(s, 'empire-builder'), d0 = E.capacityDeal(s, r, 1), d2 = E.capacityDeal(s, r, 1, 2);
+  check('Offering to pay more raises the odds and the cost', d2.chance > d0.chance + 0.05 && Math.abs(d2.cost - d0.cost * 1.5) < 1e-6, d0.chance.toFixed(3) + ' -> ' + d2.chance.toFixed(3));
+  var g = E.newGame('cap2'), sg = E.capDealRoute(g, 'nec-nh'), b0 = E.capacityDeal(g, sg, 1);
+  g.megaprojects.filter(function (m) { return m.id === 'ert'; })[0].done = true;
+  var b1 = E.capacityDeal(g, sg, 1);
+  check('A finished project on the same segment makes its owners more willing', b1.built && b1.chance > b0.chance, b0.chance.toFixed(3) + ' -> ' + b1.chance.toFixed(3));
+})();
+// Dec 17 more capacity projects: proposed megaprojects wait until started; speed projects; Long Bridge
+(function () {
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv); }
+  var s = E.newGame('pm1'), idle = s.megaprojects.filter(function (m) { return E.megaIdle(m); });
+  check('Fourteen proposed megaprojects start idle and draw nothing', idle.length === 14 && go(s, E.clone(s.levers)).megaprojects.filter(function (m) { return E.megaIdle(m); }).every(function (m) { return m.spent === 0; }));
+  var a = E.newGame('pm2'), la = E.clone(a.levers); a.pc = 40; la.initiatives = [{ type: 'startMega', id: 'walk' }];
+  var a1 = go(a, la), w = a1.megaprojects.filter(function (m) { return m.id === 'walk'; })[0];
+  check('Starting a proposed megaproject costs its political capital, then it draws money', !E.megaIdle(w) && a1.pc <= 40 - 2 + 15);
+  var a2 = go(a1, E.clone(a1.levers)), w2 = a2.megaprojects.filter(function (m) { return m.id === 'walk'; })[0];
+  check('A started megaproject is funded from the bridges and tunnels share', w2.spent > 0, 'spent ' + w2.spent.toFixed(1));
+  check('25 corridor capacity or speed projects in all', E.allProjects().length === 25 && E.allProjects().filter(function (p) { return p.tripTime; }).length === 2);
+  var g = E.newGame('pm3'); g.necProjects = { frankford: { start: 0, end: 1, total: 300, paidQ: 8, done: true } };
+  var tq = E.necProjectDef('frankford').tripTime;
+  check('A finished speed project makes NEC trips faster', tq < 0);
+  var h = E.newGame('pm4');
+  check('Alexandria fourth track waits for Long Bridge; no extra main track upgrade on that segment', /Long Bridge/.test(E.necProjectBlocked(h, 'alexFour')) && /Long Bridge/.test(E.upgBlocked(h, E.upgTarget(h, 'va-wx'), 'double')));
+  h.flags.longBridgeDone = true;
+  check('With Long Bridge open, the Alexandria fourth track can start', E.necProjectBlocked(h, 'alexFour') === '');
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

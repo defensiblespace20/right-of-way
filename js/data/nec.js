@@ -32,14 +32,47 @@ RW.data.nec = {
     { id: 'bwiFour', seg: 'nec-wp', name: 'BWI Airport station and fourth track', add: 2, cost: 600, buildQ: 16, pc: 2,
       describe: 'Maryland\'s rebuild of BWI station with a fourth track and two new platforms, so Acela and Regionals can pass MARC trains stopped at the airport. In advanced planning.' },
     { id: 'bwFour', seg: 'nec-wp', name: 'Baltimore–Washington four-tracking', add: 8, cost: 2500, buildQ: 20, pc: 4, needs: 'fdt',
-      describe: 'Third and fourth tracks between Baltimore and Washington, with a bigger Washington Union Station approach, so Acela, Regionals and MARC stop getting in each other\'s way.' },
+      describe: 'Third and fourth tracks between Baltimore and Washington, so Acela, Regionals and MARC stop getting in each other\'s way. The Union Station expansion is a separate megaproject.' },
     { id: 'nhLine', seg: 'nec-nh', name: 'New Haven Line track and power', add: 6, cost: 2000, buildQ: 20, pc: 4, needs: 'ert',
-      describe: 'With Metro-North and Connecticut: new interlockings, power upgrades and a rebuilt Pelham Bay and Cos Cob, so more intercity trains fit between commuter trains.' },
+      describe: 'With Metro-North and Connecticut: new interlockings and power upgrades on the New Haven Line, so more intercity trains fit between commuter trains. The movable bridges are separate megaprojects.' },
     { id: 'southStation', seg: 'nec-hb', name: 'South Station expansion', add: 6, cost: 1500, buildQ: 16, pc: 3,
-      describe: 'More tracks and platforms at Boston South Station, which turns away trains at rush hour today.' }
+      describe: 'More tracks and platforms at Boston South Station, which turns away trains at rush hour today.' },
+    // Dec 17: projects named in CONNECT NEC 2037, NEC FUTURE and the Transit Costs Project's NEC plan. Costs are the
+    // sources' figures where given (Amtrak's share is assumed to be the whole), else estimates; added round trips are estimates.
+    { id: 'baltPenn', seg: 'nec-wp', name: 'Baltimore Penn Station track capacity', add: 3, cost: 1000, buildQ: 16, pc: 3, src: 'c37',
+      describe: 'Two new platforms and rebuilt tracks at Baltimore Penn Station, so Acela and Regionals stop waiting for platform space. Named in CONNECT NEC 2037; cost is an estimate.' },
+    { id: 'landlithWine', seg: 'nec-wp', name: 'Landlith–Wine interlocking improvement (Delaware)', add: 2, cost: 1300, buildQ: 16, pc: 3, src: 'c37',
+      describe: 'New interlockings and track through Wilmington, so fast trains can pass slow ones. CONNECT NEC 2037: about $1.3B.' },
+    { id: 'phlWilm3', seg: 'nec-wp', name: 'Philadelphia–Wilmington third track', add: 3, cost: 1500, buildQ: 20, pc: 3, src: 'c37',
+      describe: 'A third main track between Philadelphia and Wilmington, for SEPTA expresses and more intercity trains. Named in CONNECT NEC 2037; cost is an estimate.' },
+    { id: 'phl30', seg: 'nec-pn', name: '30th Street District and Penn interlocking chokepoint relief', add: 2, cost: 2200, buildQ: 20, pc: 4, src: 'c37',
+      describe: 'Rebuilt tracks, platforms and the Penn interlocking north of Philadelphia 30th Street, the junction where NEC, Keystone and SEPTA trains cross. CONNECT NEC 2037: about $2.2B; NEC FUTURE names the chokepoint.' },
+    { id: 'midLine', seg: 'nec-pn', name: 'Mid-Line Loop (New Jersey)', add: 2, cost: 400, buildQ: 12, pc: 2, src: 'transitcosts',
+      describe: 'A loop track near New Brunswick where NJ Transit trains turn back without crossing the express tracks. Cost is an estimate.' },
+    { id: 'secaucusLoop', seg: 'nec-pn', name: 'Secaucus station and loop tracks', add: 2, cost: 3500, buildQ: 24, pc: 4, src: 'c37',
+      describe: 'Loop tracks at Secaucus so Bergen County trains can reach Penn Station, with room kept on the main line for Amtrak. CONNECT NEC 2037: about $3.5B.' },
+    { id: 'harrison4', seg: 'nec-pn', name: 'Harrison fourth track', add: 2, cost: 500, buildQ: 12, pc: 2, src: 'c37',
+      describe: 'A fourth track through Harrison between Newark and the Hudson, so trains can pass at the approach to the tunnels. Named in CONNECT NEC 2037; cost is an estimate.' },
+    { id: 'frankford', seg: 'nec-pn', name: 'Frankford Junction curve change', add: 0, cost: 300, buildQ: 8, pc: 2, src: 'transitcosts', tripTime: -0.003, effect: 'faster NEC trips',
+      doneNote: 'NEC trains take the Frankford Junction curve faster.',
+      describe: 'Rebuild the sharp curve at Frankford Junction in Philadelphia, where trains must slow down hard. Faster trips; no added trains. Transit Costs Project: about $300M.' },
+    { id: 'devonWoodmont', seg: 'nec-nh', name: 'Devon–Woodmont fourth track', add: 2, cost: 400, buildQ: 12, pc: 2, src: 'c37',
+      describe: 'A fourth track east of the Devon Bridge, near Milford, so Amtrak can pass Metro-North locals. Named in CONNECT NEC 2037; cost is an estimate.' },
+    { id: 'newRochelle', seg: 'nec-nh', name: 'New Rochelle flying junction', add: 3, cost: 500, buildQ: 16, pc: 3, src: 'transitcosts',
+      describe: 'A grade-separated junction where Amtrak\'s Hell Gate Line meets Metro-North at New Rochelle, so trains stop crossing in front of each other. Transit Costs Project: about $500M.' },
+    { id: 'greenwichPC', seg: 'nec-nh', name: 'Greenwich–Port Chester bypass', add: 0, cost: 1000, buildQ: 16, pc: 3, src: 'transitcosts', tripTime: -0.005, effect: 'faster NEC trips',
+      doneNote: 'NEC trains now skip the slow curves between Greenwich and Port Chester.',
+      describe: 'A short new alignment around the curves between Greenwich and Port Chester. Faster trips; no added trains. Transit Costs Project: about $1.0B.' },
+    { id: 'readville', seg: 'nec-hb', name: 'Readville–Canton third track (Massachusetts)', add: 3, cost: 500, buildQ: 12, pc: 2, src: 'c37',
+      describe: 'Over five miles of third track between Readville and Canton, so Acela can pass MBTA trains. In CONNECT NEC 2037 and NEC FUTURE; cost is an estimate.' },
+    { id: 'pawSharon', seg: 'nec-hb', name: 'Pawtucket–Sharon added track', add: 4, cost: 2000, buildQ: 20, pc: 4, src: 'necfuture',
+      describe: 'Added main track between Pawtucket and Sharon, for more MBTA Providence trains and faster Acelas. Named in NEC FUTURE; cost is an estimate.' },
+    { id: 'pvdCap', seg: 'nec-hb', name: 'Providence station capacity improvements', add: 2, cost: 400, buildQ: 12, pc: 2, src: 'c37',
+      describe: 'More tracks and platform room at Providence. Named in CONNECT NEC 2037; cost is an estimate.' }
   ],
   // megaprojects add their round trips to their own segment
-  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', dock: 'nec-pn', gunpowder: 'nec-wp', bush: 'nec-wp', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn' },
+  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', dock: 'nec-pn', gunpowder: 'nec-wp', bush: 'nec-wp', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn',
+    wus: 'nec-wp', portalSouth: 'nec-pn', pelhamBay: 'nec-nh', devon: 'nec-nh', saugatuck: 'nec-nh', walk: 'nec-nh', cosCob: 'nec-nh', kingstonNH: 'nec-hb', sharonHP: 'nec-hb', nrGreens: 'nec-nh', nhStamford: 'nec-nh', nbSecaucus: 'nec-pn', phlBridesburg: 'nec-pn', deAirport: 'nec-wp' },
   // service patterns for the two NEC products; "off" is miles run off the spine (Springfield via Hartford)
   patterns: {
     acela: [
@@ -117,8 +150,10 @@ RW.data.empire = {
   capProjects: [
     { id: 'livingston', seg: 'emp-as', name: 'Livingston Avenue Bridge replacement', add: 6, cost: 450, buildQ: 16, pc: 3,
       describe: 'A new two-track bridge over the Hudson at Albany in place of the 1902 single-track swing bridge, which every train west or north of Albany crosses.' },
-    { id: 'hudsonPassing', seg: 'emp-nk', name: 'Hudson Line passing tracks', add: 6, cost: 800, buildQ: 20, pc: 4,
-      describe: 'With Metro-North: added tracks and interlockings between Croton and Poughkeepsie, so more intercity trains fit between commuter trains.' }
+    { id: 'hudsonPassing', seg: 'emp-nk', name: 'Spuyten Duyvil second track and Hudson Line passing tracks', add: 6, cost: 800, buildQ: 20, pc: 4, src: 'ny-sos-2025',
+      describe: 'With Metro-North: a second track at Spuyten Duyvil, where Empire Service trains share one track today, and added passing tracks up to Poughkeepsie, so more intercity trains fit between commuter trains. New York proposed the Spuyten Duyvil track in 2025.' },
+    { id: 'crotonHarmon', seg: 'emp-nk', name: 'Croton-Harmon interlocking, signal and track work', add: 1, cost: 200, buildQ: 12, pc: 2, src: 'ny-sos-2025',
+      describe: 'Rebuilt interlockings and signals at Croton-Harmon, where Amtrak trains change crews and Metro-North trains turn. Proposed by New York in 2025; cost is an estimate.' }
   ],
   patterns: {
     'empire-south': [
@@ -159,7 +194,7 @@ RW.data.vanc = {
   nodes: ['W', 'X', 'R', 'F', 'P', 'O', 'G', 'C', 'Y'],
   nodeNames: { W: 'Washington', X: 'Alexandria', R: 'Richmond', F: 'Newport News', P: 'Petersburg', O: 'Norfolk', G: 'Raleigh', C: 'Charlotte', Y: 'Roanoke' },
   segments: [
-    { id: 'va-wx', a: 'W', b: 'X', name: 'Washington–Alexandria (Long Bridge)', short: 'WAS–ALX', owner: 'CSX', ownerName: 'CSX, then Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 8, cap0: 16, limit: 22, flagAdd: { longBridgeDone: 12 }, elec: true },
+    { id: 'va-wx', a: 'W', b: 'X', name: 'Washington–Alexandria (Long Bridge)', short: 'WAS–ALX', owner: 'CSX', ownerName: 'CSX, then Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 8, cap0: 16, limit: 22, flagAdd: { longBridgeDone: 12 }, elec: true, noUpg: { sidings: 1, double: 1 }, noUpgWhy: 'The new Long Bridge (Virginia\'s project) and the Alexandria fourth track are this segment\'s added track.' },
     { id: 'va-xr', a: 'X', b: 'R', name: 'Alexandria–Richmond', short: 'ALX–RVR', owner: 'CSX', ownerName: 'CSX and Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 105, cap0: 12, limit: 22, elec: true },
     { id: 'va-rf', a: 'R', b: 'F', name: 'Richmond–Newport News', short: 'RVR–NPN', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 75, cap0: 2, limit: 6 },
     { id: 'va-rp', a: 'R', b: 'P', name: 'Richmond–Petersburg', short: 'RVR–PTB', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 25, cap0: 8, limit: 14 },
@@ -170,8 +205,10 @@ RW.data.vanc = {
     { id: 'va-xy', a: 'X', b: 'Y', name: 'Alexandria–Lynchburg–Roanoke', short: 'ALX–ROA', owner: 'NS', ownerName: 'Norfolk Southern and Virginia', hosts: { NS: 0.7, COMM: 0.3 }, miles: 225, cap0: 4, limit: 8 }
   ],
   capProjects: [
-    { id: 'thirdTrack', seg: 'va-xr', name: 'Alexandria–Richmond third track', add: 8, cost: 2000, buildQ: 24, pc: 4,
-      describe: 'Virginia\'s Transforming Rail in Virginia plan: a third main track for most of the line, so passenger trains stop waiting for CSX freight.' },
+    { id: 'thirdTrack', seg: 'va-xr', name: 'Franconia–Lorton third track, Franconia–Springfield bypass and sidings', add: 8, cost: 2000, buildQ: 24, pc: 4, src: 'vpra-2026',
+      describe: 'Virginia\'s Transforming Rail in Virginia projects south of Alexandria: the Franconia–Lorton third track, a bypass that keeps freight and passenger trains apart at Franconia–Springfield, and three-mile sidings toward Richmond, so passenger trains stop waiting for CSX freight.' },
+    { id: 'alexFour', seg: 'va-wx', name: 'Alexandria fourth track', add: 2, cost: 300, buildQ: 12, pc: 2, src: 'vpra-2026', needsFlag: 'longBridgeDone', needsFlagWhy: 'Needs the new Long Bridge open first.',
+      describe: 'Extends the four-track railroad south from the new Long Bridge to Alexandria, so the bridge\'s added tracks are not squeezed back to two. With CSX; cost is an estimate.' },
     { id: 'mainStreet', seg: 'va-rp', name: 'Richmond Main Street Station', add: 0, cost: 600, buildQ: 16, pc: 3, effect: 'more riders on Newport News, Norfolk and S-Line trains',
       riders: { 'va-newport-news': 0.06, 'va-norfolk': 0.04, 's-line': 0.05, 'carolinian-piedmont': 0.02, 'carolinian': 0.04 },
       doneNote: 'Newport News, Norfolk and S-Line trains now stop downtown, and more people ride them.',

@@ -199,6 +199,14 @@ details.assistgrp > summary { cursor: pointer; }
 details.donelist { background: #f6f7f9; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 16px 0; }
 details.donelist summary { cursor: pointer; font-weight: 600; color: var(--midnight); }
 details.donelist .grid { margin-top: 10px; opacity: 0.85; }
+details.segbox { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; margin: 0 0 8px; }
+details.segbox[open] { padding-bottom: 10px; }
+details.segbox > summary { cursor: pointer; padding: 9px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+details.segbox > summary strong { color: var(--midnight); min-width: 15em; }
+details.segbox table { margin-top: 4px; width: 100%; table-layout: fixed; }
+details.segbox td, details.segbox th { vertical-align: top; white-space: normal; overflow-wrap: break-word; }
+details.segbox td select { max-width: 100%; }
+details.segbox details.donelist { margin: 10px 0 0; }
 details.newgroup { margin: 10px 0; }
 details.newgroup > summary { cursor: pointer; font-weight: 600; color: var(--midnight); font-size: 1.05em; }
 th.sortable { cursor: pointer; user-select: none; }
