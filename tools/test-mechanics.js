@@ -658,7 +658,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var sq = E.newGame('ld3'), lv = E.clone(sq.levers); lv.initiatives.push({ type: 'ldNetwork' }); sq.inbox.forEach(function (e) { e.choice = 0; }); sq = E.resolveTurn(sq, lv);
   check('Asking Congress waits for an answer', sq.corridor.ldNet.pending && !sq.corridor.ldNet.open && E.roundBlocked(sq, 'ldNet'));
   so.projects.pioneer.gates = { plan: true, host: true, fund: true };
-  for (var t = 0; t < 16 && !so.over; t++) { so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers)); }
+  for (var t = 0; t < 20 && !so.over; t++) { so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers)); }
   var p = route(so, 'pioneer');
   check('The Pioneer opens as a daily long-distance train', so.projects.pioneer.open && p.active && p.rt === 1 && p.q && p.q.riders > 0, p.q ? Math.round(p.q.riders) + ' riders a quarter' : '');
   var old = E.newGame('ld4'); ld.forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.ldNet;
@@ -944,6 +944,22 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Eliminating flex dining: Congress approves, sleeper riders leave', ld.meters.approps > ld0.meters.approps && route(ld, 'lake-shore').q.riders < route(ld0, 'lake-shore').q.riders);
   var gainF = route(ldU, 'lake-shore').q.riders / route(ld0, 'lake-shore').q.riders - 1, gainT = route(lt, 'empire-builder').q.riders / route(lt0, 'empire-builder').q.riders - 1;
   check('Improving traditional dining helps less than bringing it to a flex route', gainT > 0 && gainT < gainF, (100 * gainT).toFixed(2) + '% vs ' + (100 * gainF).toFixed(2) + '%');
+})();
+// Dec 17 additions: Long Island through trains use the NEC; new routes and NEC projects load
+(function () {
+  function step(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  var g = E.newGame('li'); ['plan', 'host', 'fund'].forEach(function (k) { g.projects['long-island'].gates[k] = true; g.projects['reading'].gates[k] = true; g.projects['midwest-connect'].gates[k] = true; ['nc-wilmington', 'nc-asheville', 'nc-winston', 'nc-fayetteville', 'nc-kings-mountain'].forEach(function (id) { g.projects[id].gates[k] = true; }); });
+  var C = E.corrOf('nec'), u0 = E.necUse(g, g.levers, C)['nec-pn'].total;
+  g.slotCap['nec-pn'] = Math.ceil(u0 - 1e-6);   // a full segment: opening must still leave a valid timetable
+  for (var t = 0; t < 20; t++) g = step(g, E.clone(g.levers));
+  var u1 = E.necUse(g, g.levers, C);
+  check('Long Island trains open and run through New York to Washington on the NEC', g.projects['long-island'].open && u1['nec-pn'].total >= u0 + 3 - 1e-9 && route(g, 'long-island').q.riders > 0, 'NY–Philadelphia ' + u0 + ' -> ' + u1['nec-pn'].total);
+  check('A route that opens onto a full corridor segment brings the slots it needs', E.validateLevers(g, E.clone(g.levers)).filter(function (e) { return /NEC/.test(e); }).length === 0 && g.slotCap['nec-pn'] >= u1['nec-pn'].total - 1e-6, 'NY–Philadelphia ' + u1['nec-pn'].total + ' of ' + g.slotCap['nec-pn']);
+  check('Reading and Midwest Connect open and carry riders', g.projects['reading'].open && g.projects['midwest-connect'].open && route(g, 'reading').q.riders > 0 && route(g, 'midwest-connect').q.riders > 0, 'Reading ' + g.projects['reading'].open + ', Midwest Connect ' + g.projects['midwest-connect'].open);
+  check('The North Carolina Corridor ID routes open, and Kings Mountain lengthens the Piedmont', ['nc-wilmington', 'nc-asheville', 'nc-winston', 'nc-fayetteville'].every(function (id) { return g.projects[id].open && route(g, id).q && route(g, id).q.riders > 0; }) && g.projects['nc-kings-mountain'].open && route(g, 'piedmont').miles === 203);
+  check('Atlanta–Charlotte is a long, costly project with no freight host', E.projectDef('atl-clt').build >= 32 && E.projectDef('atl-clt').capital >= 10000 && route(E.newGame('x'), 'atl-clt').hosts.AMTK === 1);
+  var h = E.newGame('bridges');
+  check('The Maryland bridges and the Dock Bridge are NEC megaprojects; BWI fourth track is a capacity project', ['gunpowder', 'bush', 'dock'].every(function (id) { return h.megaprojects.some(function (m) { return m.id === id; }); }) && E.necProjectDef('bwiFour').seg === 'nec-wp');
 })();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

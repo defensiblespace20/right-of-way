@@ -1593,6 +1593,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
     // 8. money
     flow.ops = { nec: lineRes.NEC + accessRes, nn: lineRes.SS + lineRes.LD + ancRes - wfCost - incentives - eventCost };
+    flow.opsParts = { nec: lineRes.NEC, access: accessRes, ss: lineRes.SS, ld: lineRes.LD, anc: ancRes, crews: -wfCost, incentives: -incentives, events: -eventCost };
     s.money.nec += lineRes.NEC + accessRes;
     s.money.nn += lineRes.SS + lineRes.LD + ancRes - wfCost - incentives - eventCost;
     flow.toReserve = { nec: 0, nn: 0 };
@@ -2731,6 +2732,19 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var ck = capKey(r); s.slotCap[ck] = Math.max(s.slotCap[ck] || 0, pj.rt);
       if (!r.suspended && !s.ldCuts[r.id]) s.levers.routes[r.id].rt = pj.rt;
       R.notes.push('The ' + r.name + ' runs daily from ' + turnInfo(now).label + '.' + (pj.equip === 'none' ? ' Its extra cars come from Amtrak\'s own pools: check the Fleet tab.' : ''));
+    }
+    // a route that opens onto a shared corridor comes with the slots it needs there: its host agreement covers them
+    if (s.levers && s.levers.nec) {
+      necLevers(s, s.levers);
+      routeCorrs(r.id).forEach(function (rc) {
+        var C = rc.C, u = necUse(s, s.levers, C);
+        C.segments.forEach(function (g) {
+          if (s.slotCap[g.id] === undefined || !u[g.id] || u[g.id].total <= s.slotCap[g.id] + 1e-6) return;
+          var nw = Math.ceil(u[g.id].total - 1e-6);
+          R.notes.push('Its agreement adds ' + fmtRt(nw - s.slotCap[g.id]) + ' daily slot' + (nw - s.slotCap[g.id] === 1 ? '' : 's') + ' on ' + C.label + ' ' + g.name + ' (now ' + nw + ').');
+          s.slotCap[g.id] = nw;
+        });
+      });
     }
     bumpMeters(s, r.line === 'LD' ? X.openMetersLD : X.openMeters);
   }

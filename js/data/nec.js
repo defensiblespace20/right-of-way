@@ -29,6 +29,8 @@ RW.data.nec = {
   capProjects: [
     { id: 'pennSouth', seg: 'nec-pn', name: 'Penn Station expansion', add: 10, cost: 6000, buildQ: 28, pc: 5, needs: 'hudson',
       describe: 'New tracks and platforms south of Penn Station, so the doubled Hudson tunnels can be used in full. Amtrak\'s share of a federal, New York and New Jersey project.' },
+    { id: 'bwiFour', seg: 'nec-wp', name: 'BWI Airport station and fourth track', add: 2, cost: 600, buildQ: 16, pc: 2,
+      describe: 'Maryland\'s rebuild of BWI station with a fourth track and two new platforms, so Acela and Regionals can pass MARC trains stopped at the airport. In advanced planning.' },
     { id: 'bwFour', seg: 'nec-wp', name: 'Baltimore–Washington four-tracking', add: 8, cost: 2500, buildQ: 20, pc: 4, needs: 'fdt',
       describe: 'Third and fourth tracks between Baltimore and Washington, with a bigger Washington Union Station approach, so Acela, Regionals and MARC stop getting in each other\'s way.' },
     { id: 'nhLine', seg: 'nec-nh', name: 'New Haven Line track and power', add: 6, cost: 2000, buildQ: 20, pc: 4, needs: 'ert',
@@ -37,7 +39,7 @@ RW.data.nec = {
       describe: 'More tracks and platforms at Boston South Station, which turns away trains at rush hour today.' }
   ],
   // megaprojects add their round trips to their own segment
-  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn' },
+  megaSeg: { portal: 'nec-pn', sawtooth: 'nec-pn', dock: 'nec-pn', gunpowder: 'nec-wp', bush: 'nec-wp', ert: 'nec-nh', ctriver: 'nec-hb', susquehanna: 'nec-wp', fdt: 'nec-wp', hudson: 'nec-pn' },
   // service patterns for the two NEC products; "off" is miles run off the spine (Springfield via Hartford)
   patterns: {
     acela: [
@@ -68,6 +70,7 @@ RW.data.nec = {
     { route: 'vermonter', kind: 'state', def: 'W', opts: { W: { name: 'Washington', span: ['W', 'H'], k: 1 }, N: { name: 'New York', span: ['N', 'H'], k: 0.85 } }, endWord: 'south end' },
     { route: 'carolinian-piedmont', kind: 'state', trains: 1, def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.03 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.8 } }, label: 'Carolinian (the one through train)' },
     { route: 'carolinian', kind: 'state', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.03 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.8 } } },
+    { route: 'long-island', kind: 'state', def: 'W', opts: { W: { name: 'Washington', span: ['W', 'N'], k: 1 }, N: { name: 'New York', word: 'at', span: ['N', 'N'], k: 0.45 } }, endWord: 'south end' },
     { route: 'palmetto', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },
     { route: 'crescent', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },
     { route: 'silver-meteor', kind: 'ld', def: 'N', opts: { B: { name: 'Boston', span: ['W', 'B'], k: 1.05 }, N: { name: 'New York', span: ['W', 'N'], k: 1 }, W: { name: 'Washington', span: ['W', 'W'], k: 0.85 } } },

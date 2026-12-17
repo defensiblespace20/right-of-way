@@ -152,6 +152,9 @@ RW.data.megaprojects = [
   {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 1000, "spent": 250, "quarterNeed": 45, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
   {"id": "susquehanna", "name": "Susquehanna River Bridge", "budget": 2700, "spent": 350, "quarterNeed": 110, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
   {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}},
+  {"id": "dock", "name": "Dock Bridge rehabilitation (Newark)", "budget": 300, "spent": 30, "quarterNeed": 20, "benefit": {"sogr": 1, "necDelay": 0.01}},
+  {"id": "gunpowder", "name": "Gunpowder River Bridge", "budget": 900, "spent": 40, "quarterNeed": 25, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.003, "necSlots": 1}},
+  {"id": "bush", "name": "Bush River Bridge", "budget": 900, "spent": 40, "quarterNeed": 25, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.004, "necSlots": 1}},
   // Gateway Hudson Tunnel Project: about $16B, paid mostly by federal grants, New York and New Jersey; the budget here
   // is Amtrak's own share. It finishes on a schedule (new tunnel, then the rebuilt North River Tunnel), not when
   // Amtrak's share is spent: each quarter Amtrak funds less than half its share, or a federal pause hits, the dates slip.
@@ -159,6 +162,9 @@ RW.data.megaprojects = [
    "phase1": 32, "phase2": 44, "benefit1": {"necDelay": 0.02}, "benefit": {"sogr": 5, "necDelay": 0.02, "necSlots": 6}}
 ];
 RW.data.megaprojectsSrc = {
+  "gunpowder": ["amtrak-md-bridges", "est", "Built 1913. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 145 mph and adds track capacity. Budget and spend to date are estimates."],
+  "bush": ["amtrak-md-bridges", "est", "113 years old. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 160 mph and adds track capacity. Budget and spend to date are estimates."],
+  "dock": ["amtrak-md-bridges", "est", "Nearly a century old; Amtrak awarded construction contracts in summer 2026. Budget is an estimate."],
   "hudson": ["hudson-overview", "hudson-2026", "est", "Gateway Development Commission: a $16B project; the new tunnel enters service in 2035 and the rebuilt North River Tunnel in 2038. With one old tube closed, trans-Hudson service would fall from 24 to 6 trains an hour. Amtrak's share and the six added round trips are game estimates (the full doubling also needs Penn Station expansion, which is unfunded)."],
   "necSlots": ["est", "Round trips added to the NEC ceiling when a project finishes: more for projects that add tracks or restore tunnel capacity (East River Tunnel, Susquehanna, Frederick Douglass Tunnel), one for single bridge replacements."],
   "all": ["est", "Project names from the design doc (NEC Commission, board deck). Budgets, spend to date and pace are rough estimates and are the top item to source next"]

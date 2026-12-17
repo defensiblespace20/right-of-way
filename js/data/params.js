@@ -44,7 +44,7 @@ RW.data.params = {
   "outageEfficiency": {"light": 0.5, "standard": 1.0, "heavy": 1.5},
   "outageNecDelay": {"light": 0.0, "standard": 0.06, "heavy": 0.18},
   "sogrNecDelayPerPoint": 0.012,
-  "megaprojectDeferralPenaltyQ": 0.02,
+  "megaprojectDeferralPenaltyQ": 0.01,
   "fleet": {
     "conditionDecayOld": 0.006,                  // per quarter for pools over 35 years
     "conditionDecayNew": 0.002,
