@@ -362,8 +362,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // ---------- cab cars on push-pull corridors ----------
   var CAB_POOLS = ['cabMetro', 'cabUnit'];
   function cabOpt(r) { return r.cab && D.cabCars ? D.cabCars.options[r.cab] : null; }
-  function cabPools(arr, cab) {
-    var o = D.cabCars && D.cabCars.options[cab], out = arr.filter(function (id) { return CAB_POOLS.indexOf(id) < 0; });
+  // k: the share of trains still needing a cab car (cabShare); once Airo sets run every train, no cab pool is needed
+  function cabPools(arr, cab, k) {
+    if (k !== undefined && k < 0.005) cab = null;
+    var o = cab && D.cabCars && D.cabCars.options[cab], out = arr.filter(function (id) { return CAB_POOLS.indexOf(id) < 0; });
     if (o && o.pool) out.push(o.pool);
     return out;
   }
@@ -376,7 +378,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // a save from before cab cars: add the pools and set each push-pull route to what it runs today
   function cabEnsure(s) {
     if (!D.cabCars || !s.pools || s.pools.cabMetro) return;
-    s.routes.forEach(function (r) { if (D.cabCars.routes[r.id]) { r.cab = D.cabCars.routes[r.id]; r.cabK = cabShare(s); r.pools = cabPools(r.pools, r.cab); } });
+    s.routes.forEach(function (r) { if (D.cabCars.routes[r.id]) { r.cab = D.cabCars.routes[r.id]; r.cabK = cabShare(s); r.pools = cabPools(r.pools, r.cab, r.cabK); } });
     D.fleet.filter(function (pool) { return CAB_POOLS.indexOf(pool.id) >= 0; }).forEach(function (pool) {
       var x = clone(pool); x.condition = 1; x.overhaul = 'normal'; x.cannibal = false;
       x.parts.forEach(function (pt) { pt.avail0 = pt.avail; });
@@ -1250,7 +1252,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (r.cab) {
           var cb = D.cabCars.options[x.cab] ? x.cab : r.cab;
           if (r.active && cb !== r.cab) R.notes.push(r.name + ' now runs with ' + (cb === 'loco' ? 'a second locomotive at the far end' : cb === 'turn' ? 'trains turned at each end' : D.cabCars.options[cb].name.toLowerCase() + 's') + '.');
-          r.cab = cb; r.cabK = cabShare(s); r.pools = cabPools(r.pools, r.cab);
+          r.cab = cb; r.cabK = cabShare(s); r.pools = cabPools(r.pools, r.cab, r.cabK);
         }
       }
     });

@@ -1096,5 +1096,15 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('A better host relationship raises the odds of a capacity deal', hi > lo + 0.1, rr.id + ': ' + Math.round(lo * 100) + '% -> ' + Math.round(hi * 100) + '%');
   check('The Madison extension is a new-route project', !!sc.projects['hiawatha-west']);
 })();
+
+// Dec 18: retiring every Metroliner cab car once all trains are Airo sets must not strand the push-pull routes
+(function () {
+  var st = E.newGame('mc3'), am = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0];
+  ai.units = ai.target = am.units + (ai.units || 0); am.units = 0;
+  function step(tw) { var lv = E.clone(st.levers); st.inbox.forEach(function (e) { e.choice = 0; }); if (tw) tw(lv); st = E.resolveTurn(st, lv); }
+  step(); step(function (lv) { lv.retire = { cabMetro: 20 }; }); step(); step();
+  var k = route(st, 'keystone');
+  check('Retiring every Metroliner cab car after Airo takes over leaves Keystone running', E.sum(st.pools.cabMetro.parts, function (p) { return p.units; }) === 0 && k.q.riders > 0 && isFinite(st.bc) && k.pools.indexOf('cabMetro') < 0, Math.round(k.q.riders) + ' riders, board ' + st.bc);
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;
