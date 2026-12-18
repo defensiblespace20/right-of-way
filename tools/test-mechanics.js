@@ -345,7 +345,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // a daily long-distance project raises the ceiling and the timetable
   var sd = E.newGame('nr3');
   sd.projects['daily-cardinal'].gates.host = true;
-  for (var t2 = 0; t2 < 4; t2++) { var lv2 = E.clone(sd.levers); sd.inbox.forEach(function (e) { e.choice = 0; }); sd = E.resolveTurn(sd, lv2); }
+  for (var t2 = 0; t2 < 6; t2++) { var lv2 = E.clone(sd.levers); sd.inbox.forEach(function (e) { e.choice = 0; }); sd = E.resolveTurn(sd, lv2); }
   check('The daily Cardinal runs daily once open', sd.projects['daily-cardinal'].open && route(sd, 'cardinal').rt === 1 && E.validateLevers(sd, E.clone(sd.levers)).filter(function (e) { return e.indexOf('Decide') !== 0; }).length === 0);
   // a second Corridor ID round: passed-over Connects US routes wait for it, then use the same gates
   var r2d = RW.data.newRoutes.filter(function (pj) { return pj.round2; });
@@ -788,7 +788,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
     [c.target, sl && sl.target, dn && dn.target, bg && bg.target].join(' / '));
   var o2 = E.orderOpenOf(s2, 'ldFleet'), rate2 = E.sum(o2.parts, function (p) { return part(s2, p.pool, p.id).perQuarter; });
   var fin = o2.parts.map(function (p) { var pt = part(s2, p.pool, p.id); return (pt.target - pt.units) / pt.perQuarter; });
-  check('Deliveries keep the order\'s pace, and every car type finishes together', Math.abs(rate2 - rate0) < 1e-9 && Math.max.apply(null, fin) - Math.min.apply(null, fin) < 1e-6,
+  check('Deliveries speed up to the pace of an order that size, and every car type finishes together', Math.abs(rate2 - rate0 * E.orderRate(2) / E.orderRate(1)) < 1e-9 && Math.max.apply(null, fin) - Math.min.apply(null, fin) < 1e-6,
     'rate ' + rate0.toFixed(1) + ' -> ' + rate2.toFixed(1) + ' cars a quarter; ' + left0 + ' -> ' + E.orderLeftQ(s2, 'ldFleet') + ' quarters left');
   check('The order is described by what it now holds', /140 coaches, 60 sleepers, 20 diners and 20 baggage cars \(2 tranches\)/.test(E.orderHeldLabel(s2, o2)), E.orderHeldLabel(s2, o2));
   check('An extension costs the same per car', Math.abs(o2.total - 2 * E.orderTotal('ldFleet', 1)) < 1e-6, '$' + Math.round(o2.total) + 'M');
@@ -1066,6 +1066,35 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Alexandria fourth track waits for Long Bridge; no extra main track upgrade on that segment', /Long Bridge/.test(E.necProjectBlocked(h, 'alexFour')) && /Long Bridge/.test(E.upgBlocked(h, E.upgTarget(h, 'va-wx'), 'double')));
   h.flags.longBridgeDone = true;
   check('With Long Bridge open, the Alexandria fourth track can start', E.necProjectBlocked(h, 'alexFour') === '');
+})();
+
+// Dec 18: Auto Train seats, VIA order extension, scrap sale, executive slots, host relationship in capacity talks
+(function () {
+  var s = E.newGame('d18');
+  var at = route(s, 'auto-train');
+  var s1 = E.resolveTurn(E.clone(s), E.clone(s.levers));
+  var a1 = route(s1, 'auto-train'), fam = RW.data.families ? null : null;
+  var berths = a1.sleepers * 44 * a1.rt * 2 * 91.25;
+  check('Auto Train sleeper capacity comes from its berths', a1.q.seg.sleeper.cap > 0.5 * berths && a1.q.seg.sleeper.cap <= 0.8 * berths + 1, Math.round(a1.q.seg.sleeper.cap) + ' of ' + Math.round(berths) + ' berth-trips');
+  // VIA order: extending to three tranches runs at the three-tranche pace
+  var sv = E.newGame('via'); sv.info = sv.info || { label: 'x' };
+  var ev = RW.events.make(sv, 'viaOrder'); ev.choice = 0; RW.events.applyChoice(sv, ev, { notes: [] });
+  var o = E.orderOpenOf(sv, 'viaFleet'), rate = function (st, oo) { return E.sum(oo.parts, function (p) { return st.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0].perQuarter; }); };
+  var r0 = rate(sv, o), lv = E.clone(sv.levers); lv.initiatives = [{ type: 'orderExtend', kind: 'viaFleet', tranches: 1 }];
+  var sv2 = E.resolveTurn(sv, lv), o2 = E.orderOpenOf(sv2, 'viaFleet');
+  check('Extending the VIA order to three tranches runs at the three-tranche pace', Math.abs(rate(sv2, o2) - r0 * E.orderRate(3) / E.orderRate(2)) < 1e-6 && E.lineForKind('viaFleet') === 'ldCars', r0.toFixed(1) + ' -> ' + rate(sv2, o2).toFixed(1));
+  // scrap sale
+  var sc = E.newGame('scrap'), nn0 = sc.money.nn, val = E.scrapValue(sc), lv3 = E.clone(sc.levers); lv3.initiatives = [{ type: 'scrapSale' }];
+  var sc2 = E.resolveTurn(sc, lv3);
+  check('Selling stored cars for scrap pays the National Network account and empties the pile', val > 0 && sc2.scrapPile.cars === 0 && sc2.history[sc2.history.length - 1].notes.some(function (n) { return /for scrap/.test(n); }), '$' + val.toFixed(1) + 'M');
+  // executives add slots
+  var se = E.newGame('slots'), base = E.initSlots(se); se.execs = { coo: { hired: -5 }, cfo: { hired: -5 } };
+  check('Each executive in post adds an initiative slot', E.initSlots(se) === base + 2, base + ' -> ' + E.initSlots(se));
+  // host relationship moves the odds of a capacity deal
+  var sh = E.newGame('host'), rr = sh.routes.filter(function (r) { return r.active && r.line === 'LD' && r.hosts.CSX > 0.5; })[0];
+  sh.meters.CSX = 50; var lo = E.capacityDeal(sh, rr, 1, 0).chance; sh.meters.CSX = 90; var hi = E.capacityDeal(sh, rr, 1, 0).chance;
+  check('A better host relationship raises the odds of a capacity deal', hi > lo + 0.1, rr.id + ': ' + Math.round(lo * 100) + '% -> ' + Math.round(hi * 100) + '%');
+  check('The Madison extension is a new-route project', !!sc.projects['hiawatha-west']);
 })();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

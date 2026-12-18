@@ -779,6 +779,16 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       s.slRefresh = s.slRefresh || {}; s.slRefresh[it.family] = { start: s.turn, end: s.turn + 1 + X.buildQ, total: total, paidQ: 0, done: false };
       R.notes.push('Started refreshing the ' + F.name + ': $' + Math.round(total) + 'M over ' + X.buildQ + ' quarters.');
     } };
+  // it = { type: 'scrapSale' }: sell retired cars and locomotives for scrap
+  RW.initiatives.scrapSale = { name: 'Sell retired equipment for scrap', pc: RW.data.scrapSale.pc, group: 'Equipment',
+    describe: 'Sell the cars and locomotives that have been retired and are sitting in storage to scrap dealers. It is not much money, but it is money, and it clears the storage tracks. The proceeds go to the National Network account.',
+    blocked: function (s) { var p = E().scrapPile(s), X = RW.data.scrapSale; return p.cars + p.locos < X.min ? 'Fewer than ' + X.min + ' retired cars and locomotives are waiting to be sold.' : ''; },
+    apply: function (s, it, R) {
+      var p = E().scrapPile(s), X = RW.data.scrapSale; if (p.cars + p.locos < X.min) return;
+      var v = E().scrapValue(s); s.money.nn += v;
+      R.notes.push('Sold ' + p.cars + ' retired car' + (p.cars === 1 ? '' : 's') + (p.locos ? ' and ' + p.locos + ' locomotive' + (p.locos === 1 ? '' : 's') : '') + ' for scrap: $' + v.toFixed(1) + 'M to the National Network account.');
+      p.cars = 0; p.locos = 0;
+    } };
   // it = { type: 'ldState', route }: ask the states along a three-days-a-week route to help pay for daily service
   RW.initiatives.ldState = { name: 'Ask states to help pay for daily long-distance service', pc: RW.data.ldState.pc, group: 'Network',
     describe: 'Ask the states along a long-distance train that runs three days a week to pay part of the cost of running it every day. If they agree, the host railroad\'s limit rises to one train a day, the train is set to run daily, and the states pay their share of the loss on the added trips. Better state relations raise the odds.',
@@ -942,7 +952,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // add tranches to an order still being delivered: it = { type: 'orderExtend', kind, tranches, mix (long-distance orders) }
   RW.initiatives.orderExtend = { name: 'Extend an open order', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Add tranches to an order that is still being delivered. Deliveries simply carry on at the same pace and price, with no new lead time. For long-distance cars, choose the mix of the added tranches.',
+    describe: 'Add tranches to an order that is still being delivered. Deliveries carry on at the same price with no new lead time, and speed up to the pace of an order that size. For long-distance cars, choose the mix of the added tranches.',
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind], rules = RW.data.orderRules, o = E().orderOpenOf(s, it.kind);
       if (!O || !o) return;
@@ -973,6 +983,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (live.indexOf(x) < 0) live.push(x);
       });
       // deliveries carry on at the order's pace, shared so every car type finishes together
+      // a bigger order runs at the pace a new order of that size would (orders of more tranches deliver faster)
+      rate *= E().orderRate((o.tranches || 1) + n) / E().orderRate(o.tranches || 1);
       var left = E().sum(live, function (x) { return Math.max(0, x.pt.target - x.pt.units); });
       if (rate > 0 && left > 0) live.forEach(function (x) { x.pt.perQuarter = rate * Math.max(0, x.pt.target - x.pt.units) / left; });
       E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare), it.kind === 'acelaOption');

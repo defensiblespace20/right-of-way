@@ -28,7 +28,7 @@ var verbose = process.argv.indexOf('verbose') >= 0;
 
 function canQueue(s, lv, it) {
   var pc = E.sum(lv.initiatives, function (i) { return RW.initiatives[i.type].pc || 0; }) + (RW.initiatives[it.type].pc || 0);
-  if (lv.initiatives.length >= D.params.initiativeSlots || pc > s.pc) return false;
+  if (lv.initiatives.length >= E.initSlots(s) || pc > s.pc) return false;
   lv.initiatives.push(it);
   if (E.validateLevers(s, lv).length) { lv.initiatives.pop(); return false; }
   return true;

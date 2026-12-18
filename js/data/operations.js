@@ -129,6 +129,9 @@ RW.data.acelaLengthen = {"pc": 3, "costPer": 15, "seats": 515, "perQ": 2, "first
 // Announce a formal Superliner phase-out once replacement long-distance cars are on order: for the phase-out years
 // low Superliner availability no longer counts as a fleet crisis (the public knows the cars are going), at a cost
 // in goodwill.
+// selling retired cars and locomotives for scrap (2003: 370 vehicles sold for about $5.5M, about $15,000 each;
+// today's prices are game estimates). Amtrak starts with some cars already stored out of service (est).
+RW.data.scrapSale = { pc: 1, perCar: 0.025, perLoco: 0.1, locoPools: ['dieselLoco', 'elecLoco'], min: 20, stored0: { cars: 100, locos: 10 } };
 RW.data.phaseOut = {"pc": 3, "years": 5, "pools": ["slCoach", "slSleeper", "slSupport"], "needs": ["ldFleet", "viaFleet"], "meters": {"riders": -3, "authorizers": -2}};
 
 // VIA Rail Canada's long-distance fleet order, which Amtrak may join once (a random event)
@@ -145,7 +148,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
   "lines": {
     "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "cascadesOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
     "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
-    "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
+    "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "viaFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
   },
   // old equipment the player keeps in service when new units would have retired it: extra heavy maintenance
   // per unit per quarter, $M (est: overage Amfleet I and P42 units need more shop time and scarce parts)
@@ -175,7 +178,7 @@ RW.data.executives = [
   {"id": "gov", "title": "Executive Vice President, Government Affairs", "effect": "2 more political capital a quarter", "pcQ": 2},
   {"id": "cso", "title": "Chief Safety Officer", "effect": "Safety index +0.8 a quarter", "safetyQ": 0.8}
 ];
-RW.data.execRules = {"searchCost": 1.2, "salaryQ": 0.6, "pc": 3, "rampQ": 1, "poachChanceQ": 0.02, "board": 2,
+RW.data.execRules = {"slotEach": 1, "searchCost": 1.2, "salaryQ": 0.6, "pc": 3, "rampQ": 1, "poachChanceQ": 0.02, "board": 2,
   "first": ["Dana", "Marcus", "Priya", "Elena", "Tomás", "Grace", "Wen", "Olu", "Rachel", "Sam", "Ines", "Gordon"],
   "last": ["Okafor", "Lindqvist", "Ramirez", "Chen", "Whitfield", "Haddad", "Novak", "Brennan", "Iyer", "Castellano", "Moreau", "Sato"],
   "src": ["est", "Effects are game estimates. Names are fictional and drawn at random"]};

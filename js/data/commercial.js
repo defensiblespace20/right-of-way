@@ -75,6 +75,9 @@ RW.data.ldState = {
   "src": ["est", "Daily Cardinal and Sunset Limited service has long been urged by the states along both routes and was studied in FRA's long-distance study; the state share and odds are game estimates"]
 };
 
+// routes whose riders all ride end to end (no one gets on or off along the way), so seats can't turn over:
+// capacity is the seats and berths actually run, times the share that can be sold (a room is not always full)
+RW.data.seatCapRoutes = { 'auto-train': { coach: 1, sleeper: 0.8 } };
 RW.data.sleeper = {
   "riderShareLD": 0.15,        // share of long-distance riders in sleepers
   "revenueShareLD": 0.38,      // share of long-distance ticket revenue from sleepers
@@ -181,7 +184,7 @@ RW.data.capacity = {
   },
   "freightCostPerMile": 0.6,       // $M per route-mile per added round trip, first 150 miles of each host
   "freightCostPerMileBeyond": 0.12,
-  "meterSlope": 0.004,             // chance per point of the owner's relationship above 50
+  "meterSlope": 0.006,             // chance per point of the owner's relationship above 50
   "extraTripPenalty": 0.12,        // chance lost per round trip beyond the first in one deal
   "stateCofund": 0.5,              // share the state pays on its own routes when relations are 45 or better
   "stbWonBonus": 0.10, "stbPendingPenalty": 0.15, "mergerBonus": 0.10,

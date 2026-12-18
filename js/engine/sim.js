@@ -509,7 +509,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return n;
   }
   function capacityDeal(s, r, add, offer) {
-    var C = D.capacity, o = restrictiveOwners(r), chance = 1, lag = 0, cost = 0, who = [];
+    var C = D.capacity, o = restrictiveOwners(r), chance = 1, lag = 0, cost = 0, who = [], parts = [];
     offer = clamp(Math.round(+offer || 0), 0, C.offers.length - 1);
     var built = capBuilt(s, r.id) > 0, plus = C.offers[offer].bonus + (built ? C.builtBonus : 0);
     o.freight.forEach(function (h) {
@@ -517,6 +517,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (s.hosts[h].stbWon) c += C.stbWonBonus;
       if (s.hosts[h].stb && !s.hosts[h].stb.done) c -= C.stbPendingPenalty;
       if (s.flags.mergerConditions && (h === 'UP' || h === 'NS')) c += C.mergerBonus;
+      parts.push({ who: h, base: x.chance, rel: s.meters[h], relPts: C.meterSlope * (s.meters[h] - 50), chance: clamp(c, 0.05, 0.95) });
       chance *= clamp(c, 0.05, 0.95); lag = Math.max(lag, x.lagQ);
       var hm = r.hosts[h] * r.miles;
       cost += add * (C.freightCostPerMile * Math.min(hm, 150) + C.freightCostPerMileBeyond * Math.max(0, hm - 150));
@@ -528,6 +529,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       // a small commuter-owned share (under the trigger) adds cost but no say of its own
       if (k === 'COMM' && !o.comm) { cost += add * C.owner.COMM.costPerMile * r.hosts.COMM * r.miles; return; }
       var x = C.owner[k], c = x.chance + C.meterSlope * (s.meters[x.meter] - 50) + plus;
+      parts.push({ who: r.ownerName ? r.ownerName : k === 'COMM' ? 'commuter and state owners' : 'NEC partners', base: x.chance, rel: s.meters[x.meter], relPts: C.meterSlope * (s.meters[x.meter] - 50), chance: clamp(c, 0.05, 0.97) });
       chance *= clamp(c, 0.05, 0.97); lag = Math.max(lag, x.lagQ);
       cost += add * x.costPerMile * r.hosts[k] * r.miles;
       who.push(r.ownerName ? r.ownerName : k === 'COMM' ? 'commuter and state track owners' : 'NEC commuter partners');
@@ -535,7 +537,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     chance = clamp(chance * (1 - C.extraTripPenalty * Math.max(0, Math.ceil(add) - 1)), 0.02, 0.97);
     var stateShare = r.line === 'SS' && s.meters.states >= 45 ? C.stateCofund : 0;
     cost *= 1 + C.offers[offer].extra;
-    return { offer: offer, built: built, who: who, chance: chance, lag: Math.max(1, lag), cost: cost, amtrakCost: cost * (1 - stateShare), stateShare: stateShare };
+    return { offer: offer, built: built, who: who, chance: chance, lag: Math.max(1, lag), cost: cost, amtrakCost: cost * (1 - stateShare), stateShare: stateShare, parts: parts };
   }
 
 
@@ -635,6 +637,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (r.line !== 'LD' || k !== 'sleeper') return 1;
     return (1 + ldStaffDef(r).sleeperYield) * (refreshDone(s, r.family) ? 1 + D.sleeperRefresh.yield : 1);
   }
+  // retired equipment waiting to be sold for scrap
+  function scrapPile(s) { if (!s.scrapPile) { var X = D.scrapSale; s.scrapPile = { cars: X.stored0.cars, locos: X.stored0.locos }; } return s.scrapPile; }
+  function scrapAdd(s, poolId, n) { if (!(n > 0) || !D.scrapSale) return; var p = scrapPile(s); if (D.scrapSale.locoPools.indexOf(poolId) >= 0) p.locos += n; else p.cars += n; }
+  function scrapValue(s) { var p = scrapPile(s), X = D.scrapSale; return (p.cars * X.perCar + p.locos * X.perLoco) * s.costIndex; }
   function refreshCars(s, fam) { var pl = s.pools[D.sleeperRefresh.families[fam].pool]; return pl ? sum(pl.parts, partUnits) : 0; }
   function refreshCost(s, fam) { return refreshCars(s, fam) * D.sleeperRefresh.perCar * s.costIndex; }
   function ldStateChance(s) { var X = D.ldState; return clamp(X.base + X.perMeter * (s.meters.states - 50), X.min, X.max); }
@@ -1146,7 +1152,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     ensureSlotGroups(s); necEnsure(s); necLevers(s, lv);
     var errs = [];
     var used = lv.initiatives.length;
-    if (used > P().initiativeSlots) errs.push('Only ' + P().initiativeSlots + ' initiatives a quarter.');
+    if (used > initSlots(s)) errs.push('Only ' + initSlots(s) + ' initiatives a quarter.');
     var pcNeed = sum(lv.initiatives, function (i) { return initPc(s, i); });
     if (pcNeed > 0 && pcNeed > s.pc) errs.push('Initiatives need ' + pcNeed + ' political capital; you have ' + Math.floor(s.pc) + '.');
     var split = lv.capitalSplit, tot = 0; Object.keys(split).forEach(function (k) { tot += +split[k]; });
@@ -1374,7 +1380,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var over = s.keptOld[id] - keepCap(id);
       if (over <= 0) return;
       var K = D.orderRules.keepOld[id], pt = s.pools[id].parts.filter(function (q) { return q.id === K.part; })[0], n = Math.min(over, pt ? pt.units : 0);
-      if (pt && n > 0) { pt.units -= n; deliveries.push('retired ' + n + ' kept ' + K.label); }
+      if (pt && n > 0) { pt.units -= n; scrapAdd(s, id, n); deliveries.push('retired ' + n + ' kept ' + K.label); }
       s.keptOld[id] -= over;
       if (s.keptOld[id] <= 0) delete s.keptOld[id];
     });
@@ -1398,7 +1404,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var k = Math.min(can, Math.floor(pt.units / (pt.unitsPerSet || 1)) * (pt.unitsPerSet || 1));
         if (k <= 0) return;
         pt.units -= k; if (pt.target) pt.target = Math.max(pt.units, pt.target - k);
-        can -= k; done += k;
+        scrapAdd(s, id, k); can -= k; done += k;
       });
       if (done > 0) deliveries.push('retired ' + done + ' surplus ' + pl.name);
     });
@@ -1408,7 +1414,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var can = Math.max(0, Math.min(n, part.units - held - (floor || 0)));
       if (can <= 0) return;
       if (mine) { var room = Math.max(0, keepCap(pl.id) - held), k = Math.min(room, can); if (k > 0) s.keptOld[pl.id] = held + k; can -= k; }
-      part.units -= can;
+      part.units -= can; scrapAdd(s, pl.id, can);
     }
     Object.keys(s.pools).forEach(function (id) {
       var pl = s.pools[id];
@@ -1608,6 +1614,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         // a corridor service's seats scale with its train-miles: a trip run on to Boston adds seats for the New York–Boston leg
         var milesK = (r.line === 'NEC' || isProduct(r.id)) ? clamp(r.miles / Math.max(1, baseMiles(r)), 0.5, 2) : 1;
         var cG = r.B0 * g.share * peak * g.head * (r.rt / Math.max(0.01, r.rtStart)) * milesK * carsK * seatR * delivered * s.capGrowth;
+        var scR = D.seatCapRoutes && D.seatCapRoutes[r.id];
+        if (scR && g.k !== 'all') cG = nCars * per * r.rt * 2 * DAYS_Q * Math.min(1, seatR) * delivered * (scR[g.k] || 1);
         var rG = dG > 0 && cG > 0 ? dG * servedShare(cG / dG, g.cv) : 0;
         var util = dG / Math.max(1, cG);
         var scMax = g.k === 'sleeper' ? D.sleeper.scarcityYieldMax : p.scarcityYieldMax;
@@ -1861,6 +1869,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function fmtM(x) { return '$' + Math.round(x) + 'M'; }
   function routeOf(s, id) { return s.routes.filter(function (r) { return r.id === id; })[0]; }
   function execDef(id) { return D.executives.filter(function (x) { return x.id === id; })[0]; }
+  // initiative slots: the base number, plus one for each executive in post
+  function initSlots(s) { return P().initiativeSlots + (D.execRules.slotEach ? Object.keys(s.execs || {}).filter(function (id) { return execOn(s, id); }).length * D.execRules.slotEach : 0); }
   function execOn(s, id) { var x = s.execs && s.execs[id]; return !!x && s.turn > x.hired + D.execRules.rampQ - 1; }
   // most new hires a craft's training programs can take in a quarter: grows with the craft
   function hireCap(s, id) {
@@ -2897,7 +2907,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };
