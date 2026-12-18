@@ -513,7 +513,7 @@
       var ol = (f.outlays || {})[k] || 0, end = h.money[k], other = end - f.start[k] - f.grant[k] - f.ops[k] + f.capital[k] + ol;
       return '<tr><td>' + name + '</td><td>' + M(f.start[k]) + '</td><td>+' + M(f.grant[k]) + '</td><td class="' + (f.ops[k] < 0 ? 'bad' : 'good') + '">' + (f.ops[k] < 0 ? '' : '+') + M(f.ops[k]) + '</td><td>−' + M(f.capital[k]) + '</td><td>' + (ol > 0.5 ? '−' + M(ol) : '') + '</td><td>' + (Math.abs(other) < 0.5 ? '' : (other > 0 ? '+' : '') + M(other)) + '</td><td>' + M(end) + '</td></tr>';
     };
-    out += '<table><tr><th>Account</th><th>Start</th><th>Grant</th><th>Operating result</th><th>Capital program</th><th>Orders, deals and initiatives</th><th>Other</th><th>End</th></tr>' + row('nec', 'NEC') + row('nn', 'National Network') + '</table>';
+    out += '<div class="flowwrap"><table><tr><th>Account</th><th>Start</th><th>Grant</th><th>Operating result</th><th>Capital program</th><th>Orders, deals and initiatives</th><th>Other</th><th>End</th></tr>' + row('nec', 'NEC') + row('nn', 'National Network') + '</table></div>';
     var op = f.opsParts, sg = function (v) { return (v < -0.5 ? '−' : v > 0.5 ? '+' : '') + M(Math.abs(v)); };
     if (op) out += '<p class="small"><strong>Why the operating results differ from the route totals:</strong> the NEC account\'s ' + sg(f.ops.nec) + ' is the NEC trains\' ' + sg(op.nec) + ' plus infrastructure access ' + sg(op.access) + ' (what commuter railroads pay to use the NEC, less what Amtrak spends to keep it up for them). The National Network\'s ' + sg(f.ops.nn) + ' is state routes ' + sg(op.ss) + ', long distance ' + sg(op.ld) + ', ancillary businesses ' + sg(op.anc) + ', crews in training ' + sg(op.crews) + ', host incentives ' + sg(op.incentives) + ' and events and programs ' + sg(op.events) + '.</p>';
     var olR = ((f.outlays || {}).reserve || 0) + ((f.outlays || {}).iija || 0) + ((f.outlays || {}).rrif || 0);
@@ -522,7 +522,7 @@
   }
   VIEWS.capital = function () {
     var s = state, h = s.last, out = '';
-    out += '<div class="grid"><div><h2>Money by color</h2><div class="card"><table><tr><th>Account</th><th>Balance</th><th>Can pay for</th></tr>';
+    out += '<div class="grid"><div><h2>Money by color</h2><div class="card moneycard"><table><tr><th>Account</th><th>Balance</th><th style="text-align:left">Can pay for</th></tr>';
     out += '<tr><td>NEC grant and NEC surplus</td><td>' + M(s.money.nec) + '</td><td class="small">NEC operations and capital; National Network projects only after a move (Initiatives, Financing)</td></tr>';
     out += '<tr><td>National Network grant</td><td>' + M(s.money.nn) + '</td><td class="small">state and long-distance losses first, then capital</td></tr>';
     out += '<tr><td>IIJA carryover</td><td>' + M(s.money.iija) + '</td><td class="small">capital only, $500M a quarter</td></tr>';

@@ -212,3 +212,8 @@ details.newgroup > summary { cursor: pointer; font-weight: 600; color: var(--mid
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover { text-decoration: underline; }
 th.sorted { color: var(--midnight); }
+.moneycard table { width: 100%; }
+.moneycard th, .moneycard td:first-child, .moneycard td.small { white-space: normal; vertical-align: top; }
+.moneycard td.small { text-align: left; }
+.moneycard .flowwrap { overflow-x: auto; }
+.moneycard .flowwrap table { width: auto; }
