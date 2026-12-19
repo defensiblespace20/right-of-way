@@ -128,7 +128,7 @@ RW.data.faq = [
 
 // What's new: shown on the start page and, until dismissed, as a bar above each tab. Change the id to show a new note.
 RW.data.news = {
-  id: 'madison-scrap-2026-12-18',
-  title: 'New: Hiawatha to Madison, a scrap sale, more initiative slots and three fixes',
-  text: 'The New routes tab adds Hiawatha West, extending two Hiawatha round trips from Milwaukee to Madison; its federal grant is already won. A new Equipment initiative sells retired cars and locomotives for scrap, and every car you retire now joins the pile. Each executive in post adds an initiative slot. Fixed: the Auto Train\'s capacity now matches the seats and berths it actually runs, since all its riders go end to end. A host\'s relationship now counts for more in capacity talks, and the capacity card shows each owner\'s odds. Extending an equipment order now speeds deliveries up to the pace of an order that size, and the VIA Rail long-distance order benefits from an expanded car factory.'
+  id: 'fixes-2026-12-19',
+  title: 'New: one-click sleeper fares and car resets, plus four fixes',
+  text: 'The Long-distance equipment table can set every sleeper fare at once, and the National timetable can undo this quarter\'s car changes or put every train back to its starting consist. Fixed: the New routes tab opens again in games saved before mid-December. Routes whose trains are all Airo sets now say plainly that no cab car is needed, instead of showing a locked menu. The money table\'s "crews in training" line is now "staff and equipment", split into extra staff, trainees, old equipment kept running and leases. State of good repair and station condition stop drawing capital once they reach 100, beyond what holds them there; the rest stays in the accounts.'
 };

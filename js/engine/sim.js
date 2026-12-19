@@ -1346,7 +1346,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var trainMiles0 = sum(s.routes.filter(function (r) { return r.active && !r.restorable && !r.newRoute; }), function (r) { return r.trainMiles0 / 4; });
     var fleetUnits = sum(Object.keys(s.pools), function (id) { return s.pools[id].stateOwned ? 0 : sum(s.pools[id].parts, partUnits); });
     if (!s.fleetUnits0) s.fleetUnits0 = fleetUnits;
-    var wfCost = 0;
+    var wfCost = 0, wfStaff = 0, wfTrainees = 0;
     var actR = s.routes.filter(function (r) { return r.active; });
     var onboardK = 1 + D.service.onboardCrewPerLevel * sum(actR, function (r) { return r.rt * r.miles * (r.svc || 0) * D.service.weight[r.line]; }) / Math.max(1, sum(actR, function (r) { return r.rt * r.miles * D.service.weight[r.line]; }));
     Object.keys(s.crafts).forEach(function (id) {
@@ -1366,6 +1366,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       c.ot = Math.min(lv.otCap, Math.max(0, 1 - cov));
       c.eff = Math.min(1, cov + c.ot);
       c.cov = cov;
+      wfStaff += (c.staff - c.staff0) * c.costPerHeadQ / 1000; wfTrainees += trainees * p.workforce.traineeCostQ / 1000;
       wfCost += (c.staff - c.staff0) * c.costPerHeadQ / 1000 + trainees * p.workforce.traineeCostQ / 1000;
     });
     var crewFactor = Math.min(s.crafts.engineers.eff, s.crafts.conductors.eff);
@@ -1673,7 +1674,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
     var leaseCostQ = equipLeaseCost(s);
-    wfCost += acelaKeepCost + keptOldCost(s) + leaseCostQ;
+    var keptCostQ = acelaKeepCost + keptOldCost(s);
+    wfCost += keptCostQ + leaseCostQ;
     if (s.flags.restructureUntil !== undefined) {
       if (s.turn < s.flags.restructureUntil) s.eventOpCost = (s.eventOpCost || 0) + s.flags.restructureCost;
       if (s.turn === s.flags.restructureUntil) {
@@ -1696,7 +1698,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
     // 8. money
     flow.ops = { nec: lineRes.NEC + accessRes, nn: lineRes.SS + lineRes.LD + ancRes - wfCost - incentives - eventCost };
-    flow.opsParts = { nec: lineRes.NEC, access: accessRes, ss: lineRes.SS, ld: lineRes.LD, anc: ancRes, crews: -wfCost, incentives: -incentives, events: -eventCost };
+    flow.opsParts = { nec: lineRes.NEC, access: accessRes, ss: lineRes.SS, ld: lineRes.LD, anc: ancRes, crews: -wfCost, staff: -wfStaff, trainees: -wfTrainees, kept: -keptCostQ, leases: -leaseCostQ, incentives: -incentives, events: -eventCost };
     s.money.nec += lineRes.NEC + accessRes;
     s.money.nn += lineRes.SS + lineRes.LD + ancRes - wfCost - incentives - eventCost;
     flow.toReserve = { nec: 0, nn: 0 };
@@ -2057,6 +2059,18 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var want = {}; Object.keys(lv.capitalSplit).forEach(function (k) { want[k] = total * lv.capitalSplit[k] / 100; });
     // ADA work stops drawing money once every station is compliant (each $20M buys a point); the rest stays in the accounts
     want.ada = Math.min(want.ada || 0, Math.max(0, (100 - s.ada) * 20));
+    // the same for the other indices that top out at 100: state of good repair takes only what reaches 100 after
+    // this quarter's wear, and stations only what holds them at 100. Unspent shares stay in the accounts.
+    var outEffNow = p.outageEfficiency[lv.outage] * (s.flags.trackWindowsUntil > s.turn ? 1.3 : 1);
+    var sogrNeed = Math.max(0, (100 - s.sogr + p.sogrDecayQ) / (p.sogrPerMillion * outEffNow));
+    var paceF = { fund: 1, slow: 0.5, defer: 0 };
+    var megaNeed = sum(s.megaprojects.filter(function (m) { return !m.done && !megaIdle(m); }), function (m) { return m.quarterNeed * paceF[lv.megaPace[m.id] || 'fund']; });
+    want.sogr = Math.min(want.sogr || 0, sogrNeed);
+    // bridges and tunnels money beyond the megaprojects goes to state of good repair, so it too stops at 100
+    want.bt = Math.min(want.bt || 0, megaNeed + Math.max(0, sogrNeed - want.sogr));
+    var stQ0 = s.stationQ === undefined ? 50 : s.stationQ;
+    var stLocked = Math.min(25, s.money.locked.wus || 0) + Math.min(25, s.money.locked.nyp || 0);
+    want.stations = Math.min(want.stations || 0, Math.max(0, (1 + (100 - stQ0 - 0.05 * (50 - stQ0)) / 2) * D.stationsBaseQ * s.costIndex - stLocked));
     var spent = { bt: 0, sogr: 0, fleet: 0, stations: 0, ada: 0, other: 0 };
     function draw(amount, sources) {
       var got = 0;
@@ -2085,7 +2099,6 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     Object.keys(ohByPool).forEach(function (id) { s.pools[id].ohFunded = ohFrac; });
     if (ohFrac < 1) R.notes.push('Fleet capital covered only ' + Math.round(ohFrac * 100) + '% of planned overhauls.');
     // megaprojects
-    var paceF = { fund: 1, slow: 0.5, defer: 0 };
     var reqs = s.megaprojects.filter(function (m) { return !m.done && !megaIdle(m); }).map(function (m) { return { m: m, need: m.quarterNeed * paceF[lv.megaPace[m.id] || 'fund'] }; });
     var needT = sum(reqs, function (x) { return x.need; });
     var k = needT > 0 ? Math.min(1, spent.bt / needT) : 0;
@@ -2718,11 +2731,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return 1;
   }
   function projectRoute(s, pj) { return routeOf(s, pj.kind === 'new' ? pj.id : pj.target); }
-  function projectMiles(s, pj) { return pj.kind === 'extend' ? pj.addMiles : projectRoute(s, pj).miles; }
+  function projectMiles(s, pj) { var r = projectRoute(s, pj); return pj.kind === 'extend' ? pj.addMiles : r ? r.miles : (pj.route && pj.route.miles) || 0; }
   // the owner a host agreement is negotiated with: the biggest freight railroad on the line, if it owns
   // a fifth or more, otherwise the biggest owner of any kind
   function projectHost(s, pj) {
-    var r = projectRoute(s, pj), hosts = pj.kind === 'new' ? pj.route.hosts : r.hosts, C = D.capacity, X = NR().host;
+    var r = projectRoute(s, pj), hosts = (pj.kind === 'new' ? pj.route.hosts : r && r.hosts) || {}, C = D.capacity, X = NR().host;
     var ks = Object.keys(hosts).filter(function (h) { return h !== 'AMTK'; }).sort(function (a, b) { return hosts[b] - hosts[a]; });
     var fr = ks.filter(function (h) { return h !== 'COMM' && h !== 'SHORT' && hosts[h] >= C.freightTrigger; });
     var h = fr[0] || ks[0] || 'COMM', o = C.owner[h] && h !== 'AMTK' ? C.owner[h] : X.other;

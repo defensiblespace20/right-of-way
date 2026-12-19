@@ -1106,5 +1106,24 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var k = route(st, 'keystone');
   check('Retiring every Metroliner cab car after Airo takes over leaves Keystone running', E.sum(st.pools.cabMetro.parts, function (p) { return p.units; }) === 0 && k.q.riders > 0 && isFinite(st.bc) && k.pools.indexOf('cabMetro') < 0, Math.round(k.q.riders) + ' riders, board ' + st.bc);
 })();
+// Dec 19: older saves, the staff-and-equipment line, and indices that top out at 100
+(function () {
+  // a save from before the Piedmont was split out has no target route for the Kings Mountain extension
+  var so = E.newGame('old'); so.routes = so.routes.filter(function (r) { return r.id !== 'piedmont'; });
+  var pj = RW.data.newRoutes.filter(function (x) { return x.id === 'nc-kings-mountain'; })[0], h = null, err = '';
+  try { h = E.projectHost(so, pj); E.hostOfferCost(so, pj); } catch (e) { err = e.message; }
+  check('A new-route project whose target route is missing from an older save does not break the New routes tab', !err && h && typeof h.name === 'string', err);
+  // the staff and equipment line is split into its parts
+  var sw = E.newGame('wf'), lv = E.clone(sw.levers); sw.inbox.forEach(function (e) { e.choice = 0; });
+  var sw2 = E.resolveTurn(sw, lv), op = sw2.history[sw2.history.length - 1].flow.opsParts;
+  check('The staff and equipment cost adds up from its parts', Math.abs(op.staff + op.trainees + op.kept + op.leases - op.crews) < 1e-6, 'total ' + op.crews.toFixed(1) + ', trainees ' + op.trainees.toFixed(1));
+  // at 100, state of good repair and stations draw only what holds them there
+  var sg = E.newGame('sogr'); sg.sogr = 100; sg.stationQ = 100; sg.megaprojects.forEach(function (m) { m.done = true; });
+  var lvg = E.clone(sg.levers); lvg.capitalSplit = { bt: 20, sogr: 30, fleet: 0, stations: 50, ada: 0, other: 0 }; sg.inbox.forEach(function (e) { e.choice = 0; });
+  var sg2 = E.resolveTurn(sg, lvg), cap = sg2.history[sg2.history.length - 1].capital, P = RW.data.params;
+  var hold = P.sogrDecayQ / P.sogrPerMillion / P.outageEfficiency[lvg.outage || 'standard'];
+  check('State of good repair at 100 draws only what holds it there', cap.spent.sogr + cap.btLeftover <= hold + 1 && sg2.sogr > 99, 'drew ' + (cap.spent.sogr + cap.btLeftover).toFixed(0) + ' of ' + hold.toFixed(0) + ', index ' + sg2.sogr.toFixed(1));
+  check('Stations at 100 draw only what holds them there', sg2.stationQ > 99 && cap.spent.stations <= 2.25 * RW.data.stationsBaseQ * sg.costIndex + 1, 'spent ' + cap.spent.stations.toFixed(0));
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;
