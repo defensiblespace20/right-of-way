@@ -285,6 +285,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // ---------- fleet helpers ----------
   function partUnits(pt) { return pt.units * (pt.unitsPerSet || 1); }
+  // overhaul money a unit takes: Airo sets use standard modules, permanent couplings and Siemens support, so they
+  // cost less to keep up than the 1970s Amfleet cars they replace (see params fleet.maintK)
+  function ohUnits(pt) { var K = P().fleet.maintK || {}; return partUnits(pt) * (K[pt.id] !== undefined ? K[pt.id] : /^airo/.test(pt.id) ? (K.airo !== undefined ? K.airo : 1) : 1); }
   function poolSupply(pl, kind) {
     var cond = pl.condition === undefined ? 1 : pl.condition;
     return sum(pl.parts, function (pt) {
@@ -1866,7 +1869,50 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!s.over && !s.endless && s.turn >= D.scenario.turns) endOfTerm(s);
     if (!s.over && s.endless && s.turn > 0 && s.turn % D.scenario.turns === 0) termMilestone(s, R);
     if (!s.over) { stream('deck'); RW.events.queueScheduled(s); RW.events.drawRandom(s); }
+    if (!s.forecastMode) nanGuard(s, s0, lv);
     return s;
+  }
+  // A number that turns into NaN (or Infinity) spreads through every total that touches it and can leave the
+  // board meter or OTP stuck at NaN for good. After each quarter, put back last quarter's value for any number in
+  // the state that went bad (0 if it had none), and keep a short log of where it happened so a bug report
+  // carries it (the Contact form adds s.nanLog to its footer).
+  function nanGuard(s, s0, lv) {
+    var bad = [], lvBad = [];
+    function walk(x, x0, path, out, fix) {
+      if (!x || typeof x !== 'object') return;
+      Object.keys(x).forEach(function (k) {
+        var v = x[k], v0 = x0 && typeof x0 === 'object' ? x0[k] : undefined, here = path ? path + '.' + k : k;
+        // a save stores NaN as null, so a null where last quarter had a number is the same fault
+        if ((typeof v === 'number' && !isFinite(v)) || (v === null && typeof v0 === 'number')) {
+          out.push(here);
+          // a 0-100 index with no good value to go back to restarts at the middle, not at 0
+          if (fix) x[k] = typeof v0 === 'number' && isFinite(v0) ? v0 : /^(meters\.|bc$|sogr$|safety$|ada$|stationQ$)/.test(here) ? 50 : 0;
+        } else if (v && typeof v === 'object' && k !== 'nanLog') walk(v, v0, here, out, fix);
+      });
+    }
+    // the last history entry is new this quarter: compare it with the one before
+    var hist = s.history || [], last = hist[hist.length - 1], prev = hist[hist.length - 2];
+    var keepHist = s.history; s.history = [];
+    walk(s, s0, '', bad, true);
+    s.history = keepHist;
+    if (last) walk(last, prev, 'history[last]', bad, true);
+    if (s.last && s.last !== last) walk(s.last, prev, 'last', bad, true);
+    walk(lv, null, 'levers', lvBad, false);
+    if (!bad.length && !lvBad.length) return;
+    bad = bad.map(function (p) { return p.replace(/^routes\.(\d+)/, function (m, i) { return 'routes.' + ((s.routes[+i] || {}).id || i); }); });
+    s.nanLog = (s.nanLog || []).concat([{ turn: s.turn - 1, paths: bad.slice(0, 8), levers: lvBad.slice(0, 4), n: bad.length }]).slice(-5);
+  }
+
+  // what each capital share needs this quarter to hold its index where it is (for the capital table's notes)
+  function capitalHold(s, lv) {
+    var p = P(), outEff = p.outageEfficiency[lv.outage] * (s.flags.trackWindowsUntil > s.turn ? 1.3 : 1);
+    var otAvg = sum(Object.keys(s.crafts), function (id) { return s.crafts[id].ot; }) / 4;
+    var avgCond = sum(Object.keys(s.pools), function (id) { return s.pools[id].condition; }) / Object.keys(s.pools).length;
+    var fleet = (s.pendingFleetCharge || 0);
+    Object.keys(s.pools).forEach(function (id) { var pl = s.pools[id]; if (!pl.stateOwned) fleet += p.fleet.overhaulCostPerUnitQ[lv.overhaul[id] || 'normal'] * sum(pl.parts, ohUnits); });
+    var ohFunded = sum(Object.keys(s.pools), function (id) { return s.pools[id].stateOwned ? 0 : (s.pools[id].ohFunded === undefined ? 1 : s.pools[id].ohFunded); }) / Math.max(1, Object.keys(s.pools).filter(function (id) { return !s.pools[id].stateOwned; }).length);
+    var safety = 40 * Math.max(0, 1 - (execOn(s, 'cso') ? execDef('cso').safetyQ : 0) + 20 * Math.max(0, otAvg - 0.06) + 3 * Math.max(0, 0.85 - avgCond) - 0.01 * (s.sogr - 50));
+    return { sogr: p.sogrDecayQ / (p.sogrPerMillion * outEff), fleet: fleet, ohFunded: ohFunded, safety: safety };
   }
 
   function fmtRt(x) { return x < 1 ? (Math.round(x * 7)) + ' a week' : (Math.round(x * 100) / 100).toString(); }
@@ -2090,7 +2136,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ohNeed = 0, ohByPool = {};
     Object.keys(s.pools).forEach(function (id) {
       var pl = s.pools[id]; if (pl.stateOwned) { pl.ohFunded = 1; return; }
-      var c = p.fleet.overhaulCostPerUnitQ[lv.overhaul[id] || 'normal'] * sum(pl.parts, partUnits);
+      var c = p.fleet.overhaulCostPerUnitQ[lv.overhaul[id] || 'normal'] * sum(pl.parts, ohUnits);
       ohByPool[id] = c; ohNeed += c;
     });
     var charge = s.pendingFleetCharge || 0; s.pendingFleetCharge = 0;
@@ -2509,6 +2555,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function specialsStep(s, R, fq) {
     var X = SP();
     var ac = s.acelaConv;
+    // older saves stored lengthened sets at the earlier first-class seat count
+    if (s.pools.acela2) s.pools.acela2.parts.forEach(function (pt) { if (pt.id === 'nextgen12') pt.seats = D.acelaLengthen.seats; });
     if (ac && s.turn >= ac.start && ac.done < ac.target) {
       var n = Math.min(ac.perQ, ac.target - ac.done), pl = s.pools.acela2, A = D.acelaLengthen, moved = 0;
       var long = pl.parts.filter(function (pt) { return pt.id === 'nextgen12'; })[0];
@@ -2922,7 +2970,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, scrapPile: scrapPile, scrapValue: scrapValue,
+    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

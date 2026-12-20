@@ -128,7 +128,7 @@ RW.data.faq = [
 
 // What's new: shown on the start page and, until dismissed, as a bar above each tab. Change the id to show a new note.
 RW.data.news = {
-  id: 'fixes-2026-12-19',
-  title: 'New: one-click sleeper fares and car resets, plus four fixes',
-  text: 'The Long-distance equipment table can set every sleeper fare at once, and the National timetable can undo this quarter\'s car changes or put every train back to its starting consist. Fixed: the New routes tab opens again in games saved before mid-December. Routes whose trains are all Airo sets now say plainly that no cab car is needed, instead of showing a locked menu. The money table\'s "crews in training" line is now "staff and equipment", split into extra staff, trainees, old equipment kept running and leases. State of good repair and station condition stop drawing capital once they reach 100, beyond what holds them there; the rest stays in the accounts.'
+  id: 'fixes-2026-12-20',
+  title: 'New: clearer capital budgets, the cost of cutting trains, cheaper Airo upkeep and two fixes',
+  text: 'The capital table now explains NEC state of good repair, fleet and facilities, and safety, technology and other: what each does, where its index stands and roughly what a quarter holds it steady. The Hosts and partners tab lists what each kind of service cut costs and with whom, and that every cut is a one-time hit except lost riders. Fleet and crews says when cab cars are no longer needed. Airo sets now take about 30% less overhaul money than the Amfleet cars they replace. Fixed: lengthened NextGen Acelas add business-class cars (533 seats, up from 515). A number that turns invalid (shown as NaN) is now repaired at the end of the quarter instead of spreading to the board meter, and a bug report sent from the Contact tab says where it happened.'
 };

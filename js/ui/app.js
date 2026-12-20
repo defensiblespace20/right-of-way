@@ -438,8 +438,16 @@
       var v = Math.min(max, Math.round(+(lv.retire || {})[id] || 0));
       rows.push('<tr><td>' + esc(pl.name) + (idle ? ' <span class="small warn">no route uses it</span>' : '') + '</td><td>' + total + '</td><td>' + max + '</td><td class="small">' + esc(oldest ? oldest.name : '') + '</td><td><input type="number" min="0" max="' + max + '" step="1" data-retire="' + id + '" value="' + v + '"></td></tr>');
     });
-    if (!rows.length) return '';
-    return '<h3>Retire surplus equipment</h3><div class="card"><p class="small muted">Units you no longer need still take overhaul money and mechanical staff. Retire them here, oldest first; they go at the end of the quarter. You can retire spare units beyond what your timetable needs, or a whole pool no route uses.' + (s.phaseOut ? ' When the Superliner phase-out ends, any Superliner pool no route still uses is retired automatically.' : '') + '</p><table><tr><th>Pool</th><th>Units</th><th>Can retire</th><th>Oldest first</th><th>Retire this quarter</th></tr>' + rows.join('') + '</table></div>';
+    // cab cars: once every corridor train is an Airo set (a driving cab at each end), none is needed
+    var cabUnits = ['cabMetro', 'cabUnit'].filter(function (id) { return s.pools[id]; }).map(function (id) { return { name: s.pools[id].name, n: Math.round(E.sum(s.pools[id].parts, function (pt) { return pt.stopgap ? 0 : pt.units; })) }; }).filter(function (x) { return x.n > 0; });
+    var cabNote = '';
+    if (cabUnits.length) {
+      var ck = E.cabShare(s);
+      cabNote = ck < 0.005 ? '<p class="small"><strong>Cab cars are no longer needed.</strong> Every corridor train is now an Airo set, with a driving cab at each end, so you can retire all ' + cabUnits.map(function (x) { return x.n + ' ' + esc(x.name.toLowerCase()); }).join(' and ') + ' below.</p>'
+        : '<p class="small muted">Cab cars: ' + pct(ck) + ' of push-pull trains (Keystone, Springfield, Downeaster) are still Amfleet trains that need one. The need falls as Airo sets replace Amfleet cars, and ends once every train is an Airo set.</p>';
+    }
+    if (!rows.length) return cabNote ? '<h3>Retire surplus equipment</h3><div class="card">' + cabNote + '</div>' : '';
+    return '<h3>Retire surplus equipment</h3><div class="card">' + cabNote + '<p class="small muted">Units you no longer need still take overhaul money and mechanical staff. Retire them here, oldest first; they go at the end of the quarter. You can retire spare units beyond what your timetable needs, or a whole pool no route uses.' + (s.phaseOut ? ' When the Superliner phase-out ends, any Superliner pool no route still uses is retired automatically.' : '') + '</p><table><tr><th>Pool</th><th>Units</th><th>Can retire</th><th>Oldest first</th><th>Retire this quarter</th></tr>' + rows.join('') + '</table></div>';
   }
   function poolGone(s, id, pc) {
     var pl = s.pools[id], x = (pc || E.poolCheck(s, lv))[id];
@@ -547,8 +555,9 @@
     out += '<p>Spending pace: <select data-cpace="1">' + [['conserve', 'conserve (60%)'], ['balanced', 'balanced (85%)'], ['aggressive', 'aggressive (100%)']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.capitalPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     var tot = E.sum(Object.keys(lv.capitalSplit), function (k) { return +lv.capitalSplit[k]; });
     out += '<div class="card"><table><tr><th>Category</th><th>Share</th><th>Spent last quarter</th><th>FY25 actual</th></tr>';
+    var CH = E.capitalHold(s, lv);
     D.capitalCategories.forEach(function (c) {
-      out += '<tr><td>' + c.name + (c.necOnly ? ' <span class="small muted">(NEC money)</span>' : '') + (c.id === 'ada' && state.ada >= 100 ? ' <span class="small muted">(all stations compliant: this share is no longer drawn)</span>' : '') + (c.id === 'sogr' && s.sogr >= 99.5 ? ' <span class="small muted">(index at 100: only what holds it there is drawn; the rest stays in the accounts)</span>' : '') + (c.id === 'stations' && s.stationQ >= 99.5 ? ' <span class="small muted">(condition at 100: only what holds it there is drawn)</span>' : '') + (c.id === 'bt' && !s.megaprojects.some(function (m) { return !m.done && !E.megaIdle(m); }) ? ' <span class="small muted">(every megaproject is done: this share goes to smaller bridge and tunnel repair and counts as NEC state of good repair, drawn only until that index reaches 100)</span>' : c.id === 'bt' ? ' <span class="small muted">(megaprojects first; anything left goes to smaller repairs, counted as state of good repair)</span>' : '') + (c.id === 'stations' ? ' <span class="small muted">(station condition ' + (s.stationQ === undefined ? 50 : s.stationQ).toFixed(0) + ': better stations draw a few more riders and please the public; about ' + M(D.stationsBaseQ * s.costIndex) + ' a quarter holds it steady)</span>' : '') + '</td><td><input type="number" step="1" min="0" max="100" data-split="' + c.id + '" value="' + lv.capitalSplit[c.id] + '">%</td><td>' + (h ? M(h.capital.spent[c.id]) : '') + '</td><td>' + M(c.fy25) + '</td></tr>';
+      out += '<tr><td>' + c.name + (c.necOnly ? ' <span class="small muted">(NEC money)</span>' : '') + (c.id === 'ada' && state.ada >= 100 ? ' <span class="small muted">(all stations compliant: this share is no longer drawn)</span>' : '') + (c.id === 'sogr' && s.sogr >= 99.5 ? ' <span class="small muted">(index at 100: only what holds it there is drawn; the rest stays in the accounts)</span>' : '') + (c.id === 'stations' && s.stationQ >= 99.5 ? ' <span class="small muted">(condition at 100: only what holds it there is drawn)</span>' : '') + (c.id === 'bt' && !s.megaprojects.some(function (m) { return !m.done && !E.megaIdle(m); }) ? ' <span class="small muted">(every megaproject is done: this share goes to smaller bridge and tunnel repair and counts as NEC state of good repair, drawn only until that index reaches 100)</span>' : c.id === 'bt' ? ' <span class="small muted">(megaprojects first; anything left goes to smaller repairs, counted as state of good repair)</span>' : '') + (c.id === 'sogr' ? ' <span class="small muted">(NEC track, wire and signal repair. Index ' + s.sogr.toFixed(0) + ' of 100: below 50 the NEC has more incidents and slower trips, and the board grades it. About ' + M(CH.sogr) + ' a quarter, from this share and any bridges and tunnels money left over, holds it steady' + (lv.outage !== 'standard' ? ' at this track-outage setting' : '') + '.)</span>' : '') + (c.id === 'fleet' ? ' <span class="small muted">(Overhauls keep cars and locomotives in good condition and available; new-equipment charges come first. Last quarter ' + pct(CH.ohFunded) + ' of planned overhauls were paid for. About ' + M(CH.fleet) + ' a quarter pays for every overhaul at your settings.)</span>' : '') + (c.id === 'other' ? ' <span class="small muted">(Safety programs, technology and everything else. Safety index ' + s.safety.toFixed(0) + ' of 100: it slips a point a quarter, faster with heavy overtime or worn equipment; a low index risks a serious accident that can end your tenure. About ' + M(CH.safety) + ' a quarter holds it steady.)</span>' : '') + (c.id === 'stations' ? ' <span class="small muted">(station condition ' + (s.stationQ === undefined ? 50 : s.stationQ).toFixed(0) + ': better stations draw a few more riders and please the public; about ' + M(D.stationsBaseQ * s.costIndex) + ' a quarter holds it steady)</span>' : '') + '</td><td><input type="number" step="1" min="0" max="100" data-split="' + c.id + '" value="' + lv.capitalSplit[c.id] + '">%</td><td>' + (h ? M(h.capital.spent[c.id]) : '') + '</td><td>' + M(c.fy25) + '</td></tr>';
     });
     out += '<tr><td><strong>Total</strong></td><td class="' + (Math.abs(tot - 100) > 0.5 ? 'bad' : '') + '"><strong>' + tot + '%</strong></td><td></td><td>' + M(5522.1) + '</td></tr></table><p class="cite">FY25 capital by category: Amtrak December 2025 board presentation.</p></div>';
     out += necExtraCard(s);
@@ -757,8 +766,23 @@
       out += '<tr><td>' + m.name + '</td><td>' + v.toFixed(0) + '</td><td style="width:40%"><div class="bar"><i style="width:' + v.toFixed(0) + '%"></i></div></td></tr>';
     });
     out += '</table><p class="cite">Starting standings are game balance. Host ordering follows FRA\'s FY26 Q2 report: CN had the most host-caused delay per 10,000 train-miles, CPKC the least.</p></div>';
+    out += cutCostsCard(s);
     return out;
   };
+  // what cutting service costs with each group, and whether it is a one-time hit or keeps coming
+  function cutCostsCard(s) {
+    var name = {}; D.stakeholders.forEach(function (m) { name[m.id] = m.name; });
+    var fx = function (o) { return Object.keys(o).map(function (k) { return (name[k] || k) + ' ' + sgn(o[k], 0); }).join(', '); };
+    var C = D.ldCut.options, N = D.nec;
+    var rows = [
+      ['Cut a long-distance route to three days a week (Initiatives tab)', fx(C.triweekly.meters), 'Once, when you give notice'],
+      ['Suspend a long-distance route (Initiatives tab)', fx(C.suspend.meters), 'Once, when you give notice; restoring it later wins back half'],
+      ['Short-turn a state train on a corridor (Corridors tab)', fx({ states: N.stateCutMeter }), 'Once, each time you cut it back further'],
+      ['Cut a long-distance train back to Washington (Corridors tab)', fx({ authorizers: N.ldCutMeter }), 'Once, each time you cut it back further'],
+      ['Fewer riders than the plan (any cut that loses riders)', (name.approps || 'approps') + ' and ' + (name.authorizers || 'authorizers') + ' slip a little', 'Every quarter you stay below plan: about −0.1 and −0.05 a quarter for each 1% short']
+    ];
+    return '<h2>What cutting service costs</h2><div class="card"><table style="table-layout:fixed;width:100%"><tr><th style="text-align:left;width:34%">Cut</th><th style="text-align:left;width:36%">Standing</th><th style="text-align:left;white-space:normal">How often</th></tr>' + rows.map(function (r) { return '<tr><td style="text-align:left;white-space:normal">' + esc(r[0]) + '</td><td style="text-align:left;white-space:normal">' + esc(r[1]) + '</td><td class="small" style="text-align:left;white-space:normal">' + esc(r[2]) + '</td></tr>'; }).join('') + '</table><p class="small muted">Only the last row repeats: a cut itself is a one-time hit, but the riders it loses count against the plan every quarter until ridership catches up. State routes cannot be cut below their starting schedule without the state\'s agreement (Section 209).</p></div>';
+  }
 
   // where political capital comes from, and the spending lever that buys more
   function pcCard(s) {
@@ -1463,7 +1487,7 @@
       var ctx = '';
       if (state && el('ctx') && el('ctx').checked) {
         var on = A.list.filter(function (a) { return A.on(state, a.id); }).map(function (a) { return a.short; });
-        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (' + qLabel(state) + ')') + ', difficulty ' + E.difficultyOf(state).name + (state.endless ? ', endless mode' : '') + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.';
+        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (' + qLabel(state) + ')') + ', difficulty ' + E.difficultyOf(state).name + (state.endless ? ', endless mode' : '') + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.' + (state.nanLog && state.nanLog.length ? ' Repaired values: ' + state.nanLog.map(function (x) { return 'q' + x.turn + ' ' + x.paths.concat(x.levers || []).join(' ') + (x.n > x.paths.length ? ' (+' + (x.n - x.paths.length) + ')' : ''); }).join('; ') + '.' : '');
       }
       var topic = el('topic').value, name = el('name').value.trim(), C = D.contact, url, body, headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
       if (C.provider === 'formspree') { url = 'https://formspree.io/f/' + encodeURIComponent(C.key); body = { _subject: 'Right of Way: ' + topic, name: name, email: email, topic: topic, message: msg + ctx }; }

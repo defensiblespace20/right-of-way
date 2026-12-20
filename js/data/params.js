@@ -50,6 +50,7 @@ RW.data.params = {
     "conditionDecayNew": 0.002,
     "overhaul": {"low": 0.0, "normal": 0.006, "high": 0.012},
     "overhaulCostPerUnitQ": {"low": 0.0, "normal": 0.05, "high": 0.11},   // $M per unit per quarter, capital
+    "maintK": {"airo": 0.7},   // overhaul cost per unit relative to the fleet average: Airo about $140k-190k a year against $220k-280k for an Amfleet I (estimates a player sent; not from an official source). Amtrak OIG report OIG-A-2024-004 (Feb 2024) gives no per-car costs, but found 900+ units sidelined in CY2022 waiting on parts and 76% of mechanics cannibalizing parts
     "cannibalAvail": 0.03, "cannibalDecay": 0.008,
     "spareRatio": 1.05,
     // equipment a route ties up follows its trainset cycle (running time both ways plus turnaround at each end),

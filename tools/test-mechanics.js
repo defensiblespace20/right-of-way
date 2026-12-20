@@ -1125,5 +1125,26 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('State of good repair at 100 draws only what holds it there', cap.spent.sogr + cap.btLeftover <= hold + 1 && sg2.sogr > 99, 'drew ' + (cap.spent.sogr + cap.btLeftover).toFixed(0) + ' of ' + hold.toFixed(0) + ', index ' + sg2.sogr.toFixed(1));
   check('Stations at 100 draw only what holds them there', sg2.stationQ > 99 && cap.spent.stations <= 2.25 * RW.data.stationsBaseQ * sg.costIndex + 1, 'spent ' + cap.spent.stations.toFixed(0));
 })();
+// Dec 20: business-class Acela cars, and a NaN that would spread is repaired and logged
+(function () {
+  check('A lengthened NextGen Acela seats 386 plus three business-class cars', RW.data.acelaLengthen.seats === 533);
+  // a route missing a field it needs turns its results into NaN, which used to spread to the board meter
+  var s = E.newGame('nan'), rr = s.routes.filter(function (r) { return r.active && r.line === 'SS'; })[0]; delete rr.miles;
+  var lv = E.clone(s.levers); s.inbox.forEach(function (e) { e.choice = 0; });
+  var s2 = E.resolveTurn(s, lv), h = s2.last;
+  check('A NaN in the game state is repaired and logged instead of spreading', isFinite(s2.bc) && isFinite(h.otp) && isFinite(h.riders) && s2.nanLog && s2.nanLog.length === 1, s2.nanLog ? s2.nanLog[0].paths.slice(0, 3).join(' ') : 'no log');
+  var s3 = E.resolveTurn(s2, E.clone(s2.levers));
+  check('After the repair the next quarter keeps the board meter finite', isFinite(s3.bc) && isFinite(s3.last.otp) && isFinite(s3.last.riders), s3.nanLog[0].n + ' values repaired');
+})();
+// Dec 20: Airo sets cost less to overhaul than the Amfleet cars they replace
+(function () {
+  var s = E.newGame('maint'), lv = E.clone(s.levers), f0 = E.capitalHold(s, lv).fleet;
+  var am = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0];
+  var n = Math.min(60, am.units); am.units -= n; ai.units = (ai.units || 0) + n / (ai.unitsPerSet || 1);
+  var f1 = E.capitalHold(s, lv).fleet;
+  check('Replacing Amfleet cars with Airo lowers the overhaul bill', f1 < f0 - 0.5, f0.toFixed(1) + ' -> ' + f1.toFixed(1));
+  var h = E.capitalHold(s, lv);
+  check('The capital table can show what holds each index steady', h.sogr > 0 && h.safety >= 0 && isFinite(h.ohFunded), 'SOGR ' + h.sogr.toFixed(0) + ', safety ' + h.safety.toFixed(0));
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

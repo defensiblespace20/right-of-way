@@ -940,7 +940,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // lengthen NextGen Acela sets: it = { type: 'acelaLengthen', sets }
   RW.initiatives.acelaLengthen = { name: 'Lengthen NextGen Acela sets to 12 cars', pc: RW.data.acelaLengthen.pc, group: 'Equipment',
-    describe: 'Add three cars to NextGen Acela trainsets, about a third more seats each. Sets go through the shop two at a time and are out of service that quarter. Paid as each set is converted.',
+    describe: 'Add three business-class cars to NextGen Acela trainsets, about 38% more seats each (386 to 533). Sets go through the shop two at a time and are out of service that quarter. Paid as each set is converted.',
     apply: function (s, it, R) {
       var A = RW.data.acelaLengthen, n = Math.round(+it.sets || 0);
       if (s.acelaConv && s.acelaConv.done < s.acelaConv.target) return;

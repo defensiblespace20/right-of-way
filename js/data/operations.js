@@ -123,8 +123,9 @@ RW.data.privateOperator = {"weight": 0.015, "fromTurn": 4, "cars": 40, "age": 6,
   "src": ["est", "Siemens builds Venture cars for both private operators and the state-owned Midwest and California fleets. The price, fleet size and odds of a failure are game estimates."]};
 
 // Lengthen NextGen Acela sets from 9 to 12 cars (the Avelia Liberty design allows it). Sets go through the shop
-// a few at a time, out of service that quarter; a 12-car set seats about a third more.
-RW.data.acelaLengthen = {"pc": 3, "costPer": 15, "seats": 515, "perQ": 2, "firstQ": 4, "depositShare": 0.1,
+// a few at a time, out of service that quarter. The three added cars would be business class (about 49 seats each,
+// 147 in all) rather than first class (about 43 each), so a 12-car set seats 386 + 147 = 533.
+RW.data.acelaLengthen = {"pc": 3, "costPer": 15, "seats": 533, "perQ": 2, "firstQ": 4, "depositShare": 0.1,
   "src": ["est", "Amtrak and Alstom have said the NextGen Acela trainsets can be lengthened to 12 cars. The conversion cost and pace are game estimates."]};
 // Announce a formal Superliner phase-out once replacement long-distance cars are on order: for the phase-out years
 // low Superliner availability no longer counts as a fleet crisis (the public knows the cars are going), at a cost
