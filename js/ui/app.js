@@ -463,6 +463,7 @@
       // a pool that is gone (every unit retired, nothing on order, no route asking for it) drops off the list
       if (poolGone(s, id, pcF)) return;
       var units = pl.parts.filter(function (pt) { return Math.round(pt.units) > 0 || (pt.target || 0) > pt.units; }).map(function (pt) { return Math.round(pt.units) + ' ' + pt.name; }).join('; ');
+      if (poolSubRows(s, id)) units = 'broken out below; condition, overhauls and cannibalizing are shared';
       var avail = pl.availability !== undefined ? pl.availability : E.sum(pl.parts, function (pt) { return pt.avail * pt.units * (pt.unitsPerSet || 1); }) / Math.max(1, E.sum(pl.parts, function (pt) { return pt.units * (pt.unitsPerSet || 1); }));
       out += '<tr><td><strong class="tipname" data-tipp="' + id + '">' + esc(pl.name) + '</strong><br><span class="small muted">' + esc(units) + '</span></td><td>' + Math.round(E.sum(pl.parts, function (pt) { return pt.units; })) + '</td>';
       out += '<td>' + (pl.avgAge ? pl.avgAge.toFixed(0) : '') + '</td><td>' + (pl.condition * 100).toFixed(0) + '</td><td>' + pct(avail) + '</td>';
@@ -470,6 +471,7 @@
       if (pl.stateOwned) out += '<td class="muted small">state-funded</td><td></td>';
       else out += '<td><select data-oh="' + id + '"' + lock('maint', 'overhaul:' + id) + '>' + ['low', 'normal', 'high'].map(function (o) { return '<option' + (lv.overhaul[id] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="checkbox" data-can="' + id + '"' + (lv.cannibal[id] ? ' checked' : '') + '></td>';
       out += '</tr>';
+      out += poolSubRows(s, id);
     });
     out += '</table></div>';
     var a1 = s.pools.acela1;
@@ -1425,12 +1427,37 @@
     return '<p class="small"><select id="pay-' + k + '" data-finsel="pay-' + k + '"><option value="cash"' + (v === 'cash' ? ' selected' : '') + '>Pay cash: ' + M(total * D.orderRules.depositShare) + ' deposit, the rest on delivery</option><option value="lease"' + (v === 'lease' ? ' selected' : '') + '>Operating lease: ' + M(total * L.upfront) + ' up front, then about ' + M(total * L.rateQ) + ' a quarter once all units arrive</option></select>' + (v === 'lease' ? ' Lease payments count as operating costs and continue for the rest of the game.' : '') + '</p>';
   }
   // keep old equipment in service when new units arrive, pool by pool
+  // pools whose parts are now managed separately (Amfleet I and each Airo type; Chargers and P42s) get a row per part
+  // group under the pool's row; condition, overhauls and cannibalizing stay shared by the whole pool
+  function poolSubRows(s, id) {
+    var pl = s.pools[id], groups = [];
+    var grp = function (name, parts, cov) { var u = E.sum(parts, function (pt) { return pt.units; }), cars = E.sum(parts, function (pt) { return pt.units * (pt.unitsPerSet || 1); }), on = E.sum(parts, function (pt) { return Math.max(0, (pt.target || 0) - pt.units); }); if (u <= 0 && on <= 0) return; groups.push({ name: name, parts: parts, units: u, cars: cars, onOrder: on, cov: cov }); };
+    if (id === 'amfleet1' && D.airo) {
+      var AP = E.airoPlan(s, lv), X = D.airo, airoReady = 0;
+      Object.keys(X.types).forEach(function (k) { var y = AP.types[k]; airoReady += Math.min(y.want, y.ready); });
+      var other = pl.parts.filter(function (pt) { return !pt.airoType; });
+      var need = E.sum(Object.keys(AP.routes), function (rid) { return AP.routes[rid].need * (1 - AP.routes[rid].share); }) + E.sum(state.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf('amfleet1') >= 0 && (X.exclude || []).indexOf(r.id) >= 0; }), function (r) { return (+(lv.routes[r.id] || {}).rt || 0) * E.cycleDays(r) * E.carsFrom(r, 'amfleet1') * (pl.supply0 || 0) / Math.max(0.01, pl.demand0 || 0); });
+      var ready = E.sum(other, function (pt) { return pt.units * (pt.unitsPerSet || 1) * (pt.availNow !== undefined ? pt.availNow : pt.avail); });
+      grp('Amfleet I cars' + (other.length > 1 ? ' (and cars bought for new routes)' : ''), other, need > 0 ? { v: ready / need, txt: 'of the trips not on Airo' } : null);
+      Object.keys(X.types).forEach(function (k) { var y = AP.types[k]; grp('Airo: ' + X.types[k].name, pl.parts.filter(function (pt) { return pt.airoType === k; }), y.want > 0 ? { v: y.ready / y.want, txt: 'of the trips that ask for it' } : null); });
+    } else if (id === 'dieselLoco') {
+      var LP = E.locoPlan(s, lv);
+      ['alc42', 'p42'].forEach(function (k) { grp(k === 'alc42' ? 'Chargers (ALC-42 and other new diesels)' : 'P42 Genesis', pl.parts.filter(function (pt) { return (pt.id === 'p42' ? 'p42' : 'alc42') === k; }), LP && LP.want[k] > 0 ? { v: LP.types[k].units / LP.want[k], txt: 'of the routes that ask for them' } : null); });
+    } else return '';
+    if (groups.length < 2) return '';
+    return groups.map(function (g) {
+      var age = g.cars > 0 ? E.sum(g.parts, function (pt) { return pt.units * (pt.unitsPerSet || 1) * (pt.age || 0); }) / g.cars : null;
+      var av = g.cars > 0 ? E.sum(g.parts, function (pt) { return pt.units * (pt.unitsPerSet || 1) * (pt.availNow !== undefined ? pt.availNow : pt.avail); }) / g.cars : null;
+      var setsWord = g.parts.some(function (pt) { return pt.unitsPerSet > 1; }) ? ' sets (' + Math.round(g.cars) + ' car-equivalents)' : '';
+      return '<tr class="small"><td style="padding-left:1.6em">' + esc(g.name) + (g.onOrder > 0 ? ' <span class="muted">' + Math.round(g.onOrder) + ' on order</span>' : '') + '</td><td>' + Math.round(g.units) + '<span class="muted">' + esc(setsWord) + '</span></td><td>' + (age !== null ? age.toFixed(0) : '') + '</td><td class="muted">shared</td><td>' + (av !== null ? pct(av) : '—') + '</td><td' + (g.cars > 0 && g.cov && g.cov.v < 0.999 ? ' class="bad"' : '') + '>' + (g.cars <= 0 ? '<span class="muted">none delivered yet</span>' : g.cov ? pct(Math.min(1.5, g.cov.v)) + ' <span class="muted">' + esc(g.cov.txt) + '</span>' : '<span class="muted">—</span>') + '</td><td class="muted" colspan="2">overhauls shared with the pool</td></tr>';
+    }).join('');
+  }
   // which type of Airo set each Amfleet I/Airo route runs
   function airoPanel(s) {
     var X = D.airo, AP = X && E.airoPlan(s, lv); if (!AP) return '';
     var T = AP.types, ids = Object.keys(AP.routes);
     if (!ids.length) return '';
-    var out = '<h3>Airo sets by route</h3><div class="card"><p class="small" style="white-space:normal">Airo comes in four types, each ordered separately on the Equipment management tab. Each route on the Amfleet I and Airo pool runs one type; that type\'s sets cover the routes that ask for it until they run out, and the rest of those trips stay on Amfleet I cars. A dual-mode set runs under wire on the NEC and on diesel beyond it, so a route that leaves the NEC (Virginia trains at Washington, the Vermonter at New Haven, the Pennsylvanian at Harrisburg) skips today\'s engine change and gets faster. Empire trains reach Penn Station through a third-rail tunnel, which today\'s locomotives and the battery sets can run but other types cannot: they would need an engine change at Croton-Harmon.</p>';
+    var out = '<h3>Airo sets by Eastern route</h3><div class="card"><p class="small" style="white-space:normal">Airo comes in four types, each ordered separately on the Equipment management tab. Each eastern route on the Amfleet I and Airo pool runs one type (Amtrak has no plan to run Airo on the Gulf Coast\'s Mardi Gras Service, which stays on Amfleet cars); that type\'s sets cover the routes that ask for it until they run out, and the rest of those trips stay on Amfleet I cars. A dual-mode set runs under wire on the NEC and on diesel beyond it, so a route that leaves the NEC (Virginia trains at Washington, the Vermonter at New Haven, the Pennsylvanian at Harrisburg) skips today\'s engine change and gets faster. Empire trains reach Penn Station through a third-rail tunnel, which today\'s locomotives and the battery sets can run but other types cannot: they would need an engine change at Croton-Harmon.</p>';
     out += '<table><tr><th style="text-align:left">Type</th><th>Sets</th><th>On order</th><th>Asked for (car-equivalents)</th><th>Covers</th></tr>' + Object.keys(X.types).map(function (k) {
       var y = T[k];
       return '<tr><td style="text-align:left">' + esc(X.types[k].name) + ' <span class="small muted">' + esc(X.types[k].what) + '</span></td><td>' + Math.round(y.sets) + '</td><td>' + Math.round(y.onOrder) + '</td><td>' + y.want.toFixed(0) + ' of ' + y.ready.toFixed(0) + ' ready</td><td class="' + (y.want > 0 && y.cover < 0.999 ? 'bad' : '') + '">' + (y.want > 0 ? (y.ready > 0 ? pct(y.cover) + ' of trips' : 'none yet') : '—') + '</td></tr>';
@@ -1445,7 +1472,7 @@
       else if (b.cls.cls === 'tunnel') fx = b.fit === 'native' ? 'through the tunnel to Penn Station, as today' : '<span class="bad">engine change at ' + esc(b.cls.at) + ': about ' + b.cls.min + ' minutes slower' + (b.share < 0.999 ? ' on Airo trips' : '') + '</span>';
       else fx = '<span class="muted">no engine change either way</span>';
       if (b.time) fx += ' <span class="small muted">(riders ' + (b.time < 0 ? '+' : '−') + (Math.abs(b.time) * RW.data.params.elasticity.tripTime[r.line] * 100).toFixed(1) + '%)</span>';
-      out += '<tr><td style="text-align:left">' + esc(r.name) + '</td><td class="small" style="text-align:left;white-space:normal">' + esc(X.classes[b.cls.cls]) + '</td><td style="text-align:left">' + sel + '</td><td>' + (b.fit === 'no' ? '—' : pct(b.share)) + '</td><td class="small" style="text-align:left;white-space:normal">' + fx + '</td></tr>';
+      out += '<tr><td style="text-align:left">' + esc(id === 'ner' ? 'Northeast Regional core' : r.name) + '</td><td class="small" style="text-align:left;white-space:normal">' + esc(X.classes[b.cls.cls]) + '</td><td style="text-align:left">' + sel + '</td><td>' + (b.fit === 'no' ? '—' : pct(b.share)) + '</td><td class="small" style="text-align:left;white-space:normal">' + fx + '</td></tr>';
     });
     return out + '</table><p class="cite">Types, routes and dates from Amtrak\'s plans as reported (' + (D.sources['airo-types'] ? '<a href="' + esc(D.sources['airo-types'].url) + '" target="_blank" rel="noopener">Amtrak Airo</a>' : 'Amtrak Airo') + '). Engine-change minutes and prices other than the dual-mode sets\' are game estimates.</p></div>';
   }

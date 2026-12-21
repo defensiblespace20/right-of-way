@@ -1218,5 +1218,9 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var by = function (k) { return E.sum(pl.parts.filter(function (p) { return p.airoType === k; }), function (p) { return p.units; }); };
   check('An older save keeps its delivered Airo sets, split by type', !pl.parts.some(function (p) { return p.id === 'airoNec'; }) && by('dual') + by('battery') === 32 && by('dual') > by('battery') && pl.parts.some(function (p) { return p.id === 'airoElec'; }), 'dual ' + by('dual') + ', battery ' + by('battery'));
 })();
+(function () {
+  var g = E.newGame('airo5'), AP = E.airoPlan(g, g.levers);
+  check('The Mardi Gras Service is left out of Airo assignment (no Amtrak plan for it)', !AP.routes['mardi-gras'] && !!AP.routes['va-norfolk']);
+})();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

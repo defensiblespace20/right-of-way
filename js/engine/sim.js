@@ -383,7 +383,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (c.cls === 'tunnel') return f === 'change' ? share : 0;
     return 0;
   }
-  function airoUsers(s) { return s.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf('amfleet1') >= 0; }); }
+  function airoUsers(s) { var ex = (AIRO() && AIRO().exclude) || []; return s.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf('amfleet1') >= 0 && ex.indexOf(r.id) < 0; }); }
   // with lv, the plan for the levers being set (the Fleet tab); without, for the quarter being run
   function airoPlan(s, lv) {
     var X = AIRO(), pl = s.pools.amfleet1; if (!X || !pl) return null;
@@ -1287,7 +1287,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.routes.forEach(function (r) {
       if (!r.active) return;
       var x = lv.routes[r.id];
-      if (D.airo && x && r.pools.indexOf('amfleet1') >= 0 && !r.suspended && +x.rt > 0) {
+      if (D.airo && x && r.pools.indexOf('amfleet1') >= 0 && (D.airo.exclude || []).indexOf(r.id) < 0 && !r.suspended && +x.rt > 0) {
         var aT = airoPick(s, r, lv);
         if (airoFit(s, r, aT) === 'no') errs.push(r.name + ': ' + D.airo.types[aT].name + ' Airo sets cannot run this route (' + D.airo.classes[airoClass(s, r).cls].toLowerCase() + '). Choose another type on the Fleet tab.');
       }

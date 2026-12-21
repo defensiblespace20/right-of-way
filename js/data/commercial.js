@@ -177,6 +177,8 @@ RW.data.airo = {
   },
   // what each class runs today, before any choice is made (Amtrak's plan)
   plan: { electric: 'dual', branch: 'dual', tunnel: 'battery', diesel: 'dual' },
+  // Gulf Coast routes: Amtrak has no published plan to run Airo there, so they stay on Amfleet cars
+  exclude: ['mardi-gras', 'br-nola'],
   tripMph: 55, maxTimeShare: 0.06
 };
 
