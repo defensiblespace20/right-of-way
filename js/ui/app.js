@@ -473,7 +473,7 @@
     });
     out += '</table></div>';
     var a1 = s.pools.acela1;
-    out += keepOldPanel(s) + retirePanel(s);
+    out += airoPanel(s) + locoPanel(s) + keepOldPanel(s) + retirePanel(s);
     out += '<p>New-train acceptance pace (NextGen Acela, Airo, ALC-42): <select data-pace="1">' + [['careful', 'careful: slower, no early faults'], ['standard', 'standard'], ['rush', 'rush: a third faster, more early faults']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.acceptPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     out += '<h3>Where equipment can run</h3><div class="card"><table class="text"><tr><th>Equipment</th><th>Runs on</th><th>Cannot run on</th><th>Why</th></tr>' + D.compat.map(function (c) { return '<tr><td>' + esc(c.equipment) + '</td><td class="small" style="white-space:normal">' + esc(c.where) + '</td><td class="small" style="white-space:normal">' + esc(c.not) + '</td><td class="small" style="white-space:normal">' + esc(c.why) + '</td></tr>'; }).join('') + '</table></div>';
     var sgParts = []; Object.keys(s.pools).forEach(function (id) { s.pools[id].parts.forEach(function (pt) { if (pt.stopgap) sgParts.push(s.pools[id].name + ': ' + pt.name + (pt.expires !== null ? ', leaves after ' + E.turnInfo(pt.expires - 1).label : ', permanent')); }); });
@@ -829,7 +829,7 @@
     Object.keys(s.naming || {}).forEach(function (id) { var d = D.specials.naming.stations.filter(function (q) { return q.id === id; })[0]; if (d) running.push(d.name + ': naming rights sold'); });
     if (running.length) out += '<h3>Under way</h3><ul class="notes">' + running.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     var groups = {}, doneI = [];
-    Object.keys(RW.initiatives).forEach(function (k) { var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
+    Object.keys(RW.initiatives).forEach(function (k) { if (RW.initiatives[k].hidden) return; var g = RW.initiatives[k].group || 'Other'; (groups[g] = groups[g] || []).push(k); });
     ['Financing', 'Network', 'Leadership', 'Hosts and partners', 'Partnerships', 'Advertising', 'Sales', 'Technology', 'Stations'].forEach(function (g) {
       if (!groups[g]) return;
       var cards = initCards(groups[g], slots, pcLeft, doneI);
@@ -906,7 +906,7 @@
       var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var o = b.opts[a.opt]; if (E.oOn(o)) segs.push(E.fmtRt(a.n) + ' × ' + (o.path ? o.path.map(function (n) { return C.nodeNames[n]; }).join('–') : C.nodeNames[o.span[0]] + '–' + C.nodeNames[o.span[1]])); });
       var rn = E.restTrains(s, lv, b); if (rn > 0) segs.push(E.fmtRt(rn) + ' other × ' + b.rest.path.map(function (n) { return C.nodeNames[n]; }).join('–'));
       var f = fc[b.route];
-      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left">' + (segs.length ? esc(segs.join(', ')) : 'no ' + esc(C.label) + ' slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
+      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left;white-space:normal;min-width:16em">' + (segs.length ? esc(segs.join(', ')) : 'no ' + esc(C.label) + ' slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
     });
     out += '</table><p class="small muted">' + C.branchNote + '</p><p class="cite">Segment ceilings, limits, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
     return out;
@@ -1425,6 +1425,46 @@
     return '<p class="small"><select id="pay-' + k + '" data-finsel="pay-' + k + '"><option value="cash"' + (v === 'cash' ? ' selected' : '') + '>Pay cash: ' + M(total * D.orderRules.depositShare) + ' deposit, the rest on delivery</option><option value="lease"' + (v === 'lease' ? ' selected' : '') + '>Operating lease: ' + M(total * L.upfront) + ' up front, then about ' + M(total * L.rateQ) + ' a quarter once all units arrive</option></select>' + (v === 'lease' ? ' Lease payments count as operating costs and continue for the rest of the game.' : '') + '</p>';
   }
   // keep old equipment in service when new units arrive, pool by pool
+  // which type of Airo set each Amfleet I/Airo route runs
+  function airoPanel(s) {
+    var X = D.airo, AP = X && E.airoPlan(s, lv); if (!AP) return '';
+    var T = AP.types, ids = Object.keys(AP.routes);
+    if (!ids.length) return '';
+    var out = '<h3>Airo sets by route</h3><div class="card"><p class="small" style="white-space:normal">Airo comes in four types, each ordered separately on the Equipment management tab. Each route on the Amfleet I and Airo pool runs one type; that type\'s sets cover the routes that ask for it until they run out, and the rest of those trips stay on Amfleet I cars. A dual-mode set runs under wire on the NEC and on diesel beyond it, so a route that leaves the NEC (Virginia trains at Washington, the Vermonter at New Haven, the Pennsylvanian at Harrisburg) skips today\'s engine change and gets faster. Empire trains reach Penn Station through a third-rail tunnel, which today\'s locomotives and the battery sets can run but other types cannot: they would need an engine change at Croton-Harmon.</p>';
+    out += '<table><tr><th style="text-align:left">Type</th><th>Sets</th><th>On order</th><th>Asked for (car-equivalents)</th><th>Covers</th></tr>' + Object.keys(X.types).map(function (k) {
+      var y = T[k];
+      return '<tr><td style="text-align:left">' + esc(X.types[k].name) + ' <span class="small muted">' + esc(X.types[k].what) + '</span></td><td>' + Math.round(y.sets) + '</td><td>' + Math.round(y.onOrder) + '</td><td>' + y.want.toFixed(0) + ' of ' + y.ready.toFixed(0) + ' ready</td><td class="' + (y.want > 0 && y.cover < 0.999 ? 'bad' : '') + '">' + (y.want > 0 ? (y.ready > 0 ? pct(y.cover) + ' of trips' : 'none yet') : '—') + '</td></tr>';
+    }).join('') + '</table>';
+    out += '<table><tr><th style="text-align:left">Route</th><th style="text-align:left">Runs</th><th style="text-align:left">Airo type</th><th>Trips on Airo</th><th style="text-align:left">Effect</th></tr>';
+    ids.forEach(function (id) {
+      var b = AP.routes[id], r = routeById(id); if (!r) return;
+      var sel = '<select data-airo="' + id + '">' + Object.keys(X.types).map(function (k) { var f = X.fit[b.cls.cls][k]; return '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + (f === 'no' ? ' disabled' : '') + '>' + esc(X.types[k].short) + (f === 'no' ? ' (cannot run)' : f === 'change' && b.cls.min ? ' (engine change)' : '') + '</option>'; }).join('') + '</select>';
+      var fx;
+      if (b.fit === 'no') fx = '<span class="bad">cannot run this route</span>';
+      else if (b.cls.cls === 'branch') fx = b.fit === 'native' ? 'no engine change at ' + esc(b.cls.at) + ': about ' + b.cls.min + ' minutes faster' + (b.share < 0.999 ? ' on Airo trips' : '') : 'engine change at ' + esc(b.cls.at) + ', as today';
+      else if (b.cls.cls === 'tunnel') fx = b.fit === 'native' ? 'through the tunnel to Penn Station, as today' : '<span class="bad">engine change at ' + esc(b.cls.at) + ': about ' + b.cls.min + ' minutes slower' + (b.share < 0.999 ? ' on Airo trips' : '') + '</span>';
+      else fx = '<span class="muted">no engine change either way</span>';
+      if (b.time) fx += ' <span class="small muted">(riders ' + (b.time < 0 ? '+' : '−') + (Math.abs(b.time) * RW.data.params.elasticity.tripTime[r.line] * 100).toFixed(1) + '%)</span>';
+      out += '<tr><td style="text-align:left">' + esc(r.name) + '</td><td class="small" style="text-align:left;white-space:normal">' + esc(X.classes[b.cls.cls]) + '</td><td style="text-align:left">' + sel + '</td><td>' + (b.fit === 'no' ? '—' : pct(b.share)) + '</td><td class="small" style="text-align:left;white-space:normal">' + fx + '</td></tr>';
+    });
+    return out + '</table><p class="cite">Types, routes and dates from Amtrak\'s plans as reported (' + (D.sources['airo-types'] ? '<a href="' + esc(D.sources['airo-types'].url) + '" target="_blank" rel="noopener">Amtrak Airo</a>' : 'Amtrak Airo') + '). Engine-change minutes and prices other than the dual-mode sets\' are game estimates.</p></div>';
+  }
+  // which diesels each route asks for: Chargers, P42s or whatever is free
+  function locoPanel(s) {
+    var LP = E.locoPlan(s, lv); if (!LP) return '';
+    var T = LP.types, rs = s.routes.filter(function (r) { return r.active && !r.suspended && LP.avail[r.id] !== undefined && LP.need[r.id] > 0; });
+    if (!rs.length || !(T.p42.units > 0) || !(T.alc42.units > 0)) return '';
+    var opts = [['', 'Whatever is free'], ['alc42', 'Chargers (ALC-42)'], ['p42', 'P42 Genesis']];
+    var short = function (k) { return LP.got[k] < 0.999 ? ' <span class="bad">only enough for ' + pct(LP.got[k]) + ' of the trips that ask</span>' : ''; };
+    var out = '<h3>Locomotives by route</h3><div class="card"><p class="small" style="white-space:normal">The Siemens Chargers (ALC-42) break down less often than the P42 Genesis units they replace: about ' + pct(T.alc42.avail) + ' of Chargers are ready to run against ' + pct(T.p42.avail) + ' of P42s. A route that asks for one type gets it first; routes left on "Whatever is free" take what is left. A route with more reliable locomotives has fewer Amtrak-caused delays: about one to three points of on-time performance between Chargers and P42s. Each new Charger retires a P42, so the choice fades as deliveries finish.</p>';
+    out += '<p class="small">Asked for: Chargers ' + LP.want.alc42.toFixed(0) + ' of ' + Math.round(T.alc42.units) + short('alc42') + '; P42s ' + LP.want.p42.toFixed(0) + ' of ' + Math.round(T.p42.units) + short('p42') + '; left for the other routes: ' + Math.round(LP.spare) + ' (' + pct(LP.mixAvail) + ' ready to run). <button class="small" data-locoall="alc42">Chargers on every route</button> <button class="small" data-locoall="">Reset all</button></p>';
+    out += '<table><tr><th style="text-align:left">Route</th><th>Locomotives</th><th style="text-align:left">Ask for</th><th>Ready to run</th></tr>';
+    rs.forEach(function (r) {
+      var x = lv.routes[r.id] || {}, cur = x.loco || '';
+      out += '<tr><td style="text-align:left">' + esc(r.name) + '</td><td>' + LP.need[r.id].toFixed(1) + '</td><td style="text-align:left"><select data-loco="' + r.id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td><td>' + pct(LP.avail[r.id]) + '</td></tr>';
+    });
+    return out + '</table><p class="cite">Availability by type is a game estimate. Amtrak says the ALC-42s now run more miles between service interruptions than the P42s but has not published the figures. ' + (D.sources['alc42-reliability'] ? '<a href="' + esc(D.sources['alc42-reliability'].url) + '" target="_blank" rel="noopener">Railfan &amp; Railroad, Feb. 2024</a>' : '') + '</p></div>';
+  }
   function keepOldPanel(s) {
     var K = D.orderRules.keepOld, kept = s.keptOld || {};
     var rows = [];
@@ -1718,6 +1758,9 @@
     main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.fam].family = el.value; }); }); });
     main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); if (A.on(state, 'inventory')) markMine('coaches:' + el.dataset.coach); }); }); });
     main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); if (A.on(state, 'inventory')) markMine('sleepers:' + el.dataset.sleep); }); }); });
+    main.querySelectorAll('[data-airo]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.airo].airo = el.value; save(); render(); }); });
+    main.querySelectorAll('[data-loco]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.loco].loco = el.value; save(); render(); }); });
+    main.querySelectorAll('[data-locoall]').forEach(function (el) { el.addEventListener('click', function () { var LP = E.locoPlan(state, lv); Object.keys(LP ? LP.avail : {}).forEach(function (id) { if (lv.routes[id]) lv.routes[id].loco = el.dataset.locoall; }); save(); render(); }); });
     main.querySelectorAll('[data-staff]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.staff].staff = +el.value; save(); render(); }); });
     var sfa = $('#slfare-all-go'); if (sfa) sfa.addEventListener('click', function () {
       var v = E.clamp(num($('#slfare-all')), D.sleeper.fareMin, D.sleeper.fareMax);

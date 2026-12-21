@@ -477,7 +477,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     title: 'Trackage rights on the failed operator\'s line',
     body: 'The bankrupt rail company\'s bondholders also want to sell rights to run on its fast, mostly double-tracked line between Orlando and Miami. Amtrak\'s Silver Service trains could use it instead of slower freight track, and Florida is weighing whether to fund local trains on it.',
     choices: [
-      { label: 'Buy the trackage rights', detail: '$' + Math.round(X.cost * s.costIndex) + 'M from capital. Silver Meteor and Floridian trips get faster (riders +' + Math.round(X.ldRiders * 100) + '%). About ' + Math.round(100 * Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)))) + '% chance Florida pays for Miami to Orlando corridor trains (states +5, riders +2).' },
+      { label: 'Buy the trackage rights', detail: '$' + Math.round(X.cost * s.costIndex) + 'M from capital. Silver Meteor and Silver Star trips get faster (riders +' + Math.round(X.ldRiders * 100) + '%). About ' + Math.round(100 * Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)))) + '% chance Florida pays for Miami to Orlando corridor trains (states +5, riders +2).' },
       { label: 'Pass', detail: 'No effect.' }
     ] }; },
     effects: [
@@ -486,7 +486,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         E().chargeCapital(s, cost);
         var fl = E().rand(s) < Math.min(0.9, Math.max(0.1, X.flChance + X.flSlope * (s.meters.states - 50)));
         s.flags.privateOpTrack = true;
-        var sh = [{ type: 'riders', value: X.ldRiders, routes: ['silver-meteor', 'floridian'], quarters: 999 }];
+        var sh = [{ type: 'riders', value: X.ldRiders, routes: ['silver-meteor', 'silver-star', 'floridian'], quarters: 999 }];
         if (fl) s.flags.floridaCorridor = true;
         return { shocks: sh, rel: fl ? { states: 5, riders: 2 } : { states: 1 }, note: 'Bought trackage rights between Orlando and Miami ($' + Math.round(cost) + 'M).' + (fl ? ' Florida agreed to pay for corridor trains on the line; see the New routes tab.' : ' Florida declined to fund corridor trains for now.') };
       },
@@ -606,7 +606,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         s.meters[h] = E().clamp(s.meters[h] - 25, 0, 100);
         R.notes.push('Filed an STB complaint against ' + h + '. A ruling is expected in about ' + n + ' quarters.');
       } },
-    restore: { name: 'Restore the Capitol Limited and Silver Star', pc: 5, group: 'Network',
+    // Amtrak itself restores both trains in March 2027 (restoreEnsure in sim.js), so this is no longer offered;
+    // it stays so an older save with it queued still runs
+    restore: { name: 'Restore the Capitol Limited and Silver Star', pc: 5, group: 'Network', hidden: true,
       describe: 'Split the Floridian back into its two predecessors. Takes 2 quarters. Needs Superliner coaches, sleepers and diners, Amfleet II coaches, Viewliner sleepers and diners, and diesel locomotives; riders and advocates +8, authorizers +4.',
       apply: function (s, it, R) {
         if (s.restoreAt !== null || s.routes.some(function (r) { return r.restorable && r.active; })) return;

@@ -98,7 +98,7 @@ RW.data.newRoutes = [
   { id: 's-line', name: 'Raleigh to Richmond (S-Line)', kind: 'new', hostName: 'the two states', sponsor: 'North Carolina and Virginia', connects: 'Connects US new route; Corridor ID',
     equip: 'sponsor', done: ['plan', 'host'], build: 20, capital: 2000, pace: { fund: 0.03 },
     route: { id: 's-line', name: 'S-Line', line: 'SS', sponsor: 'North Carolina and Virginia', hosts: { COMM: 0.85, CSX: 0.15 }, miles: 162, rt: 4, rt0: 4, pools: ['state', 'dieselLoco'], cars: 5, riders25: 400000, otp26: [80, 80] },
-    status: 'The states own the line. A $1.09B federal grant pays for Raleigh to Wake Forest, opening 2032; $550M of it was released in October 2026. The rest of the corridor to Richmond is unfunded.',
+    status: 'The states own the line. A $1.09B federal grant pays for Raleigh to Wake Forest, opening 2032; $550M of it was released in October 2026. The rest of the corridor to Richmond is unfunded. The states plan three of the four round trips through from Washington to Charlotte and one from Washington to Raleigh, and it opens that way; set each train\'s ends on the Corridors tab (VA–NC).',
     src: ['s-line-usdot', 's-line-ncdot', 'est'], note: 'Capital still needed and riders are estimates.' },
 
   { id: 'nlx', name: 'Minneapolis to Duluth (Northern Lights Express)', kind: 'new', sponsor: 'Minnesota', connects: 'Connects US new route; Corridor ID',

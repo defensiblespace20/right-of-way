@@ -188,7 +188,7 @@ RW.data.empire = {
 //   G Raleigh  C Charlotte  Y Lynchburg and Roanoke
 RW.data.vanc = {
   key: 'vanc', label: 'VA–NC', name: 'Virginia and Carolina', ttName: 'Virginia and Carolina timetable', products: [], elastLine: 'SS', dealLine: 'SS', sponsor: 'Virginia and North Carolina',
-  intro: 'South of Washington the Virginia Regionals, the Carolinian, the Piedmont and the southern long-distance trains share one set of lines: Washington to Richmond, then on to Newport News, to Norfolk by Petersburg, and to Raleigh and Charlotte; and Alexandria to Lynchburg and Roanoke. Each segment has its own ceiling, negotiated with its owner (CSX, Norfolk Southern, or the states). There is no pattern service here: every train belongs to a route set on the National timetable. Once the S-Line opens, the Carolinian and the Silver Star/Floridian can run Richmond to Raleigh on it instead of on CSX\'s A-Line through Petersburg: about an hour faster, and it frees A-Line slots.',
+  intro: 'South of Washington the Virginia Regionals, the Carolinian, the Piedmont and the southern long-distance trains share one set of lines: Washington to Richmond, then on to Newport News, to Norfolk by Petersburg, and to Raleigh and Charlotte; and Alexandria to Lynchburg and Roanoke. Each segment has its own ceiling, negotiated with its owner (CSX, Norfolk Southern, or the states). There is no pattern service here: every train belongs to a route set on the National timetable. Once the S-Line opens, the Carolinian and the Silver Star can run Richmond to Raleigh on it instead of on CSX\'s A-Line through Petersburg: about an hour faster, and it frees A-Line slots. The S-Line\'s own trains open as the states plan them, three through from Washington to Charlotte and one from Washington to Raleigh; you can cut them back to Richmond–Raleigh here.',
   segNote: 'The new Long Bridge raises Washington–Alexandria. The Alexandria–Richmond third track is a capacity project on the Infrastructure and capital tab, and Richmond to Raleigh opens with the S-Line (New routes tab).',
   branchNote: 'The Virginia routes, the Carolinian and the Piedmont run only on these lines and the NEC, so their round trips are limited by these segments rather than a ceiling of their own. Round trips are set on the National timetable; ends on the NEC are set on the NEC timetable.',
   nodes: ['W', 'X', 'R', 'F', 'P', 'O', 'G', 'C', 'Y'],
@@ -226,7 +226,11 @@ RW.data.vanc = {
     { route: 'carolinian', kind: 'state', inside: true, def: 'A',
       opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G', 'C'], span: ['W', 'C'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G', 'C'], span: ['W', 'C'], k: 1.05, needs: 'va-rg' } } },
     { route: 'piedmont', kind: 'state', inside: true, def: 'P', opts: { P: { name: 'Charlotte', path: ['G', 'C'], span: ['G', 'C'], k: 1 } } },
-    { route: 's-line', kind: 'state', inside: true, def: 'S', opts: { S: { name: 'Raleigh', path: ['R', 'G'], span: ['R', 'G'], k: 1 } } },
+    // North Carolina and Virginia plan three of the four S-Line round trips through from Washington to Charlotte and one
+    // from Washington to Raleigh (its south-end timing does not work past Raleigh), so the route opens that way; the
+    // rider factors for the longer trips (Washington and Charlotte markets) are game estimates
+    { route: 's-line', kind: 'state', inside: true, def: 'S', openAlloc: { C: 3, G: 1 },
+      opts: { S: { name: 'Richmond–Raleigh', word: 'on', path: ['R', 'G'], span: ['R', 'G'], k: 1 }, G: { name: 'Washington–Raleigh', word: 'on', path: ['W', 'X', 'R', 'G'], span: ['W', 'G'], k: 1.25 }, C: { name: 'Washington–Charlotte', word: 'on', path: ['W', 'X', 'R', 'G', 'C'], span: ['W', 'C'], k: 1.4 } } },
     { route: 'silver-star', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 }, S: { name: 'S-Line', word: 'by the', path: ['W', 'X', 'R', 'G'], span: ['W', 'G'], k: 1.03, needs: 'va-rg' } } },
     { route: 'palmetto', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 } } },
     { route: 'silver-meteor', kind: 'ld', def: 'A', opts: { A: { name: 'A-Line', word: 'by the', path: ['W', 'X', 'R', 'P', 'G'], span: ['W', 'G'], k: 1 } } },

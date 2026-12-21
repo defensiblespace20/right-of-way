@@ -320,6 +320,119 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var pl = s.pools && s.pools[poolId];
     return raw || !pl || !pl.overhead ? d : Math.max(0.01, d + pl.overhead);
   }
+  // ---------- locomotive choice ----------
+  // a diesel route can ask for Chargers (ALC-42 and other new Siemens diesels) or P42 Genesis units, or take
+  // whatever is free (mixed). Routes that ask get their type first; if there are too few, the rest of their
+  // trips take the other type. The locomotives' availability on each route feeds its Amtrak-caused delay.
+  function locoClass(pt) { return pt.id === 'p42' ? 'p42' : 'alc42'; }
+  function locoNeed(s, r, rt) {
+    var pl = s.pools.dieselLoco; if (!pl || !(pl.demand0 > 0)) return 0;
+    return Math.max(0, rt !== undefined ? +rt || 0 : r.rt) * cycleDays(r) * carsFrom(r, 'dieselLoco') * (pl.supply0 || 0) / pl.demand0;
+  }
+  // with lv, the plan for the levers being set (the Fleet tab); without, for the quarter being run
+  function locoPlan(s, lv) {
+    var pl = s.pools.dieselLoco; if (!pl) return null;
+    var T = { alc42: { units: 0, up: 0 }, p42: { units: 0, up: 0 } };
+    pl.parts.forEach(function (pt) {
+      var c = T[locoClass(pt)], u = partUnits(pt), a = pt.availNow !== undefined ? pt.availNow : (pt.avail0 || pt.avail || 0.85);
+      c.units += u; c.up += u * a;
+    });
+    ['alc42', 'p42'].forEach(function (k) { T[k].avail = T[k].units > 0 ? T[k].up / T[k].units : 0; });
+    var users = s.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf('dieselLoco') >= 0; });
+    var want = { alc42: 0, p42: 0, mix: 0 }, need = {};
+    var pick = function (r) { var c = lv && lv.routes && lv.routes[r.id] ? lv.routes[r.id].loco : r.loco; return c === 'alc42' || c === 'p42' ? c : null; };
+    users.forEach(function (r) { var n = locoNeed(s, r, lv && lv.routes && lv.routes[r.id] ? lv.routes[r.id].rt : undefined); need[r.id] = n; want[pick(r) || 'mix'] += n; });
+    // the share of each asking route's trips its own type can cover
+    var got = {}, left = {};
+    ['alc42', 'p42'].forEach(function (k) { got[k] = want[k] > 0 ? Math.min(1, T[k].units / want[k]) : 1; left[k] = Math.max(0, T[k].units - want[k]); });
+    var other = { alc42: 'p42', p42: 'alc42' };
+    // shortfalls from either asking group come out of the other type's spare units first
+    ['alc42', 'p42'].forEach(function (k) { var short = want[k] * (1 - got[k]); left[other[k]] = Math.max(0, left[other[k]] - short); });
+    var mixA = left.alc42 + left.p42 > 0 ? (left.alc42 * T.alc42.avail + left.p42 * T.p42.avail) / (left.alc42 + left.p42) : (T.alc42.up + T.p42.up) / Math.max(1, T.alc42.units + T.p42.units);
+    var byRoute = {};
+    users.forEach(function (r) {
+      var k = pick(r);
+      byRoute[r.id] = k ? got[k] * T[k].avail + (1 - got[k]) * T[other[k]].avail : mixA;
+    });
+    return { types: T, want: want, got: got, need: need, spare: left.alc42 + left.p42, mixAvail: mixA, avail: byRoute };
+  }
+  // ---------- Airo types ----------
+  // each route on the Amfleet I/Airo pool runs one type of Airo set (dual-mode, diesel-battery, diesel only or
+  // electric only). Each type's sets cover the routes that ask for it until they run out; the rest of those
+  // routes' trips stay on Amfleet I cars. The type sets whether a route needs an engine change.
+  function AIRO() { return D.airo; }
+  function airoClass(s, r) {
+    var X = AIRO(), d = X && X.routes[r.id];
+    if (r.pools.indexOf('elecLoco') >= 0 || r.line === 'NEC' || (s && routeWired(s, r))) return { cls: 'electric' };
+    if (d) return { cls: d[0], at: d[1], min: d[2] };
+    return { cls: 'diesel' };
+  }
+  function airoPick(s, r, lv) {
+    var X = AIRO(), c = airoClass(s, r).cls, x = lv && lv.routes && lv.routes[r.id], v = x ? x.airo : r.airo;
+    return X.types[v] ? v : X.plan[c];
+  }
+  function airoFit(s, r, type) { var X = AIRO(); return X.fit[airoClass(s, r).cls][type] || 'no'; }
+  // the trip-time change (share of the trip) when every train of a route runs this type
+  function airoTime(s, r, type) {
+    var X = AIRO(), c = airoClass(s, r), f = airoFit(s, r, type);
+    if (!c.min) return 0;
+    var share = Math.min(X.maxTimeShare, c.min / Math.max(60, 60 * r.miles / X.tripMph));
+    // today a branch route changes engines and an Empire train does not: a set that skips the change saves the
+    // stop on a branch; one that needs it on the Empire tunnel adds it
+    if (c.cls === 'branch') return f === 'native' ? -share : 0;
+    if (c.cls === 'tunnel') return f === 'change' ? share : 0;
+    return 0;
+  }
+  function airoUsers(s) { return s.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf('amfleet1') >= 0; }); }
+  // with lv, the plan for the levers being set (the Fleet tab); without, for the quarter being run
+  function airoPlan(s, lv) {
+    var X = AIRO(), pl = s.pools.amfleet1; if (!X || !pl) return null;
+    var T = {};
+    Object.keys(X.types).forEach(function (k) { T[k] = { sets: 0, cars: 0, ready: 0, onOrder: 0, want: 0 }; });
+    pl.parts.forEach(function (pt) {
+      var k = pt.airoType; if (!k || !T[k]) return;
+      var u = partUnits(pt), a = pt.availNow !== undefined ? pt.availNow : (pt.avail0 || pt.avail || 0.9);
+      T[k].sets += pt.units; T[k].cars += u; T[k].ready += u * a;
+      if (pt.target > pt.units) T[k].onOrder += pt.target - pt.units;
+    });
+    var k0 = (pl.supply0 || 0) / Math.max(0.01, pl.demand0 || 0), byRoute = {};
+    airoUsers(s).forEach(function (r) {
+      var type = airoPick(s, r, lv), x = lv && lv.routes && lv.routes[r.id], rt = x ? +x.rt || 0 : r.rt;
+      var need = Math.max(0, rt) * cycleDays(r) * carsFrom(r, 'amfleet1') * k0;
+      byRoute[r.id] = { type: type, need: need, fit: airoFit(s, r, type), cls: airoClass(s, r) };
+      if (byRoute[r.id].fit !== 'no') T[type].want += need;
+    });
+    Object.keys(T).forEach(function (k) { T[k].cover = T[k].want > 0 ? Math.min(1, T[k].ready / T[k].want) : 1; });
+    Object.keys(byRoute).forEach(function (id) {
+      var b = byRoute[id], r = routeOf(s, id);
+      b.share = b.fit === 'no' ? 0 : T[b.type].ready > 0 ? T[b.type].cover : 0;
+      b.time = b.share * airoTime(s, r, b.type);
+    });
+    return { types: T, routes: byRoute };
+  }
+  // a save from before the Airo types: the eastern order splits into dual-mode and battery sets, the 10-car
+  // electric sets are added, and option orders already placed are dual-mode
+  function airoEnsure(s) {
+    var pl = s.pools && s.pools.amfleet1; if (!pl || !AIRO()) return;
+    var old = pl.parts.filter(function (pt) { return pt.id === 'airoNec'; })[0];
+    if (old) {
+      var base = D.fleet.filter(function (p) { return p.id === 'amfleet1'; })[0], defs = base ? base.parts.filter(function (pt) { return pt.baseAiro; }) : [];
+      var dual = defs.filter(function (d) { return d.airoType === 'dual'; })[0], bat = defs.filter(function (d) { return d.airoType === 'battery'; })[0];
+      var tot = (dual ? dual.target : 58) + (bat ? bat.target : 17), wD = (dual ? dual.target : 58) / tot;
+      var mk = function (d, w, u) { var x = clone(d); x.units = u; x.target = Math.max(u, Math.round(old.target * w)); x.perQuarter = old.perQuarter * w; x.startTurn = old.startTurn; x.age = old.age; x.avail = old.avail; x.avail0 = old.avail0 !== undefined ? old.avail0 : old.avail; if (old.availNow !== undefined) x.availNow = old.availNow; return x; };
+      var uD = Math.round(old.units * wD), i = pl.parts.indexOf(old);
+      var add = [];
+      if (dual) add.push(mk(dual, wD, uD));
+      if (bat) add.push(mk(bat, 1 - wD, old.units - uD));
+      pl.parts.splice.apply(pl.parts, [i, 1].concat(add));
+      if (s.flags && s.flags.delay_airoNec === undefined) { /* the shared delay flag keeps its name */ }
+    }
+    if (!pl.parts.some(function (pt) { return pt.id === 'airoElec'; })) {
+      var bp = D.fleet.filter(function (p) { return p.id === 'amfleet1'; })[0], e = bp && bp.parts.filter(function (pt) { return pt.id === 'airoElec'; })[0];
+      if (e) { var x = clone(e); x.startTurn = Math.max(x.startTurn, (s.turn || 0) + 4); x.avail0 = x.avail; pl.parts.push(x); }
+    }
+    pl.parts.forEach(function (pt) { if (!pt.airoType && /^airoOpt/.test(pt.id)) pt.airoType = 'dual'; });
+  }
   // saves from before the trainset-cycle model measured demand in car-miles: rebase each pool so the
   // shortage or surplus it had carries over unchanged
   function fleetModel(s) {
@@ -442,7 +555,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return r.line === 'LD' ? r.coaches + 1.5 * r.sleepers + r.support : r.cars + (r.extra || 0);
   }
   function routeLever(r) {
-    var x = { rt: r.rt, pad: r.pad || 0, cars: r.cars, svc: r.svc || 0, fare: r.fare || 0 };
+    var x = { rt: r.rt, pad: r.pad || 0, cars: r.cars, svc: r.svc || 0, fare: r.fare || 0, loco: r.loco || '', airo: r.airo || '' };
     if (r.line === 'LD') { x.coaches = r.coaches; x.sleepers = r.sleepers; x.family = r.family; x.slFare = r.slFare || 0; x.staff = r.staff || 0; }
     if (D.corridorOptions[r.id]) { x.extra = r.extra || 0; x.extraType = r.extraType; }
     if (D.baseEquip[r.id]) x.baseEq = r.baseEq || Object.keys(D.baseEquip[r.id])[0];
@@ -801,8 +914,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!s.megaprojects) return;
     D.megaprojects.forEach(function (d) { if (!s.megaprojects.some(function (m) { return m.id === d.id; })) s.megaprojects.push(clone(d)); });
   }
+  // Amtrak announced in December 2026 that the Silver Star and Capitol Limited return and the Floridian ends in
+  // March 2027: a game makes the switch at the end of its first quarter (an older save, at the end of the current one)
+  function restoreEnsure(s) {
+    if (!s.flags || s.flags.restore27 || !s.routes) return;
+    s.flags.restore27 = true;
+    if (s.restoreAt === null || s.restoreAt === undefined) {
+      if (!s.routes.some(function (r) { return r.restorable && r.active; })) s.restoreAt = Math.max(1, s.turn + 1);
+    }
+  }
   function necEnsure(s) {
-    megaEnsure(s); cabEnsure(s);
+    megaEnsure(s); cabEnsure(s); restoreEnsure(s); airoEnsure(s);
     // saves from before state trains counted nearly in full re-base their starting frequencies the same way
     if (D.nec && s.necSeg && s.necBase && s.necBase.wv !== 2) necBaseFreq(s);
     if (!D.nec) return;
@@ -1165,6 +1287,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.routes.forEach(function (r) {
       if (!r.active) return;
       var x = lv.routes[r.id];
+      if (D.airo && x && r.pools.indexOf('amfleet1') >= 0 && !r.suspended && +x.rt > 0) {
+        var aT = airoPick(s, r, lv);
+        if (airoFit(s, r, aT) === 'no') errs.push(r.name + ': ' + D.airo.types[aT].name + ' Airo sets cannot run this route (' + D.airo.classes[airoClass(s, r).cls].toLowerCase() + '). Choose another type on the Fleet tab.');
+      }
       if (r.line === 'SS' && x.rt < r.rtStart && !s.flags['stateCut_' + r.id]) {
         // Section 209: Amtrak cannot cut a state route on its own
         errs.push(r.name + ': Section 209 routes are bought by the state; frequency cuts need the state\'s agreement.');
@@ -1221,6 +1347,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       r.rt = clamp(+x.rt, 0, 40); r.pad = clamp(+x.pad, -5, p.paddingMax);
       var sr = svcRange(r); r.svc = clamp(Math.round(+x.svc || 0), sr[0], sr[1]);
       r.fare = clamp(+x.fare || 0, p.fareMin, p.fareMax);
+      r.loco = x.loco === 'alc42' || x.loco === 'p42' ? x.loco : '';
+      if (r.pools.indexOf('amfleet1') >= 0 && D.airo) r.airo = airoPick(s, r, lv);
       r.switching = false;
       if (r.line === 'LD') {
         if (x.family && x.family !== r.family && r.families.indexOf(x.family) >= 0) {
@@ -1426,15 +1554,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var pl = s.pools[id];
       pl.parts.forEach(function (pt) {
         if (pt.target && pt.units < pt.target && s.turn >= (pt.startTurn || 0)) {
-          var slip = s.flags['delay_' + pt.id] && s.flags['delay_' + pt.id] > s.turn ? 0.5 : 1;
+          var dk = 'delay_' + (pt.delayKey || pt.id), slip = s.flags[dk] && s.flags[dk] > s.turn ? 0.5 : 1;
           var add = pt.perQuarter * paceK * slip * lineMult(s, pt);
           pt.frac = (pt.frac || 0) + add;
           var whole = Math.floor(pt.frac); pt.frac -= whole;
           whole = Math.min(whole, pt.target - pt.units);
           if (whole > 0) {
-            if (pt.id === 'airoNec') {
+            if (pt.id === 'airoNec' || pt.baseAiro) {
               // funded from the locked trainset grant, then fleet capital
-              var cost = whole * 27;
+              var cost = whole * (pt.setCost || 27);
               var fromLocked = Math.min(cost, s.money.locked.trainsets || 0);
               s.money.locked.trainsets -= fromLocked;
               s.pendingFleetCharge = (s.pendingFleetCharge || 0) + (cost - fromLocked);
@@ -1443,11 +1571,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
             }
             pt.units += whole;
             deliveries.push(whole + ' ' + pt.name);
-            if (pt.id === 'nextgen' || pt.id === 'airoNec') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
+            if (pt.id === 'nextgen' || pt.id === 'airoNec' || pt.baseAiro) s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
             if (pt.id === 'alc42') retireOld(pl, pl.parts[1], whole, 10);
             if (pt.costPer) chargeCapital(s, whole * pt.costPer * (1 - D.orderRules.depositShare), pt.orderKind === 'acelaOption');
             if (pt.retires) { var rp = pl.parts.filter(function (q) { return q.id === pt.retires.part; })[0]; if (rp) retireOld(pl, rp, whole * pt.retires.per, pt.retires.floor || 0); }
-            if (pt.orderKind === 'acelaOption' || pt.orderKind === 'airoOption' || pt.id === 'nextgenOpt' || pt.id === 'airoOpt') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
+            if (pt.orderKind === 'acelaOption' || (pt.airoType && pt.orderKind) || pt.id === 'nextgenOpt' || pt.id === 'airoOpt') s.teething = Math.max(s.teething, p.fleet.teething[lv.acceptPace]);
           }
         }
         if (pt.retireWhen) {
@@ -1523,7 +1651,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var stateShare = s.stateShare0 + p.stateShareSwing[lv.trueUp];
     var otMult = 1 + p.workforce.laborShareOfCost * p.workforce.otPremium * Math.max(0, otExcess);
     var riderPush = { trend: 0, fares: 0, freq: 0, otp: 0, time: 0, capacity: 0, service: 0, onboard: 0, marketing: 0, shocks: 0 };
-    var SV = D.service;
+    var SV = D.service, LP = locoPlan(s), AP = D.airo ? airoPlan(s) : null;
 
     s.routes.forEach(function (r) {
       if (!r.active) { r.q = null; return; }
@@ -1550,8 +1678,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var Mhost = hostW > 0 ? hm / hostW : 1;
       var ufx = upgFx(s, r); Mhost *= 1 - ufx.hostCut;
       var cabO = cabOpt(r) || {};
-      var lostAvail = sum(pools, function (pl) { return Math.max(0, 1 - pl.availability / avail0(pl)); }) / pools.length;
-      var Mamtrak = 1 + p.fleet.lostAvailDelay * lostAvail + 0.5 * (1 - crewFactor) + (r.pools.indexOf('acela') >= 0 || r.pools.indexOf('amfleet1') >= 0 ? s.teething : 0);
+      var lostAvail = sum(pools, function (pl) {
+        var a0 = avail0(pl);
+        return a0 > 0 ? Math.max(0, Math.min(1, 1 - (pl.availability || 0) / a0)) : 1;   // a pool with no cars at all counts as fully lost
+      }) / pools.length;
+      // a diesel route's own locomotives (Chargers, P42s or a mix): more or fewer breakdowns than the fleet's average
+      var locoFx = LP && LP.avail[r.id] !== undefined && pools.indexOf(s.pools.dieselLoco) >= 0 ? p.fleet.locoDelay * ((s.pools.dieselLoco.availability || 0) - LP.avail[r.id]) : 0;
+      var Mamtrak = 1 + p.fleet.lostAvailDelay * lostAvail + locoFx + 0.5 * (1 - crewFactor) + (r.pools.indexOf('acela') >= 0 || r.pools.indexOf('amfleet1') >= 0 ? s.teething : 0);
       var onNec = r.line === 'NEC' || r.id === 'keystone' || r.id.indexOf('va-') === 0 || r.id === 'vermonter' || r.id === 'carolinian-piedmont' || r.id === 'carolinian' || r.id === 'pennsylvanian' || r.id === 'hartford';
       if (onNec) Mamtrak += (r.line === 'NEC' ? 1 : 0.4) * nec.delay;
       if (r.pools.indexOf('acela') >= 0) {
@@ -1584,7 +1717,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (r.corrK) Object.keys(r.corrK).forEach(function (k) { if (corrOf(k)) tFreq *= r.corrK[k]; });
       var tFare = Math.pow(1 + fare, ep.fare[fareKey]);
       var tOtp = 1 + ep.otpPerPoint * (otp - r.otp0);
-      var timeChange = r.pad / 100 + (onNec && r.line === 'NEC' ? nec.tripTime : 0) - Math.max(hsrSpeedup(s, r), ufx.speed) - ufx.time + (cabO.time || 0);
+      var timeChange = r.pad / 100 + (onNec && r.line === 'NEC' ? nec.tripTime : 0) - Math.max(hsrSpeedup(s, r), ufx.speed) - ufx.time + (cabO.time || 0) + (AP && AP.routes[r.id] ? AP.routes[r.id].time : 0);
       var tTime = 1 - ep.tripTime[r.line] * timeChange;
       var tShock = 1 + shockSum(s, 'riders', r);
       var Sr = r.season ? r.season[fq - 1] : Sq;
@@ -1822,7 +1955,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (r.id === 'floridian') { r.active = false; s.levers.routes[r.id].rt = 0; }
       });
       s.restoreAt = null;
-      R.notes.push('The Capitol Limited and Silver Star are back on the timetable; the Floridian is retired.');
+      R.notes.push('The Capitol Limited and Silver Star are back on the timetable, and the Floridian is retired (Amtrak announced the change in December 2026, effective March 2027).');
     }
 
     // shocks expire
@@ -1876,14 +2009,16 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // board meter or OTP stuck at NaN for good. After each quarter, put back last quarter's value for any number in
   // the state that went bad (0 if it had none), and keep a short log of where it happened so a bug report
   // carries it (the Contact form adds s.nanLog to its footer).
+  var NUMPATH = /^((routes|pools|meters|money|crafts|fyAcc|plan|history\[last\]|last)\.|(bc|sogr|safety|ada|stationQ|pc|costIndex|fareIndex|teething|capGrowth)$)/;
   function nanGuard(s, s0, lv) {
     var bad = [], lvBad = [];
     function walk(x, x0, path, out, fix) {
       if (!x || typeof x !== 'object') return;
       Object.keys(x).forEach(function (k) {
         var v = x[k], v0 = x0 && typeof x0 === 'object' ? x0[k] : undefined, here = path ? path + '.' + k : k;
-        // a save stores NaN as null, so a null where last quarter had a number is the same fault
-        if ((typeof v === 'number' && !isFinite(v)) || (v === null && typeof v0 === 'number')) {
+        // a save stores NaN as null, so a null where last quarter had a number is the same fault, in the parts of
+        // the state that always hold numbers (elsewhere null is a real value: a date that has passed, nothing pending)
+        if ((typeof v === 'number' && !isFinite(v)) || (v === null && typeof v0 === 'number' && NUMPATH.test(here) && !/(At|Until|[pP]ending|Turn)$/.test(k))) {
           out.push(here);
           // a 0-100 index with no good value to go back to restarts at the middle, not at 0
           if (fix) x[k] = typeof v0 === 'number' && isFinite(v0) ? v0 : /^(meters\.|bc$|sogr$|safety$|ada$|stationQ$)/.test(here) ? 50 : 0;
@@ -2907,6 +3042,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.rng = saved;
   }
   // sponsor-bought equipment: enough units that the pools are as well covered as before
+  // whether Amtrak has any cars of each kind a long-distance route would need with this type of equipment
+  function famHasCars(s, r, fam) {
+    var f = D.families[fam]; if (!f) return false;
+    var ps = [f.coach, f.support].concat(r.sleepers > 0 ? [f.sleeper] : []);
+    return ps.every(function (id) { var pl = s.pools[id]; return !pl || pl.group || sum(pl.parts, partUnits) > 0; });
+  }
   function addSponsorCars(s, pj, r, miles) {
     if (pj.equip !== 'sponsor') return;
     r.pools.forEach(function (id) {
@@ -2932,9 +3073,24 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (pj.kind === 'new') {
       r.active = true; r.openedTurn = now;
       if (!isFinite(s.slotCap[capKey(r)])) s.slotCap[capKey(r)] = slotCeiling(r);
+      // a long-distance route opens on a type of equipment Amtrak still has cars of (Superliners may all be retired)
+      var famNote = '';
+      if (r.line === 'LD' && r.families && r.families.length > 1 && !famHasCars(s, r, r.family)) {
+        var alt = r.families.filter(function (f) { return f !== r.family && famHasCars(s, r, f); })[0];
+        if (alt) { r.family = alt; r.pools = routePools(r); famNote = ' It runs with ' + D.families[alt].name + ' cars, since Amtrak has none of its usual type left.'; }
+      }
       s.levers.routes[r.id] = routeLever(r);
+      // a route with planned through trains (the S-Line's to Washington and Charlotte) opens running them
+      var endNote = '';
+      if (D.nec && s.levers) routeCorrs(r.id).forEach(function (rc) {
+        if (!rc.b.openAlloc) return;
+        var x = corrLevers(s, s.levers, rc.C), n = branchTrains(rc.b, s.levers.routes[r.id].rt);
+        x.alloc[r.id] = fitAlloc(rc.b, rc.b.openAlloc, n);
+        setMilesDelta(r, necMilesDelta(s, s.levers, r, rc.C), rc.C);
+        endNote = ' ' + optsByK(rc.b).reverse().filter(function (k) { return x.alloc[r.id][k] > 0; }).map(function (k) { return x.alloc[r.id][k] + (x.alloc[r.id][k] === 1 ? ' runs ' : ' run ') + (rc.b.opts[k].word || 'to') + ' ' + rc.b.opts[k].name; }).join(', ') + ' (change this on the ' + rc.C.label + ' timetable).';
+      });
       addSponsorCars(s, pj, r, r.miles);
-      R.notes.push('New route: the ' + r.name + ' opens with ' + fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day. Riders will build over about a year and a half.');
+      R.notes.push('New route: the ' + r.name + ' opens with ' + fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day.' + endNote + famNote + ' Riders will build over about a year and a half.');
     } else if (pj.kind === 'extend') {
       r.miles += pj.addMiles; r.extGain = pj.riderGain; r.openedTurn = now;
       addSponsorCars(s, pj, r, pj.addMiles);
@@ -2969,7 +3125,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
+    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
     keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply

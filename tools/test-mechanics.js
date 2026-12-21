@@ -476,7 +476,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   g = step(g, [{ type: 'order', kind: 'alc42Option', tranches: 1 }]);
   var os = g.orders.filter(function (o) { return o.kind === 'alc42Option'; });
   check('Then a follow-on can be placed, delivering after the first', os.length === 2 && os[1].first >= os[0].first, left + ' quarters left when placed; second starts ' + E.turnInfo(os[1].first).label);
-  function airoBy(n, tweak) { var s = E.newGame('line'); for (var i = 0; i < n; i++) s = step(s, i === 0 ? tweak : []); return s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0].units; }
+  function airoBy(n, tweak) { var s = E.newGame('line'); for (var i = 0; i < n; i++) s = step(s, i === 0 ? tweak : []); return s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoDual'; })[0].units; }
   var base = airoBy(12), fast = airoBy(12, [{ type: 'lineExpand', line: 'siemensCorridor' }]);
   check('Expanding a production line speeds deliveries', fast > base, 'Airo NEC sets after 12 quarters ' + base + ' -> ' + fast);
   // historic dome cars
@@ -824,7 +824,9 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   gs = step(gs, E.clone(gs.levers));
   var lS = E.clone(gs.levers), fA = E.forecast(gs, lS); E.setAlloc(gs, lS, 'carolinian', 'S', 1, C); E.setAlloc(gs, lS, 'silver-star', 'S', 1, C);
   var uA = E.necUse(gs, gs.levers, C), uS = E.necUse(gs, lS, C), fS = E.forecast(gs, lS);
-  check('Once the S-Line opens, the Carolinian can move to it, freeing an A-Line slot and adding riders', gs.slotCap['va-rg'] === 8 && uS['va-pg'].total === uA['va-pg'].total - 1 && uS['va-rg'].total === uA['va-rg'].total + 1 && fS['carolinian'].riders > fA['carolinian'].riders && nd(E.validateLevers(gs, lS)).length === 0,
+  // the Silver Star (back from March 2027) moves too
+  var mv = 1 + (gs.routes.some(function (r) { return r.id === 'silver-star' && r.active; }) ? 1 : 0);
+  check('Once the S-Line opens, the Carolinian can move to it, freeing an A-Line slot and adding riders', gs.slotCap['va-rg'] === 8 && uS['va-pg'].total === uA['va-pg'].total - mv && uS['va-rg'].total === uA['va-rg'].total + mv && fS['carolinian'].riders > fA['carolinian'].riders && nd(E.validateLevers(gs, lS)).length === 0,
     'S-Line open ' + gs.projects['s-line'].open + ', A-Line ' + uA['va-pg'].total + ' -> ' + uS['va-pg'].total);
   var gl = E.newGame('lb'), l0 = E.necLimit(gl, 'va-wx'); gl.flags.longBridgeDone = true;
   check('The new Long Bridge raises the Washington–Alexandria limit', E.necLimit(gl, 'va-wx') === l0 + 12);
@@ -1099,7 +1101,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
 
 // Dec 18: retiring every Metroliner cab car once all trains are Airo sets must not strand the push-pull routes
 (function () {
-  var st = E.newGame('mc3'), am = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0];
+  var st = E.newGame('mc3'), am = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = st.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoDual'; })[0];
   ai.units = ai.target = am.units + (ai.units || 0); am.units = 0;
   function step(tw) { var lv = E.clone(st.levers); st.inbox.forEach(function (e) { e.choice = 0; }); if (tw) tw(lv); st = E.resolveTurn(st, lv); }
   step(); step(function (lv) { lv.retire = { cabMetro: 20 }; }); step(); step();
@@ -1139,12 +1141,82 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
 // Dec 20: Airo sets cost less to overhaul than the Amfleet cars they replace
 (function () {
   var s = E.newGame('maint'), lv = E.clone(s.levers), f0 = E.capitalHold(s, lv).fleet;
-  var am = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoNec'; })[0];
+  var am = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'amfleet'; })[0], ai = s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoDual'; })[0];
   var n = Math.min(60, am.units); am.units -= n; ai.units = (ai.units || 0) + n / (ai.unitsPerSet || 1);
   var f1 = E.capitalHold(s, lv).fleet;
   check('Replacing Amfleet cars with Airo lowers the overhaul bill', f1 < f0 - 0.5, f0.toFixed(1) + ' -> ' + f1.toFixed(1));
   var h = E.capitalHold(s, lv);
   check('The capital table can show what holds each index steady', h.sogr > 0 && h.safety >= 0 && isFinite(h.ohFunded), 'SOGR ' + h.sogr.toFixed(0) + ', safety ' + h.safety.toFixed(0));
+})();
+// Dec 21: Amtrak brings back the Silver Star and Capitol Limited in March 2027; the S-Line's planned through
+// trains; a route with no cars of its type left no longer turns the game's numbers into NaN
+(function () {
+  var r1 = run(1).s;
+  check('The Floridian ends and the Silver Star and Capitol Limited return after the first quarter', !route(r1, 'floridian').active && route(r1, 'silver-star').active && route(r1, 'capitol-limited').active && r1.restoreAt === null);
+  var r2 = E.resolveTurn(r1, E.clone(r1.levers));
+  check('The switch happens once (no repeat, no repaired values)', r2.last.notes.filter(function (n) { return /Capitol Limited and Silver Star are back/.test(n); }).length === 0 && !(r2.nanLog && r2.nanLog.length), r2.nanLog ? JSON.stringify(r2.nanLog) : '');
+  // an older save with the Floridian still running switches at the end of its current quarter
+  var old = run(3, function (s) { s.restoreAt = null; s.flags.restore27 = true; }).s;
+  delete old.flags.restore27; old.restoreAt = null;
+  var o2 = E.resolveTurn(old, E.clone(old.levers));
+  check('An older save switches at the end of the quarter it is in', route(old, 'floridian').active && !route(o2, 'floridian').active && route(o2, 'silver-star').active);
+  check('The restore initiative is no longer offered', RW.initiatives.restore.hidden === true);
+  // the S-Line opens with three trains through to Charlotte and one to Raleigh, and its miles grow to match
+  var s = E.newGame('sline'); E.ensureProjects(s);
+  var st = s.projects['s-line']; st.gates = { plan: true, host: true, fund: true }; st.dormant = false; delete st.na; st.buildEnd = s.turn + 1;
+  s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
+  var sl = route(s, 's-line'), al = s.levers.corr.vanc.alloc['s-line'];
+  check('The S-Line opens running three trains to Charlotte and one to Raleigh from Washington', sl.active && al.C === 3 && al.G === 1 && !al.S, JSON.stringify(al));
+  check('Its through trains count their full miles', sl.miles > 350, sl.miles.toFixed(0) + ' miles');
+  var lv = E.clone(s.levers); E.setAlloc(s, lv, 's-line', 'S', 4, RW.data.corridors.filter(function (c) { return c.key === 'vanc'; })[0]);
+  s.inbox.forEach(function (e) { e.choice = 0; }); var s2 = E.resolveTurn(s, lv), sl2 = route(s2, 's-line');
+  check('Cutting the S-Line back to Richmond–Raleigh shortens it to 162 miles', Math.abs(sl2.miles - 162) < 1 && s2.levers.corr.vanc.alloc['s-line'].S === 4, sl2.miles.toFixed(0));
+  // every Superliner retired: running routes and a new Superliner route stay finite; the new one opens on single-level cars
+  var g = E.newGame('nosl'); E.ensureProjects(g);
+  ['slCoach', 'slSleeper', 'slSupport'].forEach(function (p) { g.pools[p].parts.forEach(function (pt) { pt.units = 0; }); });
+  var gs = g.projects['north-coast']; gs.gates = { plan: true, host: true, fund: true }; gs.dormant = false; delete gs.na; gs.buildEnd = g.turn + 1;
+  for (var i = 0; i < 2; i++) { g.inbox.forEach(function (e) { e.choice = 0; }); g = E.resolveTurn(g, E.clone(g.levers)); }
+  var nc = route(g, 'north-coast');
+  check('With no Superliners left, a long-distance route opens on single-level cars', nc.active && nc.family === 'single' && nc.q && nc.q.riders > 0, nc.family + ', ' + (nc.q ? Math.round(nc.q.riders) : 0) + ' riders');
+  check('Routes left on Superliners with none left keep finite numbers', !(g.nanLog && g.nanLog.length) && g.routes.every(function (r) { return !r.q || (isFinite(r.q.otp) && isFinite(r.q.demand)); }), g.nanLog ? JSON.stringify(g.nanLog[0]) : '');
+})();
+// Dec 21: a route can ask for Charger or P42 diesels; Chargers mean fewer Amtrak-caused delays
+(function () {
+  function one(set) { var s = E.newGame('loco'); s.inbox.forEach(function (e) { e.choice = 0; }); var lv = E.clone(s.levers); if (set) set(lv); return E.resolveTurn(s, lv); }
+  var mix = one(), ch = one(function (lv) { lv.routes.cardinal.loco = 'alc42'; }), p4 = one(function (lv) { lv.routes.cardinal.loco = 'p42'; });
+  var o = function (x) { return route(x, 'cardinal').q.otp; };
+  check('Chargers on the Cardinal raise its OTP; P42s lower it', o(ch) > o(mix) + 0.3 && o(p4) < o(mix) - 0.3 && o(ch) - o(p4) < 4, o(p4).toFixed(1) + ' / ' + o(mix).toFixed(1) + ' / ' + o(ch).toFixed(1));
+  var all = one(function (lv) { Object.keys(lv.routes).forEach(function (id) { lv.routes[id].loco = 'alc42'; }); }), LP = E.locoPlan(all);
+  check('Asking for more Chargers than exist shares them out, with P42s for the rest', LP.got.alc42 < 1 && LP.got.alc42 > 0 && Object.keys(LP.avail).every(function (id) { return isFinite(LP.avail[id]); }) && !(all.nanLog && all.nanLog.length), (100 * LP.got.alc42).toFixed(0) + '% covered');
+  var old = E.newGame('loco'), lvo = E.clone(old.levers); Object.keys(lvo.routes).forEach(function (id) { delete lvo.routes[id].loco; }); old.inbox.forEach(function (e) { e.choice = 0; });
+  check('Levers from before the locomotive choice still run (whatever is free)', Math.abs(route(E.resolveTurn(old, lvo), 'cardinal').q.otp - o(mix)) < 1e-6);
+})();
+// Dec 21: Airo comes in four types, bought and assigned separately; dual-mode sets skip engine changes
+(function () {
+  var g = E.newGame('airo'), pts = g.pools.amfleet1.parts.filter(function (p) { return p.airoType; });
+  check('The eastern Airo order is split into dual-mode, battery and 10-car electric sets', ['dual', 'battery', 'electric'].every(function (k) { return pts.some(function (p) { return p.airoType === k; }); }) && E.sum(pts, function (p) { return p.target; }) === 83, pts.map(function (p) { return p.id + ' ' + p.target; }).join(', '));
+  // a game with every eastern set delivered
+  function full(seed) { var s = E.newGame(seed); s.pools.amfleet1.parts.forEach(function (p) { if (p.airoType && p.target) p.units = p.target; }); return s; }
+  function one(s, set) { s = E.clone(s); s.inbox.forEach(function (e) { e.choice = 0; }); var lv = E.clone(s.levers); if (set) set(lv); return { s: E.resolveTurn(s, lv), errs: E.validateLevers(s, lv) }; }
+  var f = full('airo2'), base = one(f), dsl = one(f, function (lv) { lv.routes['va-norfolk'].airo = 'diesel'; lv.routes['empire-west'].airo = 'dual'; });
+  var rd = function (x, id) { return route(x.s, id).q.riders; };
+  check('Dual-mode sets on the Norfolk trains skip the Washington engine change and draw more riders than diesel-only sets', rd(base, 'va-norfolk') > rd(dsl, 'va-norfolk') * 1.02, Math.round(rd(dsl, 'va-norfolk')) + ' -> ' + Math.round(rd(base, 'va-norfolk')));
+  check('Dual-mode sets on an Empire train need an engine change and lose riders against battery sets', rd(dsl, 'empire-west') < rd(base, 'empire-west'), Math.round(rd(base, 'empire-west')) + ' -> ' + Math.round(rd(dsl, 'empire-west')));
+  var bad = one(f, function (lv) { lv.routes.ner.airo = 'diesel'; lv.routes.downeaster.airo = 'electric'; });
+  check('Diesel-only sets cannot run Boston–Washington, nor electric sets a route with no wire', bad.errs.filter(function (e) { return /cannot run this route/.test(e); }).length === 2, bad.errs.filter(function (e) { return /Airo/.test(e); }).join(' | '));
+  // with no diesel-only sets, a route that asks for them stays on Amfleet cars and gains nothing
+  var AP = E.airoPlan(f, (function () { var lv = E.clone(f.levers); lv.routes['va-norfolk'].airo = 'diesel'; return lv; })());
+  check('A type with no sets covers none of the trips that ask for it', AP.routes['va-norfolk'].share === 0 && AP.routes['va-norfolk'].time === 0);
+  // ordering a type adds sets of that type
+  var o = E.newGame('airo3'); o.inbox.forEach(function (e) { e.choice = 0; }); var lvo = E.clone(o.levers); lvo.initiatives = [{ type: 'order', kind: 'airoDieselOption', tranches: 1 }];
+  var o2 = E.resolveTurn(o, lvo), dp = o2.pools.amfleet1.parts.filter(function (p) { return p.airoType === 'diesel'; });
+  check('Ordering diesel-only Airo sets adds diesel-only sets', dp.length === 1 && dp[0].target === 5, dp.map(function (p) { return p.id + ' ' + p.target; }).join(', '));
+  // a save from before the types: its one eastern order splits by type, and its option orders are dual-mode
+  var old = E.newGame('airo4'), pl = old.pools.amfleet1;
+  pl.parts = pl.parts.filter(function (p) { return !p.baseAiro; }).concat([{ id: 'airoNec', name: 'Airo NEC trainsets', units: 30, unitsPerSet: 6, target: 75, perQuarter: 3, startTurn: 3, age: 1, avail: 0.93, avail0: 0.93, seatsFactor: 1.1 }, { id: 'airoOpt', name: 'Airo option sets', units: 2, unitsPerSet: 6, target: 10, perQuarter: 2, avail: 0.93, avail0: 0.93 }]);
+  E.necEnsure(old);
+  var by = function (k) { return E.sum(pl.parts.filter(function (p) { return p.airoType === k; }), function (p) { return p.units; }); };
+  check('An older save keeps its delivered Airo sets, split by type', !pl.parts.some(function (p) { return p.id === 'airoNec'; }) && by('dual') + by('battery') === 32 && by('dual') > by('battery') && pl.parts.some(function (p) { return p.id === 'airoElec'; }), 'dual ' + by('dual') + ', battery ' + by('battery'));
 })();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

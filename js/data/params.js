@@ -57,6 +57,10 @@ RW.data.params = {
     // not its car-miles: a long western train sits in fewer terminals per mile than a short eastern one (est)
     "cycle": {"mph": {"LD": 45, "SS": 50, "NEC": 65}, "turnH": {"LD": 12, "SS": 2, "NEC": 1.5}},
     "lostAvailDelay": 1.5,
+    // Amtrak-caused delay per point of locomotive availability a route's own diesels have above or below the fleet's
+    // average (Chargers about 0.93, P42s about 0.80). Amtrak says the ALC-42s now run more miles between service
+    // interruptions than the P42s but publishes no figures, so the size of the effect is a game estimate (src alc42-reliability)
+    "locoDelay": 1.5,
     "acela1": {"keepCostQ": 2.5, "conditionDecay": 0.012, "retireAt": 20, "delayPerShare": 1.0},
     "teething": {"rush": 0.10, "standard": 0.04, "careful": 0.0},
     "pace": {"rush": 1.34, "standard": 1.0, "careful": 0.67}

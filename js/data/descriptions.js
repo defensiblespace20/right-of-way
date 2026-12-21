@@ -83,7 +83,7 @@ RW.data.routeInfo = {
   "cascades": {"cities": ["Vancouver BC", "Seattle", "Tacoma", "Portland", "Salem", "Eugene"],
     "desc": "The Pacific Northwest corridor run for Washington and Oregon. New Airo trainsets are replacing the Talgos."},
   "floridian": {"cities": ["Chicago", "Toledo", "Cleveland", "Pittsburgh", "Washington", "Raleigh", "Savannah", "Jacksonville", "Orlando", "Tampa", "Miami"],
-    "desc": "A temporary merger of the Capitol Limited and Silver Star since November 2024, while Washington Union Station work limits through tracks. Amtrak's longest run."},
+    "desc": "A temporary merger of the Capitol Limited and Silver Star since November 2024, while work in Washington and New York limited through tracks. Amtrak's longest run; it ends in March 2027, when the two trains return."},
   "silver-meteor": {"cities": ["New York", "Philadelphia", "Washington", "Richmond", "Charleston", "Savannah", "Jacksonville", "Orlando", "Miami"],
     "desc": "The classic overnight New York to Miami train, busiest in winter with snowbirds."},
   "palmetto": {"cities": ["New York", "Washington", "Richmond", "Fayetteville", "Charleston", "Savannah"],
@@ -111,9 +111,9 @@ RW.data.routeInfo = {
   "sunset-limited": {"cities": ["New Orleans", "Houston", "San Antonio", "El Paso", "Tucson", "Los Angeles"],
     "desc": "The southern transcontinental, three days a week on Union Pacific. Amtrak's 2022 STB case over its OTP ended in a 2025 settlement."},
   "capitol-limited": {"cities": ["Washington", "Pittsburgh", "Cleveland", "Toledo", "Chicago"],
-    "desc": "The overnight Washington to Chicago train, folded into the Floridian in November 2024; it can be restored."},
+    "desc": "The overnight Washington to Chicago train, folded into the Floridian in November 2024; Amtrak brings it back in March 2027."},
   "silver-star": {"cities": ["New York", "Washington", "Raleigh", "Columbia", "Savannah", "Jacksonville", "Tampa", "Miami"],
-    "desc": "The inland New York to Miami train via Raleigh and Tampa, folded into the Floridian in November 2024; it can be restored."}
+    "desc": "The inland New York to Miami train via Raleigh and Tampa, folded into the Floridian in November 2024; Amtrak brings it back in March 2027."}
 };
 
 // Equipment descriptions by fleet pool; art keys pick the drawing in js/ui/art.js

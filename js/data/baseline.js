@@ -75,7 +75,9 @@ RW.data.fleet = [
     ]},
   {"id": "amfleet1", "name": "Amfleet I and Airo (eastern corridors)", "unitLabel": "car-equivalents", "parts": [
       {"id": "amfleet", "name": "Amfleet I cars", "units": 447, "age": 51, "avail": 0.85},
-      {"id": "airoNec", "name": "Airo NEC trainsets (6 car-equivalents each)", "units": 0, "unitsPerSet": 6, "target": 75, "perQuarter": 3, "startTurn": 3, "age": 0, "avail": 0.93, "seatsFactor": 1.1}
+      {"id": "airoDual", "name": "Airo dual-mode sets (B1 and B2; 6 car-equivalents each)", "airoType": "dual", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 58, "perQuarter": 2.5, "startTurn": 3, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
+      {"id": "airoBattery", "name": "Airo diesel-battery sets (C; 6 car-equivalents each)", "airoType": "battery", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 17, "perQuarter": 1, "startTurn": 7, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
+      {"id": "airoElec", "name": "Airo 10-car electric sets (10 car-equivalents each)", "airoType": "electric", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 10, "target": 8, "perQuarter": 1, "startTurn": 16, "age": 0, "avail": 0.93, "seatsFactor": 1.1, "setCost": 45}
     ]},
   {"id": "airo", "name": "Airo Cascades trainsets", "unitLabel": "trainsets", "parts": [
       {"id": "airoCascades", "name": "Airo (Cascades)", "units": 4, "target": 8, "perQuarter": 1, "age": 0, "avail": 0.9},
@@ -127,6 +129,9 @@ RW.data.fleetSrc = {
   "airo": ["amtrak-airo", "83 Airo trainsets planned; Cascades 8 sets, Northeast Regional revenue service in 2027"],
   "avail": ["est", "Availability by pool chosen so consist fulfillment starts near 94% (board-dec25: 91% FY25, 96% October 2025)"],
   "airoNec": ["est", "75 NEC and eastern sets at 3 a quarter from Q1 FY28 (Northeast Regional service late 2027; other eastern routes 2029 and 2030); each set counted as 6 Amfleet car-equivalents with 10% more seats"],
+  "airoDual": ["airo-types", "Dual-mode B1 and B2 sets (ALC-42E diesel plus a cab car with a pantograph) for the Northeast Regional, Keystone, Vermonter, Downeaster, Pennsylvanian and Carolinian; 58 of the 75 eastern sets in the game (Amtrak's published counts by type do not add up to its 83-set order), from late 2027"],
+  "airoBattery": ["airo-types", "Diesel-battery C sets for the Empire Service, Adirondack, Ethan Allen and Maple Leaf (the battery runs them through the third-rail Empire tunnel into Penn Station); 17 sets, first units 2028, service 2030"],
+  "airoElec": ["airo-types", "Eight 10-car electric sets with an ACS-64 at each end, for Boston to Washington Regionals, ordered November 2026 for 2031; $45M a set is a game estimate"],
   "state": ["est", "Pooled count of state-owned equipment; states fund it"]
 };
 
