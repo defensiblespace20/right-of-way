@@ -44,7 +44,7 @@ RW.data.orders = {
   "airoOption":  {"name": "Airo dual-mode sets, diesel and electric (Siemens options)", "tranche": "10 trainsets", "unitWord": "trainsets", "maxTranches": 8, "pool": "amfleet1", "part": {"id": "airoOpt", "name": "Airo dual-mode option sets (6 car-equivalents each)", "airoType": "dual", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 10, "costPer": 32, "firstQ": 6, "perQ": 2, "retires": {"part": "amfleet", "per": 6, "floor": 0},
                   "describe": "Options on the Siemens contract, built on the existing Sacramento line. A diesel locomotive at one end and a cab car with a pantograph at the other: runs under wire on the NEC and on diesel beyond it, with no engine change. Each set retires six Amfleet I cars, unless you keep them in service on the Fleet tab."},
   "airoBatteryOption":  {"name": "Airo diesel-battery sets (Siemens options)", "tranche": "5 trainsets", "unitWord": "trainsets", "maxTranches": 6, "pool": "amfleet1", "part": {"id": "airoOptBat", "name": "Airo diesel-battery option sets (6 car-equivalents each)", "airoType": "battery", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 5, "costPer": 34, "firstQ": 6, "perQ": 1, "retires": {"part": "amfleet", "per": 6, "floor": 0},
-                  "describe": "Diesel sets with a battery car that carries them through the third-rail Empire tunnel into Penn Station, for the Empire Service, Adirondack, Ethan Allen and Maple Leaf. Each set retires six Amfleet I cars, unless you keep them in service."},
+                  "describe": "Diesel sets with a battery car that carries them through the third-rail Empire tunnel into Penn Station, for the Empire Service, Adirondack, Ethan Allen and Maple Leaf. In this game they can also run the Virginia trains, the Carolinian, the Vermonter and the Pennsylvanian with no engine change. Each set retires six Amfleet I cars, unless you keep them in service."},
   "airoDieselOption":  {"name": "Airo diesel-only sets (Siemens options)", "tranche": "5 trainsets", "unitWord": "trainsets", "maxTranches": 6, "pool": "amfleet1", "part": {"id": "airoOptDsl", "name": "Airo diesel-only option sets (6 car-equivalents each)", "airoType": "diesel", "unitsPerSet": 6, "seatsFactor": 1.1, "avail": 0.93}, "units": 5, "costPer": 29, "firstQ": 6, "perQ": 1, "retires": {"part": "amfleet", "per": 6, "floor": 0},
                   "describe": "The cheapest Airo, like the Cascades sets: diesel only. Fine for routes with no wire; on a route that runs on the NEC it needs an engine change, and it cannot run Boston–Washington or Keystone trains. Each set retires six Amfleet I cars, unless you keep them in service."},
   "airoElecOption":  {"name": "Airo 10-car electric sets (Siemens options)", "tranche": "4 trainsets", "unitWord": "trainsets", "maxTranches": 4, "pool": "amfleet1", "part": {"id": "airoOptElec", "name": "Airo 10-car electric option sets (10 car-equivalents each)", "airoType": "electric", "unitsPerSet": 10, "seatsFactor": 1.1, "avail": 0.93}, "units": 4, "costPer": 45, "firstQ": 8, "perQ": 1, "retires": {"part": "amfleet", "per": 10, "floor": 0},
@@ -72,6 +72,11 @@ RW.data.orders = {
                     {"pool": "amfleet2", "part": {"id": "viaCoach", "name": "VIA-design long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6, "word": "coaches"},
                     {"pool": "vlSleeper", "part": {"id": "viaSleeper", "name": "VIA-design long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3, "word": "sleepers"},
                     {"pool": "vlSupport", "part": {"id": "viaSupport", "name": "VIA-design diners and baggage cars", "avail": 0.92}, "units": 30, "perQ": 3, "word": "diners and baggage cars"}],
+                  "mix": {"step": 10, "total": 120, "perCarQ": 0.1, "types": [
+                    {"k": "coach", "pool": "amfleet2", "id": "viaCoach", "name": "VIA-design long-distance coaches", "word": "coaches", "def": 60},
+                    {"k": "sleeper", "pool": "vlSleeper", "id": "viaSleeper", "name": "VIA-design long-distance sleepers", "word": "sleepers", "def": 30},
+                    {"k": "diner", "pool": "vlSupport", "id": "viaDiner", "name": "VIA-design diners", "word": "diners", "def": 10},
+                    {"k": "baggage", "pool": "vlSupport", "id": "viaBag", "name": "VIA-design baggage cars", "word": "baggage cars", "def": 20}]},
                   "costPer": 4.5, "firstQ": 10, "perQ": 6,
                   "describe": "Cars added to VIA Rail Canada's long-distance order, built to VIA's design."},
   "ldSupport":   {"name": "Viewliner diners and baggage cars", "tranche": "20 cars, in the mix you choose,", "unitWord": "diners and baggage cars", "maxTranches": 5, "pool": "vlSupport", "part": {"id": "vlSupportNew", "name": "Added Viewliner diners and baggage cars", "avail": 0.92}, "units": 20, "costPer": 4.5, "firstQ": 10, "perQ": 3,
@@ -230,13 +235,14 @@ RW.data.playbook = {
 
 // ---------- first-game tips ----------
 RW.data.tips = {
-  "briefing": "Start here each quarter. The inbox holds decisions that must be made before the quarter can end; the right column explains last quarter's results and what pushed them.",
+  "briefing": "Start here each quarter. The inbox holds decisions that must be made before the quarter can end; the right column explains last quarter's results and what pushed them. The map shows the trains on your current timetable.",
   "network": "Set round trips, cars, service level and fares by route. The shaded forecast columns update as you change levers; a load above about 80% means some trains will sell out. Hover over a route name for a description.",
   "fleet": "Fleet pools are shared by every route that uses them, so lengthening trains in one place can shorten them elsewhere. Hire crews early: engineers take three quarters to qualify. Hover over a pool for a drawing.",
   "capital": "Money comes in colors that cannot be mixed. Bridges, tunnels and NEC repair can only use NEC money and the IIJA carryover, which runs out.",
   "partners": "Host railroads control most long-distance and state-route OTP. Incentive payments and STB complaints are your tools; states pay for their own routes.",
   "initiatives": "Initiatives are one-off moves: five slots a quarter, some needing political capital. Some take quarters to pay off or may fail.",
   "equipment": "Order new trains, buy stopgap cars, overhaul a fleet or add historic domes. These use the same five initiative slots and political capital as the Initiatives tab.",
+  "buses": "Connecting buses feed your trains. States pay for most of them, so stay within their budgets and ask before cutting. New routes are at the bottom, by region.",
   "history": "Every quarter's results, and the decisions you have made.",
   "about": "Where the numbers come from, and what the model leaves out.",
   "guide": "A short overview, a guided tour of your first quarter, and answers to common questions."

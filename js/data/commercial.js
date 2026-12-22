@@ -143,13 +143,15 @@ RW.data.baseEquip = {
 // second locomotive at the far end, or by turning the whole train at each terminal. Airo sets and state-owned
 // fleets have their own cab cars, so as Airo replaces Amfleet I a route needs fewer of these.
 // Airo corridor sets by type, and which type fits which route. A route that runs on the NEC and on a line with no
-// wire changes engines today (at Washington, New Haven or Harrisburg); a dual-mode set saves that stop. Empire trains
+// wire changes engines today (at Washington, New Haven or Harrisburg); a dual-mode set saves that stop, and so does a
+// diesel-battery set, which runs on diesel and uses its battery in the Penn Station tunnels (est: no published range for
+// that use, and Amtrak plans battery sets only for the Empire routes). Empire trains
 // reach Penn Station through a third-rail tunnel: today's P32 dual-modes and the battery sets need no change; other
 // types would. Engine-change minutes and the trip-time model are game estimates (src airo-types).
 RW.data.airo = {
   types: {
     dual:     { name: 'Dual-mode (diesel and electric)', short: 'Dual-mode', order: 'airoOption', what: 'ALC-42E diesel at one end, a cab car with a pantograph at the other (Amtrak\'s B1 and B2 sets)' },
-    battery:  { name: 'Diesel-battery', short: 'Battery', order: 'airoBatteryOption', what: 'diesel plus a battery car for the third-rail tunnel into Penn Station (C sets)' },
+    battery:  { name: 'Diesel-battery', short: 'Battery', order: 'airoBatteryOption', what: 'diesel plus a battery car for the tunnels into Penn Station (C sets)' },
     diesel:   { name: 'Diesel only', short: 'Diesel', order: 'airoDieselOption', what: 'diesel only, like the Cascades sets (D sets)' },
     electric: { name: 'Electric only (10 cars)', short: 'Electric', order: 'airoElecOption', what: '10 cars with an ACS-64 electric at each end' }
   },
@@ -162,7 +164,7 @@ RW.data.airo = {
   // native: runs as intended; change: needs an engine change; no: cannot run the route
   fit: {
     electric: { dual: 'native', electric: 'native', battery: 'no', diesel: 'no' },
-    branch:   { dual: 'native', electric: 'change', battery: 'change', diesel: 'change' },
+    branch:   { dual: 'native', electric: 'change', battery: 'native', diesel: 'change' },
     tunnel:   { battery: 'native', dual: 'change', diesel: 'change', electric: 'no' },
     diesel:   { dual: 'native', battery: 'native', diesel: 'native', electric: 'no' }
   },

@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/assists.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/ui/map.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -674,6 +674,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   m.phase1 = 1; m.phase2 = 2; var cap0 = s.slotCap['nec-pn'];
   s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
   check('The new tunnel opens first, adding no slots', hud(s).phase1Done && !hud(s).done && s.slotCap['nec-pn'] === cap0);
+  s.inbox = s.inbox.filter(function (e) { return e.id !== 'gatewayPause'; });   // a random pause would hold the opening
   s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
   check('The rebuilt tunnel adds six Philadelphia to New York round trips', hud(s).done && s.slotCap['nec-pn'] === cap0 + 6, s.slotCap['nec-pn'] + ' from ' + cap0);
   var sd = E.newGame('hud2'), p2 = hud(sd).phase2;
@@ -1078,6 +1079,11 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var a1 = route(s1, 'auto-train'), fam = RW.data.families ? null : null;
   var berths = a1.sleepers * 44 * a1.rt * 2 * 91.25;
   check('Auto Train sleeper capacity comes from its berths', a1.q.seg.sleeper.cap > 0.5 * berths && a1.q.seg.sleeper.cap <= 0.8 * berths + 1, Math.round(a1.q.seg.sleeper.cap) + ' of ' + Math.round(berths) + ' berth-trips');
+  // VIA order: an extension takes a car mix of its own
+  (function () {
+    var v = RW.data.orders.viaFleet.mix, m = E.orderMix('viaFleet', { coach: 40, sleeper: 80, diner: 0, baggage: 0 });
+    check('A VIA extension can leave out diners and baggage cars', !!v && m.sleeper === 80 && E.orderLines('viaFleet', m).length === 2 && E.orderTotal('viaFleet', 1, m) === E.orderTotal('viaFleet', 1), E.orderLabel('viaFleet', 1, m));
+  })();
   // VIA order: extending to three tranches runs at the three-tranche pace
   var sv = E.newGame('via'); sv.info = sv.info || { label: 'x' };
   var ev = RW.events.make(sv, 'viaOrder'); ev.choice = 0; RW.events.applyChoice(sv, ev, { notes: [] });
@@ -1201,6 +1207,11 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var f = full('airo2'), base = one(f), dsl = one(f, function (lv) { lv.routes['va-norfolk'].airo = 'diesel'; lv.routes['empire-west'].airo = 'dual'; });
   var rd = function (x, id) { return route(x.s, id).q.riders; };
   check('Dual-mode sets on the Norfolk trains skip the Washington engine change and draw more riders than diesel-only sets', rd(base, 'va-norfolk') > rd(dsl, 'va-norfolk') * 1.02, Math.round(rd(dsl, 'va-norfolk')) + ' -> ' + Math.round(rd(base, 'va-norfolk')));
+  var bt = one(f, function (lv) { lv.routes['va-norfolk'].airo = 'battery'; });
+  check('Diesel-battery sets run the Norfolk trains with no engine change', !bt.errs.length && rd(bt, 'va-norfolk') > rd(dsl, 'va-norfolk') && E.airoFit(f, route(f, 'va-norfolk'), 'battery') === 'native' && E.airoFit(f, route(f, 'ner'), 'battery') === 'no', bt.errs.join(' '));
+  var lc = E.clone(f.levers), w0 = E.airoPlan(f, lc).types.dual.want, c0 = E.poolCheck(f, lc).amfleet1.cover, g0 = E.groupCover(f, lc, 'acela');
+  lc.routes['va-norfolk'].cars += 2; lc.routes.acela.rt += 2;
+  check('Fleet needs follow the cars and trips being set', E.airoPlan(f, lc).types.dual.want > w0 && E.poolCheck(f, lc).amfleet1.cover < c0 && E.groupCover(f, lc, 'acela') < g0, [w0, E.airoPlan(f, lc).types.dual.want, g0].map(function (x) { return x.toFixed(2); }).join(' '));
   check('Dual-mode sets on an Empire train need an engine change and lose riders against battery sets', rd(dsl, 'empire-west') < rd(base, 'empire-west'), Math.round(rd(base, 'empire-west')) + ' -> ' + Math.round(rd(dsl, 'empire-west')));
   var bad = one(f, function (lv) { lv.routes.ner.airo = 'diesel'; lv.routes.downeaster.airo = 'electric'; });
   check('Diesel-only sets cannot run Boston–Washington, nor electric sets a route with no wire', bad.errs.filter(function (e) { return /cannot run this route/.test(e); }).length === 2, bad.errs.filter(function (e) { return /Airo/.test(e); }).join(' | '));
@@ -1221,6 +1232,78 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
 (function () {
   var g = E.newGame('airo5'), AP = E.airoPlan(g, g.levers);
   check('The Mardi Gras Service is left out of Airo assignment (no Amtrak plan for it)', !AP.routes['mardi-gras'] && !!AP.routes['va-norfolk']);
+})();
+
+// Dec 21: connecting buses
+(function () {
+  var BU = RW.buses;
+  var g = E.newGame('bus1'), c = BU.calc(g, null, true);
+  var gr = ['gr1', 'gr1c', 'gr3', 'gr5', 'gr6', 'gr7', 'gr10', 'gr15', 'gr18', 'gr19', 'gr99'], cost = 0;
+  gr.forEach(function (id) { cost += 4 * c.routes[id].cost; });
+  check('Gold Runner buses reproduce the FY2025 cost to California (about $18.7M without Route 40)', Math.abs(cost - 18.71) < 0.05, cost.toFixed(2));
+  check('Route 7 covers about 61% of its cost, as in the Thruway study', Math.abs(c.routes.gr7.cover - 0.607) < 0.02, c.routes.gr7.cover.toFixed(3));
+  var study = { gr1: 1.87, gr1c: 1.10, gr3: 1.95, gr5: 0.45, gr6: 1.54, gr15: 0.49, gr19: 1.21, gr99: 4.12 };
+  check('Contracted Gold Runner routes match the Thruway study\'s cost recovery', Object.keys(study).every(function (id) { return Math.abs(c.routes[id].cover - study[id]) < 0.02; }), Object.keys(study).map(function (id) { return id + ' ' + c.routes[id].cover.toFixed(2); }).join(' '));
+  check('Interline routes are measured against the cost of running the bus, not the top-up', g.bus.order.every(function (id) { return g.bus.routes[id].contract !== 'interline' || c.routes[id].cover < 2; }));
+  var v1 = E.newGame('bus1'); v1.bus.v = 1; v1.bus.order.forEach(function (id) { delete v1.bus.routes[id].tk; v1.bus.routes[id].fare0 = 20; });
+  v1.bus.routes.cc21.rt = v1.bus.routes.cc21.rt0 = v1.bus.floor.cc21 = v1.levers.bus.cc21 = 1; v1.bus.routes.cc21.vmt0 /= 2; delete v1.levers.busV; BU.ensure(v1); BU.ensure(v1, v1.levers);
+  check('Bus games started before the fare fix take the corrected fares', v1.bus.order.every(function (id) { return v1.bus.routes[id].fare0 === g.bus.routes[id].fare0 && v1.bus.routes[id].tk === g.bus.routes[id].tk; }) && v1.levers.bus.cc21 === 2 && !BU.validate(v1, v1.levers).length);
+  check('Every state starts within its bus budget', Object.keys(g.bus.budgets).every(function (k) { return c.states[k].net * 4 <= g.bus.budgets[k] + 1e-6; }));
+  var b4 = run(4, null, 'bus2');
+  check('An unchanged bus network changes no train riders and no money', Math.abs(b4.s.bus.last.calc.trainDelta) < 1 && Math.abs(b4.s.bus.last.amtrakDelta) < 0.02, b4.s.bus.last.calc.trainDelta.toFixed(1) + ' riders, ' + b4.s.bus.last.amtrakDelta.toFixed(3));
+  var add = run(4, function (s, lv) { lv.bus.gr1 = 13; }, 'bus2');
+  check('More Route 1 buses add Gold Runner train riders', add.errs.length === 0 && add.s.history[3].riderPush.buses > 1000, add.errs.join(' ') || add.s.history[3].riderPush.buses.toFixed(0));
+  var cut = run(1, function (s, lv) { lv.bus.gr7 = 2; }, 'bus2');
+  check('Cutting a state-funded bus needs the state\'s agreement', cut.errs.some(function (e) { return /agreement/.test(e); }));
+  var over = run(1, function (s, lv) { lv.bus.gr1 = 22; }, 'bus2');
+  check('Adding buses beyond a state\'s budget needs a bigger budget', over.errs.some(function (e) { return /budget/.test(e); }));
+  var am = run(1, function (s, lv) { lv.bus.txhn = 0; }, 'bus2');
+  check('Amtrak can cut its own bus connections without asking', am.errs.length === 0, am.errs.join(' '));
+  var ask = run(3, function (s, lv, t) { if (t === 0) { lv.bus.gr7 = 0; lv.initiatives.push({ type: 'bus_cut', route: 'gr7', to: 0 }); } }, 'bus2');
+  var ended = ask.s.bus.routes.gr7.status === 'ended';
+  check('Asking a state to cut a weak route can be queued with the lower number', ask.errs.length === 0, ask.errs.join(' '));
+  if (ended) check('Ending Route 7 costs Gold Runner train riders', ask.s.history[2].riderPush.buses < -5000, ask.s.history[2].riderPush.buses.toFixed(0));
+  else check('A refused cut puts the buses back', ask.s.levers.bus.gr7 === 4, String(ask.s.levers.bus.gr7));
+  var nr = run(4, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'bus_newRoute', cand: 'nmacon', rt: 1 }); }, 'bus2');
+  var nb = nr.s.bus.routes.nmacon;
+  check('A new Amtrak bus route needs no talks, hires a carrier and opens the next quarter', nb && nb.status === 'open' && nb.opened === 1, nb ? nb.status + ' ' + nb.opened : 'none');
+  check('The new route adds Crescent riders and costs Amtrak money', nr.s.bus.last.calc.routes.nmacon.dTrain > 0 && nr.s.bus.last.amtrakDelta < 0);
+  var XB = RW.data.buses, all = XB.routes.concat(XB.candidates), regs = XB.regions.map(function (r) { return r[0]; });
+  var badC = all.filter(function (d, i) {
+    var isC = XB.candidates.indexOf(d) >= 0;
+    return all.findIndex(function (e) { return e.id === d.id; }) !== i || !RW.data.routes.some(function (r) { return r.id === d.feeds; }) || (d.funder !== 'amtrak' && !XB.states[d.funder]) ||
+      d.src.some(function (k) { return !RW.data.sources[k]; }) || (isC && (regs.indexOf(d.region) < 0 || !XB.bases[d.basis] || (d.region === 'long-distance') !== (d.funder === 'amtrak')));
+  }).map(function (d) { return d.id; });
+  check('Every bus route has a train, a funder, sources and a region; only long-distance ones are paid by Amtrak', !badC.length, badC.join(' '));
+  var badF = XB.candidates.filter(function (d) { var f = BU.forecast(g, d, d.rt); return !(f.riders > 0 && f.cost > 0 && f.cover > 0.2 && f.cover < 20 && f.train > 0); }).map(function (d) { return d.id; });
+  check('Every new bus route has a sensible forecast', !badF.length, badF.join(' '));
+  var bo = BU.canTalk(g, 'busOnly', { route: 'txhn' });
+  check('Federal law keeps bus-only tickets off Amtrak-funded buses', /24305/.test(bo || ''));
+  // an old save gains the bus network
+  var o = E.newGame('bus3'); o.inbox.forEach(function (e) { e.choice = 0; }); delete o.bus; delete o.levers.bus; var lv = E.clone(o.levers); delete lv.bus;
+  var errs = E.validateLevers(o, lv), o2 = errs.length ? null : E.resolveTurn(o, lv);
+  check('Old saves gain the bus network', !!o2 && !!o2.bus && o2.bus.order.length === RW.data.buses.routes.length, errs.join(' '));
+})();
+// ---------- the network map ----------
+(function () {
+  var m = RW.data.map, miss = [];
+  function bad(p) { return p.split(' ').some(function (c) { return !m.stations[c.split(':')[0]]; }); }
+  RW.data.routes.concat(RW.data.newRoutes).forEach(function (r) { if (E.isProduct(r.id) || m.alt[r.id] || r.kind === 'daily') return; if (!(m.paths[r.id] || []).length) miss.push(r.id); });
+  Object.keys(m.paths).forEach(function (k) { if (m.paths[k].some(bad)) miss.push(k); });
+  Object.keys(m.alt).forEach(function (k) { Object.keys(m.alt[k]).forEach(function (o) { if (bad(m.alt[k][o])) miss.push(k + o); }); });
+  RW.data.buses.routes.concat(RW.data.buses.candidates).forEach(function (b) { if (!(m.buses[b.id] || []).length || m.buses[b.id].some(bad)) miss.push(b.id); });
+  check('Every route, project and bus has a path on the map, through known stations', !miss.length, miss.join(' '));
+  var s = E.newGame('map1'), lv = E.clone(s.levers), sv = RW.map.services(s, lv), n = RW.map.net(sv.trains);
+  function mapped(C, seg, edge, spare) { return [E.necUse(s, lv, C)[seg].total + (spare || 0), n[edge] ? n[edge].n : 0]; }
+  var CC = E.CORR(), np = mapped(CC[0], 'nec-pn', 'NWK-NYP'), hb = mapped(CC[0], 'nec-hb', 'BOS-PVD'), em = mapped(CC[1], 'emp-nk', 'NYP-POU'), va = mapped(CC[2], 'va-xr', 'FBG-RVR'), nc = mapped(CC[2], 'va-gc', 'RGH-GRO');
+  check('Trains on the map match the corridor timetables', np[0] === np[1] && hb[0] === hb[1] && em[0] === em[1] && va[0] === va[1], [np, hb, em, va].join(' | '));
+  check('Every running route is drawn', sv.trains.every(function (t) { return t.pieces.length; }) && sv.trains.length === s.routes.filter(function (r) { return r.active && !r.suspended; }).length);
+  lv.routes.wolverine.rt = 5; lv.nec.acela.BW -= 2; lv.bus.txhn = 0;
+  var sv2 = RW.map.services(s, lv), n2 = RW.map.net(sv2.trains);
+  check('The map follows round trips set on the other tabs', n2['KAL-CHI'] === undefined && n2['CHI-KAL'].ids.wolverine === 5 && n2['BOS-PVD'].n === n['BOS-PVD'].n - 2 && sv2.buses.length === sv.buses.length - 1);
+  s.projects.nrv.open = true; s.projects.nrv.buildEnd = 0;
+  var sv3 = RW.map.services(s, lv);
+  check('An extension joins the map when it opens', !RW.map.net(sv2.trains)['CBG-RNK'] && RW.map.net(sv3.trains)['CBG-RNK'].n === +lv.routes['va-roanoke'].rt && sv3.works.length === sv2.works.length - 1);
 })();
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;

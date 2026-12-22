@@ -398,7 +398,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var k0 = (pl.supply0 || 0) / Math.max(0.01, pl.demand0 || 0), byRoute = {};
     airoUsers(s).forEach(function (r) {
       var type = airoPick(s, r, lv), x = lv && lv.routes && lv.routes[r.id], rt = x ? +x.rt || 0 : r.rt;
-      var need = Math.max(0, rt) * cycleDays(r) * carsFrom(r, 'amfleet1') * k0;
+      var need = Math.max(0, rt) * cycleDays(r) * carsFrom(x ? atLevers(s, lv, r) : r, 'amfleet1') * k0;
       byRoute[r.id] = { type: type, need: need, fit: airoFit(s, r, type), cls: airoClass(s, r) };
       if (byRoute[r.id].fit !== 'no') T[type].want += need;
     });
@@ -448,18 +448,20 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     s.fleetModel = 2;
   }
+  // a route as the levers being set would run it (round trips, cars, equipment)
+  function atLevers(s, lv, r) {
+    var x = lv.routes[r.id] || {}, q = { id: r.id, name: r.name, line: r.line, miles: r.miles, rt: +x.rt, cars: +x.cars || r.cars,
+      support: r.support, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
+    if (r.line === 'LD') { q.coaches = +x.coaches; q.sleepers = +x.sleepers; q.cars = q.coaches + q.sleepers + q.support; q.pools = routePools(q); }
+    else { if (r.cab) { q.cab = D.cabCars.options[x.cab] ? x.cab : r.cab; q.cabK = r.cabK; } q.pools = elecPools(s, r, D.baseEquip[r.id] && D.baseEquip[r.id][x.baseEq] ? D.baseEquip[r.id][x.baseEq].pools.slice() : r.ownPools ? r.ownPools.slice() : r.pools.slice()); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); if (q.cab) q.pools = cabPools(q.pools, q.cab); }
+    return q;
+  }
   // How full each fleet pool would be under a set of levers, at this quarter's availability. Used by the
   // interface to warn before a longer train takes cars from other routes. cover < 1 means the timetable asks
   // for more cars than the pool can supply, so every train drawing on the pool runs about (1 - cover) shorter.
   function poolCheck(s, lv) {
     fleetModel(s);
-    var rs = s.routes.filter(function (r) { return r.active && !r.suspended; }).map(function (r) {
-      var x = lv.routes[r.id] || {}, q = { id: r.id, name: r.name, line: r.line, miles: r.miles, rt: +x.rt, cars: +x.cars || r.cars,
-        support: r.support, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
-      if (r.line === 'LD') { q.coaches = +x.coaches; q.sleepers = +x.sleepers; q.cars = q.coaches + q.sleepers + q.support; q.pools = routePools(q); }
-      else { if (r.cab) { q.cab = D.cabCars.options[x.cab] ? x.cab : r.cab; q.cabK = r.cabK; } q.pools = elecPools(s, r, D.baseEquip[r.id] && D.baseEquip[r.id][x.baseEq] ? D.baseEquip[r.id][x.baseEq].pools.slice() : r.ownPools ? r.ownPools.slice() : r.pools.slice()); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); if (q.cab) q.pools = cabPools(q.pools, q.cab); }
-      return q;
-    });
+    var rs = s.routes.filter(function (r) { return r.active && !r.suspended; }).map(function (r) { return atLevers(s, lv, r); });
     var out = {};
     Object.keys(s.pools).forEach(function (id) {
       var pl = s.pools[id];
@@ -474,6 +476,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         routes: users.map(function (q) { return { id: q.id, name: q.name, cars: carsFrom(q, id), rt: q.rt, perCar: d > 0 ? needed * q.rt * cycleDays(q) / d : 0 }; }) };
     });
     return out;
+  }
+  // the same share for pools that serve one route together (both Acela fleets): last quarter's supply against
+  // the trips being set
+  function groupCover(s, lv, id) {
+    var x = s.groups[id]; if (!x) return 9;
+    var d = sum(s.routes.filter(function (r) { return r.active && !r.suspended && r.pools.indexOf(id) >= 0; }), function (r) { return (lv.routes[r.id] ? +lv.routes[r.id].rt || 0 : r.rt) * cycleDays(r) * carsFrom(r, id); });
+    return d > 0 ? (x.supply / x.supply0) / (d / x.demand0) * P().fleet.spareRatio : 9;
   }
   // ---------- cab cars on push-pull corridors ----------
   var CAB_POOLS = ['cabMetro', 'cabUnit'];
@@ -925,6 +934,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   function necEnsure(s) {
     megaEnsure(s); cabEnsure(s); restoreEnsure(s); airoEnsure(s);
+    if (RW.buses && s.levers) RW.buses.ensure(s, s.levers);
     // saves from before state trains counted nearly in full re-base their starting frequencies the same way
     if (D.nec && s.necSeg && s.necBase && s.necBase.wv !== 2) necBaseFreq(s);
     if (!D.nec) return;
@@ -1309,6 +1319,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     errs = errs.concat(necErrors(s, lv));
     s.inbox.forEach(function (e) { if (e.choice === undefined && e.choices && e.choices.length) errs.push('Decide: ' + e.title); });
+    if (RW.buses) errs = errs.concat(RW.buses.validate(s, lv));
     return errs;
   }
 
@@ -1637,6 +1648,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // 4-7. per route: service, OTP, riders, revenue, cost
     var sd = seasonDelay(fq);
     var nec = necEffects(s, lv);
+    // connecting buses: this quarter's network, and the train riders it adds or takes away
+    var BQ = RW.buses ? RW.buses.quarter(s, lv, R) : { lift: {}, amtrakDelta: 0 };
     var hostMult = {};
     Object.keys(s.hosts).forEach(function (h) {
       var inc = +lv.incentives[h] || 0;
@@ -1650,7 +1663,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     function z() { return { riders: 0, rev: 0, cost: 0, statePay: 0, otpW: 0, demand: 0, push: { host: 0, amtrak: 0, third: 0, pad: 0, noise: 0 } }; }
     var stateShare = s.stateShare0 + p.stateShareSwing[lv.trueUp];
     var otMult = 1 + p.workforce.laborShareOfCost * p.workforce.otPremium * Math.max(0, otExcess);
-    var riderPush = { trend: 0, fares: 0, freq: 0, otp: 0, time: 0, capacity: 0, service: 0, onboard: 0, marketing: 0, shocks: 0 };
+    var riderPush = { trend: 0, fares: 0, freq: 0, otp: 0, time: 0, capacity: 0, service: 0, onboard: 0, marketing: 0, shocks: 0, buses: 0 };
     var SV = D.service, LP = locoPlan(s), AP = D.airo ? airoPlan(s) : null;
 
     s.routes.forEach(function (r) {
@@ -1733,7 +1746,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var tSvc = (1 + svcRiders(r, g.k)) * ldRiderK(s, r, g.k);
         var mk = programEffect(s, r, g.k);
         var noiseG = s.forecastMode ? 0 : randn(s) * (g.k === 'sleeper' ? p.demandNoiseSd.sleeper : p.demandNoiseSd[r.line]);
-        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * (1 + 0.0005 * ((s.stationQ === undefined ? 50 : s.stationQ) - 50)) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * equipLift(s, r) * delivered * domeLift(s, r) * (1 + ufx.sat) * Math.max(0.5, 1 + noiseG);
+        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * (1 + 0.0005 * ((s.stationQ === undefined ? 50 : s.stationQ) - 50)) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * equipLift(s, r) * delivered * domeLift(s, r) * (1 + ufx.sat) * (1 + (BQ.lift[r.id] || 0)) * Math.max(0.5, 1 + noiseG);
         var carsK, seatPools;
         if (g.k === 'all') {
           carsK = fixedSets ? 1 : r.cars / r.cars0;
@@ -1797,6 +1810,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       riderPush.service += base * (delivered - 1);
       riderPush.onboard += base * wSvc;
       riderPush.marketing += base * wMkt;
+      riderPush.buses += base * (BQ.lift[r.id] || 0);
       riderPush.capacity += riders - demand;
     });
     if (D.nec && lv.nec) CORR().forEach(function (C) { necSpill(s, lv, lines, riderPush, C); });
@@ -1807,6 +1821,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var access = { rev: L.ACCESS.revenue / 4 * (0.95 + 0.1 * s.meters.necPartners / 100) * s.fareIndex, cost: L.ACCESS.expense / 4 * s.costIndex };
     var progAnc = sum(s.programs, function (pg) { return programValue(pg, s.turn) * (programDef(pg.id).ancillaryQ || 0); });
     var ancillary = { rev: L.ANCILLARY.revenue / 4 * growth * s.fareIndex + progAnc + realEstateIncome(s) + specialsMoney(s, lv, fq).rev, cost: L.ANCILLARY.expense / 4 * s.costIndex + specialsMoney(s, lv, fq).cost };
+    // Amtrak books Thruway in its ancillary line: its own bus connections and any state overrun it covers, against January 2027
+    if (BQ.amtrakDelta >= 0) ancillary.rev += BQ.amtrakDelta; else ancillary.cost -= BQ.amtrakDelta;
     var incentives = sum(Object.keys(lv.incentives), function (h) { return +lv.incentives[h] || 0; });
     var acelaKeepCost = (s.acela1Kept || 0) * p.fleet.acela1.keepCostQ;
     var leaseCostQ = equipLeaseCost(s);
@@ -3125,7 +3141,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
-    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
+    difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, groupCover: groupCover, atLevers: atLevers, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
     keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
