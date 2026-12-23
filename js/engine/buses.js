@@ -90,7 +90,7 @@
     return Math.pow(clamp(r.q.riders / Math.max(1, r.B0 * Sr), 0.5, 1.5), B().healthElast);
   }
   function rampK(s, b) {
-    if (!b.isNew || b.opened === null) return 1;
+    if ((!b.isNew && !b.back) || b.opened === null) return 1;
     var X = B(), q = s.turn - b.opened;
     return q >= X.rampQ ? 1 : X.ramp0 + (1 - X.ramp0) * q / X.rampQ;
   }
@@ -114,7 +114,7 @@
       var fares = riders * b.fare0 * fi / 1e6, trainFares = trainRiding * b.fare0 * b.tk * fi / 1e6;
       var net = cost - (funderKeepsFares(b) ? fares : 0);
       var full = runCost(b, busMiles, cost, ci);
-      var dTrain = b.status === 'procure' ? 0 : (trainRiding - base) * b.loss;
+      var dTrain = b.status === 'procure' && b.isNew ? 0 : (trainRiding - base) * b.loss;
       out.routes[id] = { rt: rt, running: running, riders: riders, cost: cost, fares: fares, trainFares: trainFares, net: net, runCost: full, cover: cost > 0 ? (fares + trainFares) / full : null, dTrain: dTrain, busMiles: busMiles };
       var st = out.states[b.funder] = out.states[b.funder] || { cost: 0, fares: 0, net: 0, riders: 0, routes: 0, covering: 0 };
       st.cost += cost; st.fares += fares; st.net += net; st.riders += riders; if (running) { st.routes++; if (cost <= 0 || (fares + trainFares) >= full) st.covering++; }
@@ -142,10 +142,11 @@
       if (s.turn < p.turn) return true;
       var b = bs.routes[p.id]; if (!b) return false;
       if (b.rural && E().rand(s) < B().talks.newRoute.noBid) {
-        R.notes.push('No carrier bid to run the new ' + lab(b) + ' bus. The route waits; you can try again on the Connecting buses tab, or let it go.');
+        R.notes.push('No carrier bid to run the ' + (b.back ? 'restored ' : 'new ') + lab(b) + ' bus. The route waits; you can try again on the Connecting buses tab, or let it go.');
         b.status = 'nobid'; return false;
       }
       b.status = 'open'; b.opened = s.turn;
+      if (b.back) { R.notes.push('The ' + lab(b) + ' bus is running again. Riders come back over the first year.'); return false; }
       var sp = B().talks.newRoute.forecastSpread; b.k = 1 - sp + 2 * sp * E().rand(s);
       R.notes.push('The new ' + lab(b) + ' bus starts running this quarter. Riders build up over the first year.');
       return false;
@@ -198,12 +199,28 @@
     else if (type === 'busOnly') v = (b.funder === 'CA' ? X.ca : X.other) + (s.flags['busExit_' + b.id] ? X.exitBonus : 0);
     else if (type === 'handover') { var cv2 = (c.routes[b.id] || {}).cover; v = X.base + X.perMeter * (meter(s) - 50) + (cv2 !== null && cv2 >= 1 ? X.coverBonus : 0); }
     else if (type === 'newRoute') { var d = defOf(it.cand); if (d.funder === 'amtrak') return 1; var f = forecast(s, d, +it.rt || d.rt); v = X.base + X.perMeter * (meter(s) - 50) + X.coverK * (Math.min(1.5, f.cover) - 1); }
+    else if (type === 'restore') { var rc = restored(s, b.id).cover; v = X.base + X.perMeter * (meter(s) - 50) + X.coverK * (Math.min(1.5, rc === null ? 1 : rc) - 1); }
     return clamp(v, T.min, T.max);
+  }
+  // what a route a state has ended would do if it came back at its original round trips: its own figures, and by how
+  // much its state would then be over budget
+  function restored(s, id) {
+    var bs = s.bus, b = {}, s2 = {}, bs2 = {}, rs = {};
+    Object.keys(bs.routes[id]).forEach(function (k) { b[k] = bs.routes[id][k]; });
+    b.status = 'open'; b.rt = b.rt0; b.suspendUntil = null; b.opened = null;
+    Object.keys(bs.routes).forEach(function (k) { rs[k] = bs.routes[k]; }); rs[id] = b;
+    Object.keys(bs).forEach(function (k) { bs2[k] = bs[k]; }); bs2.routes = rs;
+    Object.keys(s).forEach(function (k) { s2[k] = s[k]; }); s2.bus = bs2;
+    var c = calc(s2, null), q = c.routes[id], gone = calc(s, null).routes[id];
+    return { rt: b.rt0, riders: q.riders, cost: q.cost, net: q.net, cover: q.cover, train: q.dTrain - gone.dTrain, over: (c.states[b.funder] || {}).over || 0 };
   }
   // what a talk could be asked about this quarter (null if it cannot), and why not
   function canTalk(s, type, it) {
     var bs = s.bus, b = it.route ? bs.routes[it.route] : null;
-    if (b && b.status === 'ended') return 'The route has ended.';
+    if (type === 'restore') {
+      if (!b || b.status !== 'ended') return 'The route has not ended.';
+      var tr = trainRoute(s, b.feeds); if (!tr || !tr.active || tr.suspended) return 'The train it met is not running.';
+    } else if (b && b.status === 'ended') return 'The route has ended.';
     var bl = blocked(s, type, it.route || it.state || it.cand); if (bl) return 'Refused recently; you can ask again ' + E().turnInfo(bl).label + '.';
     if (type === 'budget') return bs.budgets[it.state] === undefined ? 'That state funds no buses yet.' : null;
     if (type === 'cut') return b.funder === 'amtrak' ? 'Amtrak pays for this bus: set its round trips directly.' : null;
@@ -250,6 +267,15 @@
         b.funder = st; bs.floor[b.id] = b.rt; bs.budgets[st] = Math.round(((bs.budgets[st] || 0) + net * (1 + B().budgetHeadroom)) * 100) / 100;
         R.notes.push(stateName(st) + ' agreed to take over the ' + lab(b) + ' bus and its cost.');
       } else R.notes.push((st ? stateName(st) : 'The state') + ' declined to take over the ' + lab(b) + ' bus.');
+    } else if (type === 'restore') {
+      if (ok) {
+        var over = restored(s, b.id).over;
+        b.back = true; b.status = 'procure'; b.rt = b.rt0; b.opened = null; b.suspendUntil = null; bs.floor[b.id] = b.rt0;
+        if (s.levers && s.levers.bus) s.levers.bus[b.id] = b.rt0;
+        if (over > 0) bs.budgets[b.funder] = Math.round((bs.budgets[b.funder] + over * 4 * bs.ci0 / s.costIndex * (1 + B().budgetHeadroom)) * 100) / 100;
+        bs.pending.push({ id: b.id, turn: s.turn + 1 }); bump(s, 1);
+        R.notes.push(stateName(b.funder) + ' agreed to bring back the ' + lab(b) + ' bus. Amtrak is hiring a carrier; it should start next quarter.');
+      } else R.notes.push(stateName(b.funder) + ' turned down bringing back the ' + lab(b) + ' bus.');
     } else if (type === 'newRoute') {
       var d = defOf(it.cand), rt = clamp(Math.round(+it.rt || d.rt), 1, B().maxRt(d.rt));
       if (ok) {
@@ -281,7 +307,7 @@
   // a new route whose carrier search drew no bids can be tried again
   function retryCarrier(s, id) { var b = s.bus.routes[id]; if (b && b.status === 'nobid') { b.status = 'procure'; s.bus.pending.push({ id: id, turn: s.turn + 1 }); } }
 
-  RW.buses = { lab: lab, ensure: ensure, calc: calc, quarter: quarter, validate: validate, chance: chance, canTalk: canTalk, talk: talk, forecast: forecast, defOf: defOf, stateName: stateName, cpm: cpm, retryCarrier: retryCarrier, money: money };
+  RW.buses = { lab: lab, ensure: ensure, calc: calc, quarter: quarter, validate: validate, chance: chance, canTalk: canTalk, talk: talk, forecast: forecast, restored: restored, defOf: defOf, stateName: stateName, cpm: cpm, retryCarrier: retryCarrier, money: money };
 
   // ---------- initiatives ----------
   var I = RW.initiatives, T = RW.data.buses.talks;
@@ -296,6 +322,8 @@
   reg('busOnly', 'Open bus-only tickets on a bus route', 'Sell seats to people who are not riding a train. Allowed only on state-funded buses (49 U.S.C. 24305). California allows it since SB 742 (2019); other states need a law first.');
   reg('handover', 'Ask a state to take over an Amtrak bus connection', 'A state takes over the cost of one of Amtrak\'s own bus connections. States rarely say yes unless the route serves their own towns well.');
   reg('newRoute', 'Propose a new bus route', 'Ask the state to pay for a new bus route from the menu (routes Amtrak pays for need no talks). Amtrak then hires a carrier, which takes a quarter; rural routes may draw no bids. Riders build up over a year and can beat or miss the forecast.');
+
+  reg('restore', 'Ask a state to bring back a bus route', 'Ask a state to pay again for a connecting bus route it ended. Odds follow your standing with the states and how well the route covered its cost. Amtrak then hires a carrier, which takes a quarter, and riders come back over a year.');
 
   I.bus_retry = { name: 'Look again for a bus carrier', pc: 0, group: 'Connecting buses', describe: 'Ask carriers again to bid for a new bus route that drew no bids.',
     apply: function (s, it, R) { ensure(s, s.levers); retryCarrier(s, it.route); R.notes.push('Amtrak is asking carriers again to bid on the ' + ((s.bus.routes[it.route] || {}).name || 'new') + ' bus.'); } };

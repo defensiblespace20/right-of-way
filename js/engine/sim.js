@@ -800,7 +800,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var x = s.necProjects[id], p = necProjectDef(id); if (!p || x.done) return;
       if (x.paidQ < p.buildQ) { chargeCapital(s, x.total / p.buildQ, (segCorr(p.seg) || {}).key === 'nec'); x.paidQ++; }
       if (now >= x.end) {
-        x.done = true;
+        x.done = true; x.doneTurn = now;
         if (p.add && s.slotCap[p.seg] !== undefined) s.slotCap[p.seg] += p.add;
         R.notes.push(p.name + ' is complete. ' + (p.add ? necSeg(p.seg).name + ' can take ' + p.add + ' more round trips a day, and its limit rises to ' + fmtRt(necLimit(s, p.seg)) + '.' : (p.doneNote || '')));
       }
@@ -2231,7 +2231,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var t = Math.min(left, m.quarterNeed * X.megaMaxK, m.budget - m.spent); if (t <= 0) return;
       m.spent += t; m.lastFunding = (m.lastFunding || 0) + t; left -= t; out.mega += t;
       if (m.spent >= m.budget - 1e-6) {
-        m.done = true; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
+        m.done = true; m.doneTurn = s.turn + 1; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
         var add = (D.megaprojects.filter(function (d) { return d.id === m.id; })[0] || m).benefit.necSlots || 0, sg = D.nec.megaSeg[m.id];
         if (add && sg && s.slotCap[sg] !== undefined) s.slotCap[sg] += add;
         R.notes.push(m.name + ' is complete, early, with extra NEC money.' + (add && sg ? ' ' + necSeg(sg).name + ' can take ' + add + ' more round trip' + (add > 1 ? 's' : '') + ' a day.' : ''));
@@ -2306,7 +2306,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       m.spent += got; m.lastFunding = got;
       if (m.partner) { partnerStep(s, m, got, R); return; }
       if (m.spent >= m.budget) {
-        m.done = true; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
+        m.done = true; m.doneTurn = s.turn + 1; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
         var add = (D.megaprojects.filter(function (d) { return d.id === m.id; })[0] || m).benefit.necSlots || 0;
         var sg = D.nec.megaSeg[m.id];
         if (add && sg && s.slotCap[sg] !== undefined) s.slotCap[sg] += add;
@@ -2326,11 +2326,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       }
       var now = s.turn + 1;
       if (!m.phase1Done && now >= m.phase1) {
-        m.phase1Done = true;
+        m.phase1Done = true; m.phase1Turn = now;
         R.notes.push('The new Hudson River tunnel is in service. Trains between Newark and New York no longer depend on the damaged 1910 tubes, which now close one at a time for rebuilding. Tunnel delays fall; capacity rises once the old tunnel reopens, ' + turnInfo(m.phase2).label + '.');
       }
       if (!m.done && now >= m.phase2) {
-        m.done = true; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
+        m.done = true; m.doneTurn = s.turn + 1; s.sogr = clamp(s.sogr + m.benefit.sogr, 0, 100);
         var add = m.benefit.necSlots || 0, sg = D.nec.megaSeg[m.id];
         if (add && sg && s.slotCap[sg] !== undefined) s.slotCap[sg] += add;
         R.notes.push('The rebuilt North River Tunnel has reopened beside the new tunnel: four tracks under the Hudson. ' + (sg ? necSeg(sg).name + ' can take ' + add + ' more round trips a day.' : ''));
@@ -2674,7 +2674,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var q = Math.min(u.amtrak - u.paid, u.amtrak / K.buildQ);
       if (q > 0) { chargeCapital(s, q); u.paid += q; }
       if (now >= u.buildEnd) {
-        u.done = true;
+        u.done = true; u.doneTurn = now;
         var add = K.fx.rt, ck = r.seg ? r.id : capKey(r);
         if (add && s.slotCap[ck] !== undefined) s.slotCap[ck] = Math.round((s.slotCap[ck] + add) * 100) / 100;
         s.meters.riders = clamp(s.meters.riders + 1, 0, 100);
@@ -2684,6 +2684,19 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   // an electrified route's Amtrak trains draw electric locomotives instead of diesels
   function elecPools(s, r, arr) { return routeWired(s, r) ? arr.map(function (id) { return id === 'dieselLoco' ? 'elecLoco' : id; }).filter(function (id, i, a) { return a.indexOf(id) === i; }) : arr; }
+  // track projects finished this quarter or last: capacity projects, megaprojects, route upgrades and high-speed segments
+  function recentWorks(s) {
+    var out = [];
+    function add(name, turn) { if (turn !== undefined && turn !== null && turn <= s.turn && turn >= s.turn - 1) out.push({ name: name, turn: turn }); }
+    (s.megaprojects || []).forEach(function (m) { if (m.phase1Done) add(m.name + ' (new tunnel)', m.phase1Turn); if (m.done) add(m.name, m.doneTurn); });
+    Object.keys(s.necProjects || {}).forEach(function (id) { var x = s.necProjects[id], p = necProjectDef(id); if (p && x.done) add(p.name, x.doneTurn); });
+    Object.keys(s.upgrades || {}).forEach(function (k) {
+      var u = s.upgrades[k], r = upgTarget(s, u.route), K = UPG().kinds[u.kind];
+      if (u.done && r && K) add(K.name + ' on the ' + r.name, u.doneTurn);
+    });
+    Object.keys(s.hsr || {}).forEach(function (id) { var d = hsrSeg(id); if (d && s.hsr[id].buildEnd !== null) add(d.name, s.hsr[id].buildEnd); });
+    return out.sort(function (a, b) { return b.turn - a.turn; });
+  }
   function hsrSeg(id) { return SP().hsr.segments.filter(function (x) { return x.id === id; })[0]; }
   function hsrSpeedup(s, r) {
     return sum(Object.keys(s.hsr || {}), function (id) { var x = s.hsr[id], d = hsrSeg(id); return d && d.route === r.id && x.buildEnd !== null && s.turn >= x.buildEnd ? d.speedup : 0; });
@@ -3142,7 +3155,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, groupCover: groupCover, atLevers: atLevers, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
+    recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

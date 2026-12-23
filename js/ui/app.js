@@ -96,7 +96,7 @@
       ['Working capital', M(s.money.reserve), s.money.reserve < 300 ? 'bad' : '']
     ];
     $('#vitals').innerHTML = v.map(function (x) { return '<div class="vital"><div class="k">' + x[0] + '</div><div class="v ' + x[2] + '">' + x[1] + '</div></div>'; }).join('');
-    $('#btn-end').disabled = !!s.over;
+    $('#btn-end').disabled = !!s.over; $('#btn-undo').disabled = !!s.over;
   }
 
   // ---------- first-game tips ----------
@@ -1046,7 +1046,7 @@
     // work still to do comes first; routes already open sit in a collapsed list at the bottom
     var defs = D.newRoutes, groups = [
       ['In development', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd === null && !st.dormant; })],
-      ['Under construction', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd !== null; })]
+      ['Under construction', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd !== null; }).sort(function (a, b) { return s.projects[a.id].buildEnd - s.projects[b.id].buildEnd; })]
     ];
     groups.forEach(function (g) {
       if (!g[1].length) return;
@@ -1076,6 +1076,7 @@
       if (it.type === 'bus_busOnly') return 'Bus-only tickets on the ' + bn + ' bus';
       if (it.type === 'bus_handover') return 'Ask ' + BU.stateName(it.state) + ' to take over the ' + bn + ' bus';
       if (it.type === 'bus_newRoute') { var d = BU.defOf(it.cand); return 'New bus route: ' + d.name + ', ' + it.rt + ' round trip' + (+it.rt === 1 ? '' : 's') + ' a day'; }
+      if (it.type === 'bus_restore') return 'Ask ' + BU.stateName(b.funder) + ' to bring back the ' + bn + ' bus';
       if (it.type === 'bus_retry') return 'Look again for a carrier: ' + bn;
     }
     if (it.type === 'nrHost') return 'Host talks: ' + E.projectDef(it.project).name + (it.offer ? ' (offering ' + M(E.hostOfferCost(state, E.projectDef(it.project))) + ')' : '');
@@ -1523,7 +1524,7 @@
   }
 
   // ---------- connecting buses ----------
-  var busSel = {};
+  var busSel = {}, busBy = 'train';
   function bK(x) { return x === null || x === undefined ? '—' : Math.abs(x) < 0.0005 ? '$0' : x < 0.995 ? '$' + Math.round(x * 1000) + 'k' : '$' + x.toFixed(x < 10 ? 2 : 1) + 'M'; }
   function bN(x) { return Math.round(x).toLocaleString(); }
   function busTalkOpts(s, b, cr) {
@@ -1551,48 +1552,68 @@
     // 1. network summary
     var stPay = 0, amPay = 0, nRun = 0, nCover = 0;
     Object.keys(c.states).forEach(function (k) { var st = c.states[k]; stPay += st.statePays || 0; amPay += st.amtrakPays || 0; nRun += st.routes; nCover += st.covering; });
-    out += '<div class="card"><table class="text"><tr><th>Routes running</th><th>Bus riders</th><th>Cost</th><th>Bus fares</th><th>States pay</th><th>Amtrak pays</th><th>Cover their cost</th><th>Train riders vs January 2027</th></tr><tr><td>' + nRun + '</td><td>' + bN(c.riders) + '</td><td>' + bK(c.cost) + '</td><td>' + bK(c.fares) + '</td><td>' + bK(stPay) + '</td><td>' + bK(amPay) + '</td><td>' + nCover + ' of ' + nRun + '</td><td class="' + (c.trainDelta < -0.5 ? 'bad' : c.trainDelta > 0.5 ? 'good' : '') + '">' + (c.trainDelta >= 0 ? '+' : '−') + bN(Math.abs(c.trainDelta)) + '</td></tr></table>';
+    out += '<div class="card"><table class="text phonecards"><tr class="heads"><th>Routes running</th><th>Bus riders</th><th>Cost</th><th>Bus fares</th><th>States pay</th><th>Amtrak pays</th><th>Cover their cost</th><th>Train riders vs January 2027</th></tr><tr><td data-l="Routes running">' + nRun + '</td><td data-l="Bus riders">' + bN(c.riders) + '</td><td data-l="Cost">' + bK(c.cost) + '</td><td data-l="Bus fares">' + bK(c.fares) + '</td><td data-l="States pay">' + bK(stPay) + '</td><td data-l="Amtrak pays">' + bK(amPay) + '</td><td data-l="Cover their cost">' + nCover + ' of ' + nRun + '</td><td data-l="Train riders vs January 2027" class="' + (c.trainDelta < -0.5 ? 'bad' : c.trainDelta > 0.5 ? 'good' : '') + '">' + (c.trainDelta >= 0 ? '+' : '−') + bN(Math.abs(c.trainDelta)) + '</td></tr></table>';
     out += '<p class="small muted">A route "covers its cost" when its riders\' bus and train fares together pay for it, the test California law uses for its buses (Gov. Code 14035.2). Train fares count the rider\'s whole train trip, so a short, busy bus such as Route 99 can score several times its cost. On interline routes the test uses what the bus costs its carrier to run (an estimate), not just the small top-up the state pays. "Amtrak pays" is Amtrak\'s own connections plus any state overrun Amtrak has to cover; changes against January 2027 go into the ancillary line.' + (bs.last ? ' Last quarter the buses changed Amtrak\'s result by ' + (bs.last.amtrakDelta >= 0 ? '+' : '−') + bK(Math.abs(bs.last.amtrakDelta)) + '.' : '') + '</p></div>';
     // queued talks
     var bq = lv.initiatives.map(function (it, i) { return [it, i]; }).filter(function (x) { return /^bus_/.test(x[0].type); });
     if (bq.length) out += '<div class="card"><h3>Bus talks queued this quarter</h3><table>' + bq.map(function (x) { return '<tr><td>' + esc(initLabel(x[0])) + '</td><td><button data-unqueue="' + x[1] + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
     out += '<p class="small">Each talk takes an initiative slot and political capital; answers come when the quarter ends. ' + slots + ' slot' + (slots === 1 ? '' : 's') + ' and ' + Math.floor(pcLeft) + ' political capital left.</p>';
-    // 2. routes, by funder, then by the train they feed
+    var moved = bq.length || bs.order.some(function (id) { return lv.bus[id] !== undefined && +lv.bus[id] !== bs.routes[id].rt; });
+    out += '<p class="small">Show routes by <select id="bus-by" aria-label="Show routes by"><option value="train"' + (busBy === 'train' ? ' selected' : '') + '>the train they meet</option><option value="state"' + (busBy === 'state' ? ' selected' : '') + '>the state that pays</option></select> <button class="ghost small" id="bus-undo"' + (moved ? '' : ' disabled') + ' title="Put every bus back to last quarter\'s round trips and remove the bus talks you have queued">Undo this quarter\'s bus changes</button></p>';
+    out += '<div class="card"><h3>What the limits mean</h3><ul class="small"><li><strong>At most:</strong> twice the route\'s original round trips, or four more if that is higher, and never more than 30. It is this game\'s stand-in for how many buses and drivers a carrier could add.</li><li><strong>At least</strong> (state routes): what the state has agreed to buy. To go lower, ask the state under Talks.</li><li><strong>The state\'s budget:</strong> you can add trips without asking until the state\'s routes together reach it. After that, ask for a bigger budget.</li></ul></div>';
+    function budgetAsk(k) {
+      var why = RW.buses.canTalk(s, 'budget', { state: k });
+      return busQueued('budget', k) ? 'Queued' : why ? '<span class="small muted">' + esc(why) + '</span>' : '<button class="small" data-busbudget="' + k + '"' + (canQ(D.buses.talks.budget.pc) ? '' : ' disabled') + '>Ask for 15% more (' + pct(RW.buses.chance(s, 'budget', { state: k })) + ' chance, ' + D.buses.talks.budget.pc + ' PC)</button>';
+    }
+    var OWN = '<p class="small">These buses meet long-distance trains, or lie outside any state\'s program, so no state pays for them. On a <strong>ticketing deal</strong>, a bus company runs its own scheduled bus and Amtrak only sells seats on it, so it costs Amtrak nothing and the company keeps the bus fare. On a <strong>contracted</strong> route Amtrak hires the bus and pays what its fares do not cover.</p>';
+    // 2. routes, by funder, then by the train they feed; or one box for each state
     var CON = { contracted: 'Contracted', interline: 'Interline', transit: 'Transit partner', ticketing: 'Ticketing deal' };
     var CONT = { contracted: 'A carrier hired by Amtrak, paid by the bus-mile', interline: 'A private carrier runs it for the fares; the funder pays only a small top-up', transit: 'A local transit agency carries Amtrak riders and shares the cost', ticketing: 'The carrier\'s own bus; Amtrak sells through tickets at no cost' };
-    [['California', function (b) { return b.funder === 'CA'; }], ['Other states', function (b) { return b.funder !== 'CA' && b.funder !== 'amtrak'; }], ['Amtrak\'s own connections', function (b) { return b.funder === 'amtrak'; }]].forEach(function (grp) {
+    var byState = busBy === 'state', groups = byState ? [['', function () { return true; }]] : [['California', function (b) { return b.funder === 'CA'; }], ['Other states', function (b) { return b.funder !== 'CA' && b.funder !== 'amtrak'; }], ['Amtrak\'s own connections', function (b) { return b.funder === 'amtrak'; }]];
+    groups.forEach(function (grp) {
       var list = bs.order.map(function (id) { return bs.routes[id]; }).filter(function (b) { return grp[1](b) && b.status !== 'ended'; });
       if (!list.length) return;
-      out += '<h3>' + grp[0] + '</h3>';
-      var trains = []; list.forEach(function (b) { if (trains.indexOf(b.feeds) < 0) trains.push(b.feeds); });
-      trains.forEach(function (tid) {
-        var tr = routeById(tid), sub = list.filter(function (b) { return b.feeds === tid; }), key = 'bus-' + grp[0].charAt(0) + '-' + tid;
+      if (grp[0]) out += '<h3>' + grp[0] + '</h3>' + (/^Amtrak/.test(grp[0]) ? OWN : '');
+      var boxes = [], boxOf = function (b) { return byState ? b.funder : b.feeds; }; list.forEach(function (b) { if (boxes.indexOf(boxOf(b)) < 0) boxes.push(boxOf(b)); });
+      if (byState) boxes.sort(function (a, b) { return (a === 'amtrak') - (b === 'amtrak') || RW.buses.stateName(a).localeCompare(RW.buses.stateName(b)); });
+      boxes.forEach(function (tid) {
+        var tr = byState ? { name: tid === 'amtrak' ? 'Amtrak\'s own connections' : RW.buses.stateName(tid) } : routeById(tid), sub = list.filter(function (b) { return boxOf(b) === tid; }), key = 'bus-' + (byState ? 'state' : grp[0].charAt(0)) + '-' + tid;
+        var bud = byState && tid !== 'amtrak' ? c.states[tid] : null;
         var tot = { riders: 0, cost: 0, net: 0, dT: 0 }; sub.forEach(function (b) { var q = c.routes[b.id]; tot.riders += q.riders; tot.cost += q.cost; tot.net += q.net; tot.dT += q.dTrain; });
-        out += '<details class="segbox" data-keep="' + key + '"' + (keepOpen[key] ? ' open' : '') + '><summary><strong>' + esc(tr ? tr.name : tid) + '</strong><span class="small muted">' + sub.length + ' bus route' + (sub.length === 1 ? '' : 's') + ' &middot; ' + bN(tot.riders) + ' riders &middot; cost ' + bK(tot.cost) + ' &middot; net to funders ' + bK(tot.net) + (Math.abs(tot.dT) >= 1 ? ' &middot; <span class="' + (tot.dT < 0 ? 'bad' : 'good') + '">train riders ' + (tot.dT > 0 ? '+' : '−') + bN(Math.abs(tot.dT)) + '</span>' : '') + '</span></summary>';
-        out += '<table class="text bustable" style="table-layout:fixed;width:100%"><colgroup><col style="width:19%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:22%"></colgroup><tr><th>Bus route</th><th>Paid by</th><th>Contract</th><th>Round trips a day</th><th>Riders</th><th>Cost</th><th>Bus fares</th><th>Net to funder</th><th title="Bus and train fares of its riders, against its cost">Covers its cost?</th><th>Bus-only tickets</th><th title="Talks with the state (or a carrier) about this route; each takes an initiative slot and political capital">Talks (chance, cost)</th></tr>';
+        out += '<details class="segbox" data-keep="' + key + '"' + (keepOpen[key] ? ' open' : '') + '><summary><strong>' + esc(tr ? tr.name : tid) + '</strong><span class="small muted">' + sub.length + ' bus route' + (sub.length === 1 ? '' : 's') + ' &middot; ' + bN(tot.riders) + ' riders &middot; cost ' + bK(tot.cost) + (bud ? ' &middot; <span class="' + (bud.over > 0.0005 ? 'bad' : '') + '">state pays ' + bK(bud.net) + ' of its ' + bK(bud.budgetQ) + ' quarterly budget</span>' : ' &middot; net to ' + (tid === 'amtrak' ? 'Amtrak ' : 'funders ') + bK(tot.net)) + (Math.abs(tot.dT) >= 1 ? ' &middot; <span class="' + (tot.dT < 0 ? 'bad' : 'good') + '">train riders ' + (tot.dT > 0 ? '+' : '−') + bN(Math.abs(tot.dT)) + '</span>' : '') + '</span></summary>';
+        if (byState) out += tid === 'amtrak' ? OWN : '<p class="small">' + budgetAsk(tid) + '</p>';
+        out += '<table class="text bustable phonecards" style="table-layout:fixed;width:100%"><colgroup><col style="width:19%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:22%"></colgroup><tr class="heads"><th>Bus route</th><th>' + (byState ? 'Meets' : 'Paid by') + '</th><th>Contract</th><th>Round trips a day</th><th>Riders</th><th>Cost</th><th>Bus fares</th><th>Net to funder</th><th title="Bus and train fares of its riders, against its cost">Covers its cost?</th><th>Bus-only tickets</th><th title="Talks with the state (or a carrier) about this route; each takes an initiative slot and political capital">Talks (chance, cost)</th></tr>';
         sub.forEach(function (b) {
           var q = c.routes[b.id], floor = bs.floor[b.id], st = b.status, run = q.running;
-          var rtCell = st === 'open' ? '<input type="number" step="1" min="0" max="' + X.maxRt(b.rt0) + '" data-busrt="' + b.id + '" value="' + lv.bus[b.id] + '"><div class="small muted">' + (b.funder === 'amtrak' ? 'up to ' + X.maxRt(b.rt0) : 'agreed ' + (floor !== undefined ? floor : b.rt0) + ', up to ' + X.maxRt(b.rt0)) + '</div>' : st === 'procure' ? '<span class="small">Hiring a carrier; starts next quarter</span>' : st === 'nobid' ? '<span class="small bad">No carrier bid.</span> ' + (busQueued('retry', b.id) ? '<span class="small">Asking again</span>' : '<button class="small" data-busretry="' + b.id + '"' + (slots >= 1 ? '' : ' disabled') + '>Ask carriers again</button>') : '';
+          var rtCell = st === 'open' ? '<input type="number" step="1" min="0" max="' + X.maxRt(b.rt0) + '" data-busrt="' + b.id + '" value="' + lv.bus[b.id] + '"><div class="small muted">' + (b.funder === 'amtrak' ? '' : 'at least ' + (floor !== undefined ? floor : b.rt0) + ', ') + 'at most ' + X.maxRt(b.rt0) + '</div>' : st === 'procure' ? '<span class="small">Hiring a carrier; starts next quarter</span>' : st === 'nobid' ? '<span class="small bad">No carrier bid.</span> ' + (busQueued('retry', b.id) ? '<span class="small">Asking again</span>' : '<button class="small" data-busretry="' + b.id + '"' + (slots >= 1 ? '' : ' disabled') + '>Ask carriers again</button>') : '';
           if (b.suspendUntil !== null && b.suspendUntil > s.turn) rtCell += '<div class="small bad">Suspended this quarter</div>';
           var cov = q.cover, covTip = cov === null ? '' : 'Bus fares ' + bK(q.fares) + ' plus train fares ' + bK(q.trainFares) + ', against ' + bK(q.runCost) + (b.contract === 'interline' ? ' that the bus costs its carrier to run (estimate)' : ' of cost');
-          var covCell = q.cost <= 0 ? '<span class="muted">no cost</span>' : '<span title="' + esc(covTip) + '" class="' + (cov >= 1 ? 'good' : 'bad') + '">' + pct(cov) + '</span>';
+          var covCell = q.cost <= 0 ? '<span class="muted">no cost to ' + (b.funder === 'amtrak' ? 'Amtrak' : 'the state') + '</span>' : '<span title="' + esc(covTip) + '" class="' + (cov >= 1 ? 'good' : 'bad') + '">' + pct(cov) + '</span>';
           var opts = st === 'open' ? busTalkOpts(s, b, q) : [], talkCell = '';
           var qd = lv.initiatives.filter(function (it) { return /^bus_/.test(it.type) && it.route === b.id; })[0];
           if (qd) talkCell = '<span class="small">Queued: ' + esc(initLabel(qd)) + '</span>';
           else if (opts.length) talkCell = '<select style="width:100%" data-bustalk="' + b.id + '">' + opts.map(function (o, i) { return '<option value="' + i + '"' + (busSel['t' + b.id] === i ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select> <button class="small" data-busq="' + b.id + '"' + (canQ(D.buses.talks[(opts[busSel['t' + b.id] || 0] || opts[0]).type].pc) ? '' : ' disabled') + '>Ask</button>';
-          out += '<tr><td title="' + esc((D.buses.routes.concat(D.buses.candidates).filter(function (d) { return d.id === b.id; })[0] || {}).note || '') + '">' + esc(b.name) + '<div class="small muted">meets the train at ' + esc(b.at) + (b.isNew ? ' &middot; new route' : '') + '</div></td><td>' + esc(RW.buses.stateName(b.funder)) + '</td><td title="' + esc(CONT[b.contract]) + '">' + CON[b.contract] + (b.guarantee ? '<div class="small muted">with a revenue promise</div>' : '') + '</td><td>' + rtCell + '</td><td>' + (run ? bN(q.riders) : '—') + '</td><td>' + (run ? bK(q.cost) : '—') + '</td><td>' + (run ? bK(q.fares) + (b.contract === 'interline' || b.contract === 'ticketing' ? '<div class="small muted">kept by the carrier</div>' : '') : '—') + '</td><td>' + (run ? bK(q.net) : '—') + '</td><td>' + (run ? covCell : '—') + '</td><td>' + (b.busOnly ? 'Yes' : 'No') + '</td><td style="white-space:normal">' + talkCell + '</td></tr>';
+          out += '<tr><td class="name wide" title="' + esc((D.buses.routes.concat(D.buses.candidates).filter(function (d) { return d.id === b.id; })[0] || {}).note || '') + '">' + esc(b.name) + '<div class="small muted">meets the train at ' + esc(b.at) + (b.isNew ? ' &middot; new route' : '') + '</div></td><td data-l="' + (byState ? 'Meets' : 'Paid by') + '">' + esc(byState ? (routeById(b.feeds) || { name: b.feeds }).name : b.contract === 'ticketing' ? 'Its bus company' : RW.buses.stateName(b.funder)) + '</td><td data-l="Contract" title="' + esc(CONT[b.contract]) + '">' + CON[b.contract] + (b.guarantee ? '<div class="small muted">with a revenue promise</div>' : '') + '</td><td data-l="Round trips a day">' + rtCell + '</td><td data-l="Riders">' + (run ? bN(q.riders) : '—') + '</td><td data-l="Cost">' + (run ? bK(q.cost) : '—') + '</td><td data-l="Bus fares">' + (run ? bK(q.fares) + (b.contract === 'interline' || b.contract === 'ticketing' ? '<div class="small muted">kept by the carrier</div>' : '') : '—') + '</td><td data-l="Net to funder">' + (run ? bK(q.net) : '—') + '</td><td data-l="Covers its cost?">' + (run ? covCell : '—') + '</td><td data-l="Bus-only tickets">' + (b.busOnly ? 'Yes' : 'No') + '</td><td class="wide" data-l="Talks (chance, cost)" style="white-space:normal">' + talkCell + '</td></tr>';
         });
         out += '</table></details>';
       });
     });
     var ended = bs.order.map(function (id) { return bs.routes[id]; }).filter(function (b) { return b.status === 'ended'; });
-    if (ended.length) out += '<p class="small muted">Ended: ' + ended.map(function (b) { return esc(b.name); }).join('; ') + '.</p>';
+    if (ended.length) {
+      out += '<h3>Ended routes</h3><div class="card"><table class="text phonecards"><tr class="heads"><th>Bus route</th><th>Paid by</th><th>Round trips a day</th><th>Riders a quarter</th><th>Net to the state</th><th>Covers its cost?</th><th></th></tr>';
+      ended.forEach(function (b) {
+        var q = RW.buses.restored(s, b.id), why = RW.buses.canTalk(s, 'restore', { route: b.id }), pc = X.talks.restore.pc;
+        out += '<tr><td class="name wide">' + esc(b.name) + '</td><td data-l="Paid by">' + esc(RW.buses.stateName(b.funder)) + '</td><td data-l="Round trips a day">' + q.rt + '</td><td data-l="Riders a quarter">' + bN(q.riders) + '</td><td data-l="Net to the state">' + bK(q.net) + '</td><td data-l="Covers its cost?">' + (q.cover === null ? 'no cost' : '<span class="' + (q.cover >= 1 ? 'good' : 'bad') + '">' + pct(q.cover) + '</span>') + '</td><td class="wide">' +
+          (busQueued('restore', b.id) ? 'Queued' : why ? '<span class="small muted">' + esc(why) + '</span>' : '<button class="small" data-busback="' + b.id + '"' + (canQ(pc) ? '' : ' disabled') + '>Ask to bring it back (' + pct(RW.buses.chance(s, 'restore', { route: b.id })) + ' chance, ' + pc + ' PC)</button>') + '</td></tr>';
+      });
+      out += '</table><p class="small muted">A route comes back at its original round trips. Figures are what it would do once its riders have returned, which takes about a year. If the state agrees, it also covers any cost beyond its budget, and Amtrak spends a quarter hiring a carrier.</p></div>';
+    }
     // 3. state deals
-    out += '<h3>State bus budgets</h3><div class="card"><table><tr><th>State</th><th>Bus budget a year</th><th>Net cost this quarter</th><th>Of the budget</th><th>Routes covering their cost</th><th></th></tr>';
+    out += '<h3>State bus budgets</h3><div class="card"><table class="phonecards"><tr class="heads"><th>State</th><th>Bus budget a year</th><th>Net cost this quarter</th><th>Of the budget</th><th>Routes covering their cost</th><th></th></tr>';
     Object.keys(bs.budgets).forEach(function (k) {
       var st = c.states[k] || { net: 0, routes: 0, covering: 0, budgetQ: bs.budgets[k] / 4 * s.costIndex / bs.ci0 }, use = st.budgetQ > 0 ? st.net / st.budgetQ : 0;
-      var act = busQueued('budget', k) ? 'Queued' : RW.buses.canTalk(s, 'budget', { state: k }) ? '<span class="small muted">' + esc(RW.buses.canTalk(s, 'budget', { state: k })) + '</span>' : '<button class="small" data-busbudget="' + k + '"' + (canQ(D.buses.talks.budget.pc) ? '' : ' disabled') + '>Ask for 15% more (' + pct(RW.buses.chance(s, 'budget', { state: k })) + ' chance, ' + D.buses.talks.budget.pc + ' PC)</button>';
-      out += '<tr><td title="Pays ' + esc((X.states[k] || {}).via || '') + '">' + esc(RW.buses.stateName(k)) + '</td><td>' + bK(bs.budgets[k] * s.costIndex / bs.ci0) + '</td><td>' + bK(st.net) + '</td><td class="' + (use > 1 ? 'bad' : '') + '">' + pct(use) + '</td><td>' + st.covering + ' of ' + st.routes + '</td><td>' + act + '</td></tr>';
+      var act = budgetAsk(k);
+      out += '<tr><td class="name wide" title="Pays ' + esc((X.states[k] || {}).via || '') + '">' + esc(RW.buses.stateName(k)) + '</td><td data-l="Bus budget a year">' + bK(bs.budgets[k] * s.costIndex / bs.ci0) + '</td><td data-l="Net cost this quarter">' + bK(st.net) + '</td><td data-l="Of the budget" class="' + (use > 1 ? 'bad' : '') + '">' + pct(use) + '</td><td data-l="Routes covering their cost">' + st.covering + ' of ' + st.routes + '</td><td class="wide">' + act + '</td></tr>';
     });
     out += '</table><p class="small muted">Budgets are the net cost (cost less bus fares) a state will pay, and rise with costs. You can add trips without asking while a state stays within its budget; cuts below what a state has agreed to need its agreement. Your standing with the states (' + Math.round(s.meters.states) + ') sets the odds.</p></div>';
     // 4. new routes
@@ -1945,6 +1966,12 @@
       lv.initiatives.push(it); save(); render();
     }); });
     main.querySelectorAll('[data-busbudget]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.push({ type: 'bus_budget', state: el.dataset.busbudget }); save(); render(); }); });
+    main.querySelectorAll('[data-busback]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.push({ type: 'bus_restore', route: el.dataset.busback }); save(); render(); }); });
+    var bby = $('#bus-by'); if (bby) bby.addEventListener('change', function () { busBy = bby.value; render(); });
+    var bun = $('#bus-undo'); if (bun) bun.addEventListener('click', function () {
+      state.bus.order.forEach(function (id) { lv.bus[id] = state.bus.routes[id].rt; });
+      lv.initiatives = lv.initiatives.filter(function (it) { return !/^bus_/.test(it.type); }); save(); render();
+    });
     main.querySelectorAll('[data-busretry]').forEach(function (el) { el.addEventListener('click', function () { lv.initiatives.push({ type: 'bus_retry', route: el.dataset.busretry }); save(); render(); }); });
     main.querySelectorAll('[data-buscandrt]').forEach(function (el) { el.addEventListener('change', function () { busSel['r' + el.dataset.buscandrt] = Math.max(1, Math.round(num(el))); render(); }); });
     main.querySelectorAll('[data-buscandct]').forEach(function (el) { el.addEventListener('change', function () { busSel['c' + el.dataset.buscandct] = el.value; render(); }); });
@@ -1976,6 +2003,21 @@
     clearTimeout(showErrors.t); showErrors.t = setTimeout(function () { box.hidden = true; }, 7000);
   }
 
+  // put every lever back to where the quarter began; the first click only arms the button
+  var undoTimer = null;
+  function undoArm(on) {
+    clearTimeout(undoTimer); undoTimer = on ? setTimeout(function () { undoArm(false); }, 5000) : null;
+    $('#btn-undo').textContent = on ? 'Sure? Undo all' : 'Undo changes';
+  }
+  function undoAll() {
+    if (state.over) return;
+    if (!undoTimer) { undoArm(true); return; }
+    undoArm(false); showErrors([]);
+    lv = E.clone(state.levers); E.necLevers(state, lv);
+    lv.initiatives = []; lv.mine = {};
+    assistRun(true); save(); render();
+  }
+
   function endQuarter() {
     if (state.over) return;
     state.inbox.forEach(function (e) { if (e.choice === undefined && e.choices.length === 1) e.choice = 0; });
@@ -1994,6 +2036,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; render(); }); });
     $('#btn-end').addEventListener('click', endQuarter);
+    $('#btn-undo').addEventListener('click', undoAll);
     $('#btn-new').addEventListener('click', function () { showStart(true); });
     if (load()) render();
     showStart(true);

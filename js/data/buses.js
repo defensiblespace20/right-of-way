@@ -66,6 +66,8 @@ RW.data.buses = {
     handover: { pc: 3, base: 0.15, perMeter: 0.005, coverBonus: 0.15, retryQ: 3 },
     // a new route: the state's answer (new routes paid by Amtrak need no talks), then a carrier (no bids possible)
     newRoute: { pc: 3, base: 0.4, perMeter: 0.01, coverK: 0.25, noBid: 0.15, retryQ: 2, forecastSpread: 0.3 },
+    // a route the state ended: the state's answer, then a carrier
+    restore: { pc: 2, base: 0.4, perMeter: 0.01, coverK: 0.25, retryQ: 2 },
     min: 0.05, max: 0.9
   },
   routes: [

@@ -1279,6 +1279,19 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Every new bus route has a sensible forecast', !badF.length, badF.join(' '));
   var bo = BU.canTalk(g, 'busOnly', { route: 'txhn' });
   check('Federal law keeps bus-only tickets off Amtrak-funded buses', /24305/.test(bo || ''));
+  // a route the state ended can come back
+  var rb = null; for (var i = 0; i < 12 && !(rb && rb.s.bus.routes.gr7.back); i++) rb = run(3, function (s, lv, t) {
+    if (t === 0) { E.clone(s); s.bus.routes.gr7.status = 'ended'; s.bus.routes.gr7.rt = 0; s.bus.floor.gr7 = 0; lv.bus.gr7 = 0; s.bus.budgets.CA = 0.1; }
+    if (t === 1) lv.initiatives.push({ type: 'bus_restore', route: 'gr7' });
+  }, 'busback' + i);
+  var g7 = rb.s.bus.routes.gr7, lastB = rb.s.bus.last.calc;
+  check('A state can bring back a bus route it ended, at its original round trips', rb.errs.length === 0 && g7.back && (g7.status === 'open' || g7.status === 'nobid') && g7.rt === g7.rt0 && rb.s.levers.bus.gr7 === g7.rt0, rb.errs.join(' ') + ' ' + g7.status + ' ' + g7.rt);
+  check('A state that brings a route back pays for it', lastB.states.CA.over < 0.05, lastB.states.CA.over.toFixed(3));
+  check('Until it is back, the lost riders still count', rb.s.history[1].riderPush.buses < -5000, rb.s.history[1].riderPush.buses.toFixed(0));
+  var gx = E.clone(g), before = JSON.stringify(gx.bus); gx.bus.routes.gr7.status = 'ended'; gx.bus.routes.gr7.rt = 0; before = JSON.stringify(gx.bus);
+  var rs = BU.restored(gx, 'gr7');
+  check('The forecast for a returning route matches the route and changes nothing', Math.abs(rs.riders - c.routes.gr7.riders) < 1 && JSON.stringify(gx.bus) === before && rs.train > 0);
+  check('A running route cannot be brought back', !!BU.canTalk(g, 'restore', { route: 'gr7' }));
   // an old save gains the bus network
   var o = E.newGame('bus3'); o.inbox.forEach(function (e) { e.choice = 0; }); delete o.bus; delete o.levers.bus; var lv = E.clone(o.levers); delete lv.bus;
   var errs = E.validateLevers(o, lv), o2 = errs.length ? null : E.resolveTurn(o, lv);
@@ -1301,6 +1314,11 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   lv.routes.wolverine.rt = 5; lv.nec.acela.BW -= 2; lv.bus.txhn = 0;
   var sv2 = RW.map.services(s, lv), n2 = RW.map.net(sv2.trains);
   check('The map follows round trips set on the other tabs', n2['KAL-CHI'] === undefined && n2['CHI-KAL'].ids.wolverine === 5 && n2['BOS-PVD'].n === n['BOS-PVD'].n - 2 && sv2.buses.length === sv.buses.length - 1);
+  var wk = sv2.works.map(function (w) { return w.end; });
+  check('Lines under construction are listed by opening date', wk.length > 1 && wk.every(function (t, i) { return !i || t >= wk[i - 1]; }), wk.join(' '));
+  var fw = E.clone(s), cp = E.CORR()[0].capProjects[0]; fw.turn = 5; fw.necProjects = {}; fw.necProjects[cp.id] = { done: true, doneTurn: 5 };
+  fw.megaprojects[0].done = true; fw.megaprojects[0].doneTurn = 4; fw.megaprojects[1].done = true; fw.megaprojects[1].doneTurn = 2;
+  check('The map lists track work finished in the last two quarters, newest first', E.recentWorks(fw).map(function (x) { return x.name; }).join('|') === cp.name + '|' + fw.megaprojects[0].name, JSON.stringify(E.recentWorks(fw)));
   s.projects.nrv.open = true; s.projects.nrv.buildEnd = 0;
   var sv3 = RW.map.services(s, lv);
   check('An extension joins the map when it opens', !RW.map.net(sv2.trains)['CBG-RNK'] && RW.map.net(sv3.trains)['CBG-RNK'].n === +lv.routes['va-roanoke'].rt && sv3.works.length === sv2.works.length - 1);

@@ -59,6 +59,7 @@
     // the S-Line's path depends on its timetable, so while it is being built show the new line itself
     var sl = s.projects && s.projects['s-line'];
     if (sl && !sl.open && sl.buildEnd) out.works.push({ id: 's-line', name: 'S-Line', end: sl.buildEnd, pay: 'Virginia and North Carolina', pieces: [{ p: m.alt['s-line'].S, n: 1 }] });
+    out.works.sort(function (a, b) { return a.end - b.end; });
     if (s.bus) s.bus.order.forEach(function (id) {
       var b = s.bus.routes[id], n = lv.bus && lv.bus[id] !== undefined ? +lv.bus[id] : b.rt;
       if (b.status !== 'open' || !(n > 0) || (b.suspendUntil !== null && b.suspendUntil > s.turn) || !m.buses[id]) return;
@@ -205,9 +206,10 @@
     function info() {
       var h = '', o;
       if (!sel) {
-        var top = Object.keys(N).sort(function (a, b) { return N[b].n - N[a].n; })[0], fresh = sv.trains.filter(function (t) { return t.opened !== undefined && t.opened !== null && t.opened === s.turn - 1; });
+        var top = Object.keys(N).sort(function (a, b) { return N[b].n - N[a].n; })[0], fresh = sv.trains.filter(function (t) { return t.opened !== undefined && t.opened !== null && t.opened <= s.turn && t.opened >= s.turn - 1; }), done = RW.engine.recentWorks(s);
         h = '<dl><dt>Train routes running</dt><dd>' + sv.trains.length + '</dd><dt>Connecting bus routes</dt><dd>' + sv.buses.length + '</dd>' + (top ? '<dt>Busiest section</dt><dd>' + esc(X[EDGE[top].a][0]) + '–' + esc(X[EDGE[top].b][0]) + ', about ' + trips(N[top].n) + '</dd>' : '') + '</dl>';
-        if (fresh.length) h += '<h4>Opened or extended last quarter</h4>' + rows(fresh.map(function (t) { return row(t.id, t.n); }));
+        if (fresh.length) h += '<h4>Opened or extended in the last two quarters</h4>' + rows(fresh.map(function (t) { return row(t.id, t.n); }));
+        if (done.length) h += '<h4>Track work finished in the last two quarters</h4>' + rows(done.map(function (x) { return '<button data-mapgo="capital"><span>' + esc(x.name) + '</span><span class="muted">' + date(x.turn) + '</span></button>'; }));
         if (sv.works.length) h += '<h4>Under construction</h4>' + rows(sv.works.map(function (w) { return '<button data-mapw="' + w.id + '"><span>' + esc(w.name) + '</span><span class="muted">' + date(w.end) + '</span></button>'; }));
         if (sv.suspended.length) h += '<h4>Suspended</h4><p class="small">' + esc(sv.suspended.join(', ')) + '</p>';
         h += '<p class="small muted">Pick a line or station to see its trains. The map shows what you set on the other tabs.</p>';
