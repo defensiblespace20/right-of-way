@@ -1279,6 +1279,8 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Every new bus route has a sensible forecast', !badF.length, badF.join(' '));
   var bo = BU.canTalk(g, 'busOnly', { route: 'txhn' });
   check('Federal law keeps bus-only tickets off Amtrak-funded buses', /24305/.test(bo || ''));
+  var tkd = run(1, function (s, lv) { lv.bus.azgc = 6; s.bus.routes.kcok.rt = 5; }, 'bus2'), tb = tkd.s.bus.routes;
+  check('Round trips on ticketing deals stay at the bus company\'s schedule', tkd.errs.length === 0 && tb.azgc.rt === tb.azgc.rt0 && tb.kcok.rt === tb.kcok.rt0 && tkd.s.levers.bus.azgc === tb.azgc.rt0, tkd.errs.join(' ') + tb.azgc.rt);
   // a route the state ended can come back
   var rb = null; for (var i = 0; i < 12 && !(rb && rb.s.bus.routes.gr7.back); i++) rb = run(3, function (s, lv, t) {
     if (t === 0) { E.clone(s); s.bus.routes.gr7.status = 'ended'; s.bus.routes.gr7.rt = 0; s.bus.floor.gr7 = 0; lv.bus.gr7 = 0; s.bus.budgets.CA = 0.1; }

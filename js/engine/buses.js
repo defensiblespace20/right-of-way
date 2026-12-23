@@ -72,12 +72,14 @@
       b.amtrakNet0 = c0.amtrakNet;
     }
     if (s.bus.v === 1) fixFares(s);
+    // on a ticketing deal the bus company sets the schedule, so the round trips stay as they are
+    s.bus.order.forEach(function (id) { var b = s.bus.routes[id]; if (b.contract === 'ticketing' && b.status !== 'ended') { b.rt = b.rt0; s.bus.floor[id] = b.rt0; } });
     if (lv) {
       // levers saved before a frequency correction (fixFares) still hold the old number
       if (lv.bus && lv.busV !== 2 && s.bus.rtFix) Object.keys(s.bus.rtFix).forEach(function (id) { if (lv.bus[id] === s.bus.rtFix[id][0]) lv.bus[id] = s.bus.rtFix[id][1]; });
       lv.busV = 2;
       lv.bus = lv.bus || {};
-      s.bus.order.forEach(function (id) { if (lv.bus[id] === undefined) lv.bus[id] = s.bus.routes[id].rt; });
+      s.bus.order.forEach(function (id) { if (lv.bus[id] === undefined || s.bus.routes[id].contract === 'ticketing') lv.bus[id] = s.bus.routes[id].rt; });
     }
   }
 
@@ -281,6 +283,7 @@
       if (ok) {
         var nb = makeRoute(d, true); nb.rt = rt; nb.contract = it.contract && ['contracted', 'interline', 'transit'].indexOf(it.contract) >= 0 ? it.contract : d.contract;
         if (nb.contract === 'transit' && !nb.transit) nb.contract = d.contract;
+        if (nb.contract === 'ticketing') rt = nb.rt = nb.rt0;
         bs.routes[d.id] = nb; if (bs.order.indexOf(d.id) < 0) bs.order.push(d.id); bs.floor[d.id] = rt;
         if (s.levers && s.levers.bus) s.levers.bus[d.id] = rt;
         if (d.funder !== 'amtrak') {
