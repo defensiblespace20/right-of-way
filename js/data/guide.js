@@ -140,7 +140,7 @@ RW.data.faq = [
 
 // What's new: shown on the start page and, until dismissed, as a bar above each tab. Change the id to show a new note.
 RW.data.news = {
-  id: 'bus-fixes-2026-12-23',
-  title: 'New: bus and map updates from your suggestions',
-  text: 'Connecting buses: each route is now its own card on a phone, you can group routes by the state that pays for them, and you can ask a state to bring back a route it ended. The tab also explains the limits on round trips and what Amtrak\'s own connections cost. A button there undoes this quarter\'s bus changes, and one at the top of the screen undoes all of this quarter\'s changes. Lines under construction are now listed by opening date, and the map on the Briefing tab lists track work and megaprojects finished in the last two quarters. Added yesterday: the Connecting buses tab, with 37 routes to run and 31 more to start, and the map itself.'
+  id: 'holidays-2026-12-24',
+  title: 'Updates will resume after Christmas',
+  text: 'Happy holidays!'
 };
