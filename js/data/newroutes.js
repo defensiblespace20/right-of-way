@@ -13,6 +13,9 @@
 // capital: construction cost still unfunded in January 2027, $M (what a funding application asks for).
 // kind: "new" adds a route (fields in "route", same format as routes.js); "extend" lengthens an existing
 // route (addMiles, riderGain at maturity); "daily" lifts a three-day-a-week long-distance train to daily.
+// "improve" is track work on an existing route (addSlots more round trips allowed, addOtp points of on-time performance,
+// riderGain; addMiles is the length of track built). "requires": a project id, or a list, that must open first; "hosts" on an
+// extension names the owners of the added miles when they differ from the route's.
 // equip: "sponsor" means the sponsor buys the cars it needs as part of the project; "none" means the
 // trains draw on Amtrak's own pools.
 var RW = (typeof RW !== 'undefined') ? RW : {}; RW.data = RW.data || {};
@@ -364,5 +367,87 @@ RW.data.newRoutes = [
     route: { id: 'elp-bil', name: 'Rocky Mountain Flyer', line: 'LD', sponsor: null, hosts: { BNSF: 0.85, UP: 0.1, COMM: 0.05 }, miles: 1350, rt: 1, rt0: 1, pools: [], family: 'single', families: ['single', 'bilevel'], coaches: 3, sleepers: 2, cars: 7, riders25: 150000, otp26: [66, 66],
       season: [0.24, 0.2, 0.28, 0.28], seasonNote: 'Estimate: typical long-distance summer peak' },
     status: 'Revives the north-south Front Range line studied as the Rocky Mountain Flyer, giving Wyoming its first passenger trains since 1997. The study scored it 6 of 15, the lowest of the preferred routes. Daily service; the study counts as its service plan.',
-    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' }
+    src: ['ld-study', 'ld-study-costs', 'ld-study-rank', 'est'], note: 'Riders, route-miles, hosts and OTP are estimates. Capital is the study\'s cost less about 20% for rolling stock, rounded.' },
+
+  // ---- December 26: Corridor ID projects players found missing. Figures marked "est" have no published source yet.
+  { id: 'cle-det', name: 'Cleveland to Detroit via Toledo', kind: 'new', addOld: true, sponsor: 'Ohio (ORDC) and Michigan', connects: 'Connects US new route; Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 12, capital: 500, planCost: 4, pace: { plan: 0.035, host: 0.02, fund: 0.012 },
+    route: { id: 'cle-det', name: 'Cleveland–Detroit', line: 'SS', sponsor: 'Ohio and Michigan', hosts: { NS: 0.65, CN: 0.35 }, miles: 170, rt: 3, rt0: 3, pools: ['state'], cars: 5, riders25: 188000, otp26: [80, 80] },
+    status: 'The Ohio Rail Development Commission is the Corridor ID sponsor. Toledo has only overnight trains today, and Detroit has none to the east.',
+    src: ['ohio-rail-facts', 'cid-summaries', 'cid-status-2026', 'est'], note: 'The 188,000 riders are the Ohio trips a year in a Rail Passengers Association projection. Round trips, capital, miles and hosts are estimates.' },
+  { id: 'atl-mem', name: 'Atlanta to Memphis via Chattanooga and Nashville', kind: 'new', addOld: true, sponsor: 'Chattanooga, with Georgia and Tennessee cities', connects: 'Connects US new route (Atlanta to Nashville); Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 14, capital: 1200, planCost: 6, pace: { plan: 0.035, host: 0.01, fund: 0.008 },
+    route: { id: 'atl-mem', name: 'Atlanta–Nashville–Memphis', line: 'SS', sponsor: 'Tennessee and Georgia', hosts: { CSX: 1.0 }, miles: 520, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 160000, otp26: [72, 72] },
+    status: 'The City of Chattanooga leads the Corridor ID work with Atlanta, Nashville and Memphis. Tennessee\'s advisory commission ranked Nashville–Chattanooga–Atlanta first among the state\'s passenger rail options in 2023, and Memphis–Nashville second.',
+    src: ['tn-tacir', 'atl-nash-wiki', 'cid-summaries', 'est'], note: 'Two round trips and 280 miles to Nashville are published; the riders, capital and the Memphis leg are estimates.' },
+  { id: 'i20', name: 'Fort Worth to Meridian via Dallas, Shreveport and Jackson (I-20 corridor)', kind: 'new', addOld: true, sponsor: 'Southern Rail Commission', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 14, capital: 900, planCost: 5, pace: { plan: 0.035, host: 0.02, fund: 0.01 },
+    route: { id: 'i20', name: 'I-20 Corridor', line: 'SS', sponsor: 'Texas, Louisiana and Mississippi', hosts: { CPKC: 0.6, UP: 0.35, COMM: 0.05 }, miles: 535, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 276000, otp26: [74, 74] },
+    status: 'Corridor ID covers Dallas to Meridian, Mississippi, where riders can change to the Crescent for Birmingham and Atlanta. Stops would include Longview, Marshall, Shreveport, Ruston, Monroe, Vicksburg and Jackson.',
+    src: ['i20-rpa', 'src-i20', 'cid-summaries', 'est'], note: 'The 276,000 riders are the Rail Passengers Association\'s estimate for a daily Crescent section between Meridian and Fort Worth. Round trips, capital, miles and hosts are estimates. FRA\'s separate long-distance study route runs through from Dallas to Atlanta.' },
+  { id: 'chi-lvl', name: 'Chicago to Louisville via Indianapolis', kind: 'new', addOld: true, hostName: 'CSX and the Louisville and Indiana', sponsor: 'Louisville region (KIPDA) and Indiana', connects: 'Connects US new route; Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 14, capital: 900, planCost: 5, pace: { plan: 0.035, host: 0.02, fund: 0.01 },
+    route: { id: 'chi-lvl', name: 'Chicago–Louisville', line: 'SS', sponsor: 'Indiana and Kentucky', hosts: { CSX: 0.5, SHORT: 0.34, COMM: 0.16 }, miles: 313, rt: 4, rt0: 4, pools: ['state'], cars: 5, riders25: 380000, otp26: [76, 76] },
+    status: 'Two Corridor ID entries meet at Indianapolis: Louisville to Indianapolis, 107 miles over the Louisville and Indiana Railroad (no passenger trains since the early 2000s), and Indiana\'s Chicago corridor. Track good for 60 mph today would be rebuilt for 79.',
+    src: ['kipda-cid', 'cid-summaries', 'cid-status-2026', 'est'], note: 'Miles and Amtrak\'s goal of four round trips are published; riders, capital and the host split are estimates.' },
+  { id: 'eau-claire', name: 'Eau Claire to the Twin Cities', kind: 'new', addOld: true, sponsor: 'Eau Claire County and western Wisconsin', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 10, capital: 400, planCost: 3, pace: { plan: 0.045, host: 0.02, fund: 0.012 },
+    route: { id: 'eau-claire', name: 'Eau Claire–Twin Cities', line: 'SS', sponsor: 'Wisconsin and Minnesota', hosts: { UP: 1.0 }, miles: 86, rt: 4, rt0: 4, pools: ['state'], cars: 4, riders25: 300000, otp26: [84, 84] },
+    status: 'Four round trips a day over Union Pacific between Eau Claire and St. Paul, with stops such as Menomonie and Hudson, in about an hour and a half.',
+    src: ['eau-claire-app', 'eau-claire-wpr', 'cid-summaries', 'est'], note: 'Round trips and miles are from the Corridor ID application. The riders (nearly 300,000) and $400M are older Minnesota DOT figures; local planners have since said $100M to $250M.' },
+  { id: 'mke-msp', name: 'Milwaukee to the Twin Cities via Madison and Eau Claire', kind: 'new', addOld: true, requires: ['hiawatha-west', 'eau-claire'], sponsor: 'Wisconsin (WisDOT)', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 14, capital: 1000, planCost: 5, pace: { plan: 0.035, host: 0.015, fund: 0.01 },
+    route: { id: 'mke-msp', name: 'Milwaukee–Madison–Twin Cities', line: 'SS', sponsor: 'Wisconsin and Minnesota', hosts: { UP: 0.6, COMM: 0.25, CPKC: 0.15 }, miles: 350, rt: 2, rt0: 2, pools: ['state'], cars: 5, riders25: 280000, otp26: [78, 78] },
+    status: 'Fills the gap between Madison and Eau Claire, so trains can run from Milwaukee to the Twin Cities by way of both. In this game it waits for Hiawatha West and the Eau Claire line, which build its two ends.',
+    src: ['cid-summaries', 'cid-status-2026', 'est'], note: 'No figures are published. Round trips, riders, capital, miles and hosts are estimates.' },
+  { id: 'diamond-state', name: 'Diamond State Line: Wilmington to Berlin, Maryland, via Dover', kind: 'new', addOld: true, hostName: 'the Delmarva railroads', sponsor: 'Delaware (Delaware Transit Corporation)', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 12, capital: 360, planCost: 3, pace: { plan: 0.045, host: 0.03, fund: 0.012 },
+    route: { id: 'diamond-state', name: 'Diamond State Line', line: 'SS', sponsor: 'Delaware and Maryland', hosts: { SHORT: 0.88, AMTK: 0.12 }, miles: 122, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 4, riders25: 92000, otp26: [84, 84] },
+    status: 'Trains down the Delmarva Peninsula through Middletown, Dover and Harrington. The Corridor ID study is still choosing between Newark and Wilmington at the north end, and Salisbury and Berlin (for Ocean City) at the south.',
+    src: ['delmarva-2013', 'diamond-scope', 'cid-summaries', 'est'], note: 'Riders and capital are the 2013 Delmarva study\'s: 91,674 a year in 2030 with two trains a day, and $360M to reach Berlin. That study ran the trains through to Washington; hosts and total miles are estimates.' },
+  { id: 'green-mountain', name: 'New York to Burlington via Bennington and Manchester (Green Mountain Corridor)', kind: 'new', addOld: true, hostName: 'the Vermont Railway and CPKC', sponsor: 'Vermont (VTrans)', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 12, capital: 300, planCost: 3, pace: { plan: 0.045, host: 0.04, fund: 0.012 },
+    route: { id: 'green-mountain', name: 'Green Mountain', line: 'SS', sponsor: 'Vermont', hosts: { SHORT: 0.45, COMM: 0.26, AMTK: 0.24, CPKC: 0.05 }, miles: 300, rt: 1, rt0: 1, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 30000, otp26: [78, 78] },
+    status: 'A second western Vermont train beside the Ethan Allen Express, leaving the Hudson line at Albany for Mechanicville, Bennington, Manchester and Rutland. The track south of Rutland needs work first.',
+    src: ['cid-summaries', 'vt-rail-plan', 'est'], note: 'The 30,000 riders are net new trips a year, as a player reported from the 2025 Vermont Rail Plan; we have not been able to check the page. Capital, miles and hosts are estimates. On the Empire Corridor it uses New York to Albany.' },
+  { id: 'vt-montreal', name: 'Vermonter to Montreal', kind: 'extend', addOld: true, target: 'vermonter', hosts: { CN: 0.65, SHORT: 0.35 }, hostName: 'CN and the New England Central', sponsor: 'Vermont, with Quebec', connects: 'Corridor ID step 1 (Vermonter Corridor)',
+    addMiles: 71, riderGain: 0.35, equip: 'sponsor', done: [], build: 8, capital: 150, planCost: 3, pace: { plan: 0.045, host: 0.04, fund: 0.015 },
+    status: 'Brings back the old Montrealer\'s last leg from St. Albans. It needs a new or rebuilt East Alburgh bridge (trains cross at 5 mph now; FRA gave up to $3.95M to plan it in August 2026), track work on CN, and a U.S. customs preclearance hall at Montreal Central Station.',
+    src: ['vt-montreal', 'cid-summaries', 'vt-rail-plan', 'est'], note: 'The 71 miles are published; the rider gain and capital are estimates.' },
+  { id: 'windsor', name: 'Wolverine to Windsor, Ontario', kind: 'extend', addOld: true, target: 'wolverine', hosts: { CPKC: 0.7, SHORT: 0.3 }, hostName: 'CPKC and the Essex Terminal Railway', sponsor: 'Michigan (MDOT)', connects: 'Corridor ID step 1 (Wolverine Corridor)',
+    addMiles: 6, riderGain: 0.14, equip: 'none', done: [], build: 6, capital: 84, planCost: 3, pace: { plan: 0.05, host: 0.04, fund: 0.02 },
+    status: 'Runs trains through the Detroit River tunnel to meet VIA Rail\'s Toronto trains, with a new station by Michigan Central. Michigan hopes for 2028 or 2029, starting with one round trip a day and perhaps two later.',
+    src: ['windsor-chronicle', 'windsor-trains', 'mdot-wolverine', 'est'], note: 'The gain matches the 66,000 riders a year in early projections. Capital adds the $44M track plan (currency not stated) and the $40M station hub. The game sends every Wolverine through; host shares and miles are estimates.' },
+  { id: 'hannibal', name: 'Illinois Zephyr and Carl Sandburg to Hannibal, Missouri', kind: 'extend', addOld: true, target: 'il-zephyr', sponsor: 'Missouri (MoDOT)', connects: 'Corridor ID step 1',
+    addMiles: 20, riderGain: 0.13, equip: 'none', done: [], build: 6, capital: 40, planCost: 2, pace: { plan: 0.045, host: 0.03, fund: 0.02 },
+    status: 'Carries both Chicago to Quincy trains on across the Mississippi to Mark Twain\'s hometown. Hannibal expects to need little more than a small riverfront station.',
+    src: ['hannibal-app', 'cid-summaries', 'est'], note: 'The gain matches 19,164 added riders a year, a figure a player reported from Missouri\'s application; we have not been able to open that document. Capital and miles are estimates.' },
+  { id: 'st-joseph', name: 'Missouri River Runner to St. Joseph', kind: 'extend', addOld: true, target: 'missouri', hosts: { BNSF: 1.0 }, sponsor: 'Missouri (MoDOT)', connects: 'Corridor ID step 1',
+    addMiles: 65, riderGain: 0.335, equip: 'none', done: [], build: 8, capital: 150, planCost: 3, pace: { plan: 0.045, host: 0.025, fund: 0.015 },
+    status: 'Takes River Runner trains north from Kansas City, about an hour and a quarter more, on to St. Joseph.',
+    src: ['st-joe-app', 'st-joe-kshb', 'cid-summaries', 'est'], note: 'The gain matches 72,688 added riders a year, a figure a player reported from Missouri\'s application; we have not been able to open that document. Capital, miles and host are estimates.' },
+  { id: 'coachella', name: 'Los Angeles to Coachella via Riverside and Palm Springs', kind: 'new', addOld: true, sponsor: 'California and Riverside County (RCTC)', connects: 'Corridor ID step 1',
+    equip: 'sponsor', done: [], build: 20, capital: 1500, planCost: 8, pace: { plan: 0.03, host: 0.01, fund: 0.006 },
+    route: { id: 'coachella', name: 'Coachella Valley', line: 'SS', sponsor: 'California', hosts: { UP: 0.5, BNSF: 0.38, COMM: 0.12 }, miles: 144, rt: 2, rt0: 2, pools: ['state'], cars: 5, riders25: 204000, otp26: [80, 80] },
+    status: 'The first environmental study chose a third main track along Union Pacific from Colton to Coachella. California approved $80M for the second study in January 2026, and the county says service may begin by 2040.',
+    src: ['coachella-eis', 'coachella-brief', 'cid-summaries', 'est'], note: 'The study plans two round trips a day, not the five sometimes quoted, with 204,107 riders in its first year and 338,540 by 2044. The county says the cost will likely exceed $1.5B. Host shares are estimates.' },
+  { id: 'san-ysidro', name: 'Pacific Surfliner to San Ysidro', kind: 'extend', addOld: true, target: 'surfliner', hosts: { COMM: 1.0 }, hostName: 'the San Diego transit agencies', sponsor: 'California (LOSSAN)', connects: 'Corridor ID step 1 (LOSSAN Corridor)',
+    addMiles: 16, riderGain: 0.04, equip: 'none', done: [], build: 10, capital: 300, planCost: 4, pace: { plan: 0.035, host: 0.03, fund: 0.01 },
+    status: 'Extends trains south from downtown San Diego to the busy border crossing, on a line the trolley and freight trains use now.',
+    src: ['cid-summaries', 'cid-status-2026', 'est'], note: 'The extension is in FRA\'s project summary. The rider gain and capital are estimates.' },
+  { id: 'lossan-double', name: 'Pacific Surfliner double track in San Diego County', kind: 'improve', addOld: true, target: 'surfliner', hosts: { COMM: 1.0 }, hostName: 'the North County Transit District', sponsor: 'San Diego (SANDAG) and California', connects: 'LOSSAN Corridor',
+    addMiles: 15, addSlots: 5, addOtp: 3, riderGain: 0.03, equip: 'none', done: ['host'], build: 24, capital: 1000, planCost: 4, pace: { plan: 0.06, fund: 0.02 },
+    status: 'About 45 of the 60 miles between San Diego and the Orange County line have two tracks. Finishing the last 15, including the San Dieguito and Batiquitos lagoon crossings, lets more trains run and ends most waits for trains the other way. SANDAG aims to finish by 2035.',
+    src: ['sandag-double', 'est'], note: 'Track miles and the 2035 goal are SANDAG\'s. It gives no cost for this work alone, so the capital, added round trips and reliability gain are estimates. The Del Mar tunnel is a separate project and is not included.' }
 ];
+
+// where each project is listed on the New routes tab
+RW.data.newRouteRegions = [
+  ['northeast', 'Northeast', ['inland', 'berkshire-flyer', 'scranton', 'long-island', 'reading', 'nh-capitol', 'allentown', 'diamond-state', 'green-mountain', 'vt-montreal']],
+  ['southeast', 'Virginia, the Carolinas and the Southeast', ['nrv', 'va-bristol', 'commonwealth', 's-line', 'nc-wilmington', 'nc-asheville', 'nc-winston', 'nc-fayetteville', 'nc-kings-mountain', 'atl-clt', 'atl-sav', 'atl-mgm', 'atl-mem', 'fl-corridor']],
+  ['midwest', 'Midwest', ['quad-cities', 'peoria', 'rockford', 'hiawatha-west', 'eau-claire', 'mke-msp', 'nlx', 'chi-cin', 'chi-lvl', 'midwest-connect', 'three-c', 'cle-det', 'pgh-cle', 'windsor', 'hannibal', 'st-joseph']],
+  ['south', 'Texas, the Gulf and the Plains', ['br-nola', 'i20', 'tx-i35', 'hf-newton']],
+  ['west', 'California and the West', ['front-range', 'phx-tucson', 'la-vegas', 'la-phx', 'coachella', 'san-ysidro', 'lossan-double']],
+  ['long', 'Long distance', ['north-coast', 'daily-cardinal', 'daily-sunset', 'pioneer', 'desert-wind', 'chi-miami', 'dal-nyc', 'dal-miami', 'den-hou', 'phx-msp', 'sat-msp', 'sf-dal', 'det-nola', 'dal-atl', 'den-msp', 'elp-bil']]
+];
+RW.data.newRouteRegions.forEach(function (g) { RW.data.newRoutes.forEach(function (pj) { if (g[2].indexOf(pj.id) >= 0) pj.region = g[0]; }); });

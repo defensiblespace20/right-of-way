@@ -295,6 +295,7 @@
         R.notes.push((d.funder === 'amtrak' ? 'Amtrak will pay for' : stateName(d.funder) + ' agreed to pay for') + ' a new ' + d.name + ' bus. Amtrak is hiring a carrier; it should start next quarter.');
       } else R.notes.push(stateName(d.funder) + ' turned down a new ' + d.name + ' bus.');
     }
+    if (!ok) R.notes[R.notes.length - 1] += E().refused(s, X.pc);
   }
   // the forecast for a candidate route at rt round trips: riders a year, cost and net to the funder, train riders
   // gained, and whether bus plus train fares would cover the cost

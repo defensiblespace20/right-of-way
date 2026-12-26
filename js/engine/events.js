@@ -185,14 +185,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // the 2029 ADA deadline: the reaction scales with how close Amtrak came (about 200 stations are its responsibility)
   var ADA_TIERS = [
-    { min: 99, rel: { riders: 5, oversight: 5 }, bc: 0, text: 'Amtrak met its goal of full ADA compliance at the stations it is responsible for.' },
-    { min: 95, rel: { riders: 2, oversight: 1 }, bc: 0, text: 'A handful of stations are substantially but not finally complete. Advocates grumble in the trade press, but most agree Amtrak got there.' },
+    { min: 99, rel: { riders: 5, oversight: 5 }, bc: 2, text: 'Amtrak met its goal of full ADA compliance at the stations it is responsible for.' },
+    { min: 95, rel: { riders: 2, oversight: 1 }, bc: 1, text: 'A handful of stations are substantially but not finally complete. Advocates grumble in the trade press, but most agree Amtrak got there.' },
     { min: 90, rel: { riders: -2, oversight: -3 }, bc: 0, text: 'Around twenty stations are still not compliant. Advocates are unhappy and the OIG takes note.' },
     { min: 80, rel: { riders: -5, oversight: -7 }, bc: -1, text: 'Dozens of stations are still not compliant. Advocates and the OIG are asking why.' },
     { min: 0, rel: { riders: -10, oversight: -12 }, bc: -4, text: 'Amtrak is far from its goal. Advocates are talking about lawsuits and Congress wants answers.' }
   ];
-  function adaTier(v) { for (var i = 0; i < ADA_TIERS.length; i++) if (v >= ADA_TIERS[i].min) return ADA_TIERS[i]; return ADA_TIERS[ADA_TIERS.length - 1]; }
-  sched({ id: 'adaDeadline', turns: [11], kind: 'info', setup: function (s) { return { ada: s.ada }; }, card: function (s, ctx) { var v = ctx.ada !== undefined ? ctx.ada : s.ada, T = adaTier(v); var fx = Object.keys(T.rel).map(function (k) { return { riders: 'Riders', oversight: 'oversight' }[k] + ' ' + (T.rel[k] > 0 ? '+' : '') + T.rel[k]; }).join(', ') + (T.bc ? ', board ' + T.bc : ''); return {
+  // graded on the whole percentage the card shows, so 98.6% reads as 99% and counts as 99%
+  function adaTier(v) { v = Math.round(v); for (var i = 0; i < ADA_TIERS.length; i++) if (v >= ADA_TIERS[i].min) return ADA_TIERS[i]; return ADA_TIERS[ADA_TIERS.length - 1]; }
+  sched({ id: 'adaDeadline', turns: [11], kind: 'info', setup: function (s) { return { ada: s.ada }; }, card: function (s, ctx) { var v = ctx.ada !== undefined ? ctx.ada : s.ada, T = adaTier(v); var fx = Object.keys(T.rel).map(function (k) { return { riders: 'Riders', oversight: 'oversight' }[k] + ' ' + (T.rel[k] > 0 ? '+' : '') + T.rel[k]; }).join(', ') + (T.bc ? ', board ' + (T.bc > 0 ? '+' : '') + T.bc : ''); return {
     title: 'The 2029 ADA station deadline',
     body: v.toFixed(0) + '% of Amtrak\'s stations comply. ' + T.text,
     choices: [{ label: 'Noted', detail: fx + '.' }] }; },
@@ -577,7 +578,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     d += E().clamp((last.riders / plan.riders - 1) * 100, -4, 4);
     d = Math.round(d);
     s.pendingReview = { id: 'boardReview', kind: 'info', title: 'Board review: ' + fyLabel + ' results', ctx: { bc: d },
-      body: fyLabel + ' closed with ' + (last.riders / 1e6).toFixed(1) + 'M riders (plan ' + (plan.riders / 1e6).toFixed(1) + 'M), an adjusted result of $' + Math.round(last.result) + 'M (plan $' + Math.round(plan.result) + 'M) and ' + last.otp.toFixed(1) + '% OTP (plan ' + plan.otp + '%). New plan: ' + (s.plan.riders / 1e6).toFixed(1) + 'M riders, $' + Math.round(s.plan.result) + 'M, ' + s.plan.otp + '% OTP.',
+      body: fyLabel + ' closed with ' + (last.riders / 1e6).toFixed(1) + 'M riders (plan ' + (plan.riders / 1e6).toFixed(1) + 'M), an adjusted result of $' + Math.round(last.result) + 'M (plan $' + Math.round(plan.result) + 'M) and ' + last.otp.toFixed(1) + '% OTP (plan ' + plan.otp + '%). New plan, from the average of the last ' + (s.plan.years === 2 ? 'two' : 'three') + ' fiscal years: ' + (s.plan.riders / 1e6).toFixed(1) + 'M riders, $' + Math.round(s.plan.result) + 'M, ' + s.plan.otp + '% OTP.',
       choices: [{ label: 'Noted', detail: 'Board confidence ' + (d >= 0 ? '+' : '') + d + '.' }] };
     // appropriations for the new year
     var m = s.meters, g = s.grants;
@@ -678,7 +679,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (d.kind === 'op') s.programOpCost = (s.programOpCost || 0) + d.cost; else E().chargeCapital(s, d.cost);
         if (d.chance !== undefined && E().rand(s) >= d.chance) {
           s.programTried[d.id] = s.turn;
-          R.notes.push(d.name + ': the partner declined.');
+          R.notes.push(d.name + ': the partner declined.' + E().refused(s, d.pc));
           return;
         }
         var Rr = RW.data.programRules, mult = 1;
@@ -712,7 +713,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // equipment orders: it = { type: 'order', kind }
   RW.initiatives.order = { name: 'Order new equipment', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate. When an order is within a year of its last delivery you can place a follow-on.',
+    describe: 'Exercise options or place a new order, in as many tranches as you choose. A 10% deposit is due now from capital money; the rest is paid as units arrive. Bigger orders deliver faster, up to twice the rate, and earn more goodwill, up to a limit. When an order is within a year of its last delivery you can place a follow-on.',
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind];
       if (!O || O.own) return;
@@ -723,7 +724,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   RW.initiatives.stateCarsCo = { name: 'Order state corridor cars, co-funded with the states', pc: SC.cofundPc, group: 'Equipment',
     describe: 'Add Siemens Venture cars to the fleet the states own, with the states paying half. Costs political capital, and the states must be on good enough terms to put up their share.',
     apply: function (s, it, R) {
-      if (s.meters.states < SC.cofundMinStates) { R.notes.push('The states declined to co-fund new cars: relations are too poor.'); return; }
+      if (s.meters.states < SC.cofundMinStates) { R.notes.push('The states declined to co-fund new cars: relations are too poor.' + E().refused(s, SC.cofundPc)); return; }
       placeOrder(s, 'stateCars', it.tranches, R, 1 - SC.cofundShare, SC.cofundMeters, 'co-funded with the states', it.finance);
     } };
   RW.initiatives.stateCarsFull = { name: 'Buy state corridor cars outright', pc: 0, group: 'Equipment',
@@ -858,7 +859,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       E().chargeCapital(s, total * (lease ? FI.lease.upfront : rules.depositShare), kind === 'acelaOption');
       s.orders.push({ kind: it.kind, turn: s.turn, first: s.turn + Math.max(O.firstQ, after), total: total, tranches: n, parts: parts, share: share, lease: lease, mix: mixUsed || undefined });
       if (lease) how = (how ? how + ', ' : '') + 'on an operating lease';
-      Object.keys(meters).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + meters[k]; else s.meters[k] = E().clamp(s.meters[k] + meters[k], 0, 100); });
+      bump(s, E().orderGoodwill(meters, 0, n));
       R.notes.push('Ordered: ' + E().orderLabel(it.kind, n, mixUsed) + (how ? ', ' + how : '') + (lease ? ' ($' + Math.round(total) + 'M of equipment, $' + Math.round(total * FI.lease.upfront) + 'M up front, then lease payments as units arrive)' : ' ($' + Math.round(total) + 'M to Amtrak)') + '. First deliveries in ' + E().turnInfo(s.turn + Math.max(O.firstQ, after)).label + (after > O.firstQ ? ', after the current order' : '') + '.');
   }
   // ---------- special initiatives ----------
@@ -954,7 +955,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } };
   // add tranches to an order still being delivered: it = { type: 'orderExtend', kind, tranches, mix (long-distance orders) }
   RW.initiatives.orderExtend = { name: 'Extend an open order', pc: RW.data.orderRules.pc, group: 'Equipment',
-    describe: 'Add tranches to an order that is still being delivered. Deliveries carry on at the same price with no new lead time, and speed up to the pace of an order that size. For long-distance cars, choose the mix of the added tranches.',
+    describe: 'Add tranches to an order that is still being delivered. Deliveries carry on at the same price with no new lead time, and speed up to the pace of an order that size. The added tranches earn the same goodwill as if they had been in the first order. For long-distance cars, choose the mix of the added tranches.',
     apply: function (s, it, R) {
       var O = RW.data.orders[it.kind], rules = RW.data.orderRules, o = E().orderOpenOf(s, it.kind);
       if (!O || !o) return;
@@ -990,6 +991,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var left = E().sum(live, function (x) { return Math.max(0, x.pt.target - x.pt.units); });
       if (rate > 0 && left > 0) live.forEach(function (x) { x.pt.perQuarter = rate * Math.max(0, x.pt.target - x.pt.units) / left; });
       E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare), it.kind === 'acelaOption');
+      bump(s, E().orderGoodwill(E().orderMeters(o), o.tranches || 1, n));
       o.tranches = (o.tranches || 1) + n; o.total += add; if (mix) o.mix = mix;
       R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
     } };

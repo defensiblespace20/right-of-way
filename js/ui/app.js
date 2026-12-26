@@ -476,13 +476,13 @@
     });
     out += '</table></div>';
     var a1 = s.pools.acela1;
-    out += airoPanel(s) + locoPanel(s) + keepOldPanel(s) + retirePanel(s);
+    out += airoPanel(s) + cascPanel(s) + locoPanel(s) + keepOldPanel(s) + retirePanel(s);
     out += '<p>New-train acceptance pace (NextGen Acela, Airo, ALC-42): <select data-pace="1">' + [['careful', 'careful: slower, no early faults'], ['standard', 'standard'], ['rush', 'rush: a third faster, more early faults']].map(function (o) { return '<option value="' + o[0] + '"' + (lv.acceptPace === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></p>';
     out += '<h3>Where equipment can run</h3><div class="card"><table class="text"><tr><th>Equipment</th><th>Runs on</th><th>Cannot run on</th><th>Why</th></tr>' + D.compat.map(function (c) { return '<tr><td>' + esc(c.equipment) + '</td><td class="small" style="white-space:normal">' + esc(c.where) + '</td><td class="small" style="white-space:normal">' + esc(c.not) + '</td><td class="small" style="white-space:normal">' + esc(c.why) + '</td></tr>'; }).join('') + '</table></div>';
     var sgParts = []; Object.keys(s.pools).forEach(function (id) { s.pools[id].parts.forEach(function (pt) { if (pt.stopgap) sgParts.push(s.pools[id].name + ': ' + pt.name + (pt.expires !== null ? ', leaves after ' + E.turnInfo(pt.expires - 1).label : ', permanent')); }); });
     (s.stopgapOrders || []).forEach(function (o) { if (!o.done) sgParts.push(o.cars + ' ' + D.stopgap.kinds[o.kind].name.toLowerCase() + ' arriving ' + E.turnInfo(o.arriveTurn).label); });
     if (sgParts.length) out += '<p class="small">Stopgap cars: ' + esc(sgParts.join('; ')) + '.</p>';
-    out += '<p class="cite">Fleet counts: Wikipedia\'s Amtrak rolling stock list and Amtrak releases (17th NextGen Acela, 79 of 125 ALC-42 in February 2026, 83 Airo sets planned). Availability and condition are estimates.</p>';
+    out += '<p class="cite">Viewliner car types follow the numbers built (50 and 25 sleepers, 25 diners, 70 baggage cars, 10 baggage-dorms), scaled to the fleet; the split is an estimate. Fleet counts: Wikipedia\'s Amtrak rolling stock list and Amtrak releases (17th NextGen Acela, 79 of 125 ALC-42 in February 2026, 83 Airo sets planned). Availability and condition are estimates.</p>';
     var ordersTxt = s.orders.filter(function (o) { return !o.parts || o.parts.some(function (x) { var pt = s.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; return pt && pt.units < pt.target; }); }).map(function (o) { return E.orderHeldLabel(s, o) + (s.turn < o.first ? ' (first deliveries ' + E.turnInfo(o.first).label + ')' : ' (delivering)'); });
     var leTxt = Object.keys(s.lifeExt).filter(function (id) { return s.lifeExt[id].until > s.turn; }).map(function (id) { var x = s.lifeExt[id]; return s.pools[id].name + (s.turn < x.shopUntil ? ' in the shops until ' + E.turnInfo(x.shopUntil).label : ' extended until ' + E.turnInfo(x.until).label); });
     if (ordersTxt.length || leTxt.length) out += '<p class="small">' + (ordersTxt.length ? 'On order: ' + esc(ordersTxt.join('; ')) + '. ' : '') + (leTxt.length ? 'Life extension: ' + esc(leTxt.join('; ')) + '.' : '') + '</p>';
@@ -794,7 +794,7 @@
     parts.push(inc.exec ? '+' + inc.exec + ' from your Executive Vice President for Government Affairs' : 'nothing yet from a government affairs executive (hire one under Leadership below for +' + E.execDef('gov').pcQ + ')');
     parts.push('+' + inc.track.toFixed(1) + ' for your track record (of up to ' + TR.max + ')');
     parts.push('+' + inc.spend.toFixed(1) + ' from public and government affairs spending');
-    var out = '<div class="card"><h3>Political capital</h3><p class="small">You earn about <strong>' + inc.total.toFixed(1) + '</strong> a quarter: ' + parts.join(', ') + '. Unspent capital carries over, up to ' + P.politicalCapitalMax + '.</p>';
+    var out = '<div class="card"><h3>Political capital</h3><p class="small">You earn about <strong>' + inc.total.toFixed(1) + '</strong> a quarter: ' + parts.join(', ') + '. Unspent capital carries over, up to ' + P.politicalCapitalMax + '. When someone turns down a request, you get back ' + (P.refusalRefund === 0.5 ? 'half' : Math.round(100 * P.refusalRefund) + '%') + ' of what it cost.</p>';
     out += '<ul class="small"><li><strong>Track record.</strong> A leader with a record of success carries more weight with Congress, USDOT and the states. Each quarter that board confidence is ' + TR.goodBc + ' or higher adds ' + TR.stepQ + ' a quarter to what you earn, up to +' + TR.max + ' after about ' + Math.round(TR.max / TR.stepQ) + ' quarters. Below ' + TR.badBc + ', it slips back by the same amount.</li>';
     out += '<li><strong>Public and government affairs.</strong> Pay for lobbying, coalition work with mayors, states and business groups, and public campaigns. The money is an operating cost of the National Network, and returns shrink as you spend more. You get the political capital at the end of the quarter. Pick a focus: Congress (appropriators and authorizers), the administration (USDOT), states and localities (states and NEC partners) or the public and the press (riders).</li></ul>';
     var fk = G.focus[lv.govFocus] ? lv.govFocus : 'congress', gm = G.meterMax * (1 - Math.exp(-x / G.meterScale));
@@ -911,7 +911,7 @@
       var segs = []; E.branchAlloc(s, lv, b).forEach(function (a) { var o = b.opts[a.opt]; if (E.oOn(o)) segs.push(E.fmtRt(a.n) + ' × ' + (o.path ? o.path.map(function (n) { return C.nodeNames[n]; }).join('–') : C.nodeNames[o.span[0]] + '–' + C.nodeNames[o.span[1]])); });
       var rn = E.restTrains(s, lv, b); if (rn > 0) segs.push(E.fmtRt(rn) + ' other × ' + b.rest.path.map(function (n) { return C.nodeNames[n]; }).join('–'));
       var f = fc[b.route];
-      out += '<tr><td style="text-align:left">' + esc(b.label || r.name) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left;white-space:normal;min-width:16em">' + (segs.length ? esc(segs.join(', ')) : 'no ' + esc(C.label) + ' slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
+      out += '<tr><td style="text-align:left">' + (D.routeInfo[r.id] ? '<span class="tipname" data-tipr="' + r.id + '">' + esc(b.label || r.name) + '</span>' : esc(b.label || r.name)) + ' <span class="small muted">' + (b.kind === 'state' ? 'state' : 'long-distance') + '</span></td><td style="text-align:left">' + ctl + '</td><td class="small" style="text-align:left;white-space:normal;min-width:16em">' + (segs.length ? esc(segs.join(', ')) : 'no ' + esc(C.label) + ' slots') + '</td><td>' + (f ? riders(f.riders) + dR(b.route) : '') + '</td></tr>';
     });
     out += '</table><p class="small muted">' + C.branchNote + '</p><p class="cite">Segment ceilings, limits, patterns and city-pair shares are game estimates built from Amtrak timetables and station ridership.</p></div>';
     return out;
@@ -963,7 +963,19 @@
     if (pj.kind === 'new') { var r = pj.route; return r.miles + ' miles, ' + E.fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day, about ' + Math.round(r.riders25 / 1000) + 'k riders a year when mature' + (r.line === 'LD' ? ' (long-distance)' : ''); }
     var t = routeById(pj.target) || { name: pj.target };  // an older save may not have the target route
     if (pj.kind === 'extend') return 'Extends the ' + t.name + ' by ' + pj.addMiles + ' miles; about ' + pct(pj.riderGain) + ' more riders when mature';
+    if (pj.kind === 'improve') return 'Adds a second track on ' + pj.addMiles + ' miles: room for ' + pj.addSlots + ' more ' + t.name + ' round trips a day, on-time performance up about ' + pj.addOtp + ' points, about ' + pct(pj.riderGain) + ' more riders when mature';
     return 'The ' + t.name + ' goes from three days a week to daily';
+  }
+  // riders a year a project adds when mature, for sorting and the cost per rider (null when the game has no single figure)
+  function nrRiders(pj) {
+    if (pj.kind === 'new') return pj.route.riders25;
+    var t = routeById(pj.target);
+    return pj.riderGain && t && t.B0 ? pj.riderGain * t.B0 : null;
+  }
+  function nrCostPer(pj) { var r = nrRiders(pj); return r > 0 && pj.capital > 0 ? pj.capital * 1e6 / r : null; }
+  function nrCost(pj) {
+    var c = nrCostPer(pj);
+    return pj.capital > 0 ? 'Construction ' + M(pj.capital) + (c ? ', about $' + (c >= 1000 ? Math.round(c / 100) * 100 : Math.round(c / 10) * 10).toLocaleString() + ' for each yearly rider' : '') : 'Construction already paid for';
   }
   function nrSources(pj) {
     return pj.src.filter(function (k) { return D.sources[k] && D.sources[k].url; }).map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ');
@@ -971,7 +983,7 @@
   function nrGate(done, label, extra) { return '<span class="nrgate ' + (done ? 'ok' : '') + '">' + (done ? '✓ ' : '○ ') + label + (extra ? ' <em>' + esc(extra) + '</em>' : '') + '</span>'; }
   function nrCard(s, pj, slots, pcLeft) {
     var st = s.projects[pj.id], X = D.newRouteRules, h = E.projectHost(s, pj), out = '<div class="card nrcard"><h3>' + esc(pj.name) + '</h3>';
-    out += '<p class="small muted">' + esc(pj.connects) + '. Sponsor: ' + esc(pj.sponsor) + '. ' + esc(nrFacts(s, pj)) + '.</p>';
+    out += '<p class="small muted">' + esc(pj.connects) + '. Sponsor: ' + esc(pj.sponsor) + '. ' + esc(nrFacts(s, pj)) + '. ' + esc(nrCost(pj)) + '.</p>';
     var building = st.buildEnd !== null && !st.open;
     out += '<div class="nrgates">' + nrGate(st.gates.plan, 'Service plan', st.planUntil !== null ? 'Amtrak-paid, done ' + E.turnInfo(st.planUntil).label : '') +
       nrGate(st.gates.host, 'Host deal (' + h.name + ')', st.pending.host ? 'answer ' + E.turnInfo(st.pending.host.resolveTurn).label : '') +
@@ -1023,6 +1035,13 @@
       odds: function (s, X) { return 'Odds rise with appropriators, authorizers and USDOT. A success pleases authorizers and riders\' groups; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.approps) + ' with appropriators, and you must wait ' + X.retryQ + ' quarters to try again.'; },
       src: ['ld-study', 'ld-study-costs', 'ld-study-rank'] }
   };
+  var NR_SORTS = [['', 'Suggested order'], ['cost', 'Lowest construction cost'], ['riders', 'Most riders'], ['per', 'Lowest cost for each yearly rider']];
+  function nrSorted(list) {
+    var by = nrSel.sort, f = { cost: function (pj) { return pj.capital || 0; }, riders: function (pj) { var r = nrRiders(pj); return r === null ? Infinity : -r; }, per: function (pj) { var c = nrCostPer(pj); return c === null ? (pj.capital > 0 ? Infinity : 0) : c; } }[by];
+    return f ? list.map(function (pj, i) { return { pj: pj, i: i, v: f(pj) }; }).sort(function (a, b) { return a.v === b.v ? a.i - b.i : a.v < b.v ? -1 : 1; }).map(function (x) { return x.pj; }) : list;
+  }
+  // whether the player can take a step on this project now
+  function nrReady(s, pj) { return ['plan', 'host', 'fund'].some(function (k) { return !E.projectBlocked(s, pj, k); }); }
   function nrRound(s, key, list, slots, pcLeft) {
     var K = NR_ROUNDS[key], X = D.newRouteRules[key], x = RW.initiatives[K.init], b = E.roundBlocked(s, key), q = nrQueued(K.init);
     var out = '<h3>' + K.head + '</h3><div class="card"><p>' + K.intro + '</p>';
@@ -1031,7 +1050,7 @@
     else out += '<p><button data-nrq="' + K.init + '"' + (slots < 1 || pcLeft < X.pc ? ' disabled' : '') + '>' + esc(x.name) + ' (' + pct(E.roundChance(s, key)) + ' chance, answer in ' + X.lagQ + ' quarters, ' + X.pc + ' PC)</button></p>' +
       '<p class="small muted">' + K.odds(s, X) + '</p>';
     var L = ' style="text-align:left"';
-    out += '<table><tr><th' + L + '>Route</th><th' + L + '>Sponsor</th><th' + L + '>Service</th></tr>' + list.map(function (pj) { return '<tr><td' + L + '>' + esc(pj.name) + '</td><td' + L + '>' + esc(pj.sponsor) + '</td><td class="small"' + L + '>' + esc(nrFacts(s, pj)) + '</td></tr>'; }).join('') + '</table>';
+    out += '<table class="phonecards"><tr class="heads"><th' + L + '>Route</th><th' + L + '>Sponsor</th><th' + L + '>Service</th><th' + L + '>Cost</th></tr>' + nrSorted(list).map(function (pj) { return '<tr><td class="name wide"' + L + '>' + esc(pj.name) + '</td><td data-l="Sponsor"' + L + '>' + esc(pj.sponsor) + '</td><td class="small" data-l="Service"' + L + '>' + esc(nrFacts(s, pj)) + '</td><td class="small" data-l="Cost"' + L + '>' + esc(nrCost(pj)) + '</td></tr>'; }).join('') + '</table>';
     out += '<p class="cite">Sources: ' + K.src.map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ') + '. Riders, costs and hosts are game estimates.</p>';
     return out + '</div>';
   }
@@ -1039,7 +1058,7 @@
     var s = state; E.ensureProjects(s);
     var slots = E.initSlots(state) - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return E.initPc(s, i); });
-    var out = '<h2>New routes</h2><p class="muted">Every project here comes from Amtrak Connects US (2021), the FRA Corridor ID program that grew out of it, or FRA\'s 2025 long-distance study, and starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    var out = '<h2>New routes</h2><p class="muted">Nearly every project here comes from Amtrak Connects US (2021), the FRA Corridor ID program that grew out of it, or FRA\'s 2025 long-distance study; each card names its own source. Each one starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
     var mine = lv.initiatives.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return /^nr|^cidRound2$|^ldNetwork$/.test(x.it.type); });
     if (mine.length) out += '<h3>Queued this quarter</h3><div class="card"><table>' + mine.map(function (x) { return '<tr><td>' + esc(initLabel(x.it)) + '</td><td><button data-unqueue="' + x.i + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
     out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + (s.corridor.round2 && s.corridor.round2.open ? ' A second round, for Connects US routes passed over in 2023, opened in ' + E.turnInfo(s.corridor.round2.openedTurn).label + '.' : '') + (s.corridor.ldNet && s.corridor.ldNet.open ? ' Congress funded the FRA long-distance study network in ' + E.turnInfo(s.corridor.ldNet.openedTurn).label + '.' : '') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
@@ -1048,8 +1067,22 @@
       ['In development', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd === null && !st.dormant; })],
       ['Under construction', defs.filter(function (pj) { var st = s.projects[pj.id]; return !st.open && st.buildEnd !== null; }).sort(function (a, b) { return s.projects[a.id].buildEnd - s.projects[b.id].buildEnd; })]
     ];
+    var flat = nrSel.group === 'all';
+    out += '<p class="small nrsort">Sort by <select id="nr-sort" aria-label="Sort new routes by">' + NR_SORTS.map(function (x) { return '<option value="' + x[0] + '"' + ((nrSel.sort || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select> Show <select id="nr-group" aria-label="Group new routes"><option value=""' + (flat ? '' : ' selected') + '>by region</option><option value="all"' + (flat ? ' selected' : '') + '>all regions together</option></select></p>';
     groups.forEach(function (g) {
       if (!g[1].length) return;
+      if (g[0] === 'In development') {
+        g[1] = nrSorted(g[1]);
+        if (!flat) {
+          out += '<h3>' + g[0] + ' (' + g[1].length + ')</h3>';
+          D.newRouteRegions.forEach(function (rg) {
+            var list = g[1].filter(function (pj) { return pj.region === rg[0]; }), key = 'nr-' + rg[0]; if (!list.length) return;
+            var rdy = list.filter(function (pj) { return nrReady(s, pj); }).length, q = lv.initiatives.filter(function (i) { return i.project && list.some(function (pj) { return pj.id === i.project; }); }).length;
+            out += '<details class="segbox" data-keep="' + key + '"' + (keepOpen[key] ? ' open' : '') + '><summary><strong>' + esc(rg[1]) + '</strong><span class="small muted">' + list.length + ' project' + (list.length === 1 ? '' : 's') + ' &middot; ' + rdy + ' with a step you can take now' + (q ? ' &middot; ' + q + ' queued' : '') + '</span></summary><div class="grid">' + list.map(function (pj) { return nrCard(s, pj, slots, pcLeft); }).join('') + '</div></details>';
+          });
+          return;
+        }
+      }
       out += '<h3>' + g[0] + ' (' + g[1].length + ')</h3><div class="grid">' + g[1].map(function (pj) { return nrCard(s, pj, slots, pcLeft); }).join('') + '</div>';
     });
     ['round2', 'ldNet'].forEach(function (key) {
@@ -1170,7 +1203,7 @@
       extra += '<select id="cap-add" data-capsel="add">' + adds.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === add ? ' selected' : '') + '>' + a[1] + '</option>'; }).join('') + '</select> ';
       var offer = capSel.offer || 0;
       extra += '<select id="cap-offer" data-capsel="offer">' + D.capacity.offers.map(function (o, i) { return '<option value="' + i + '"' + (i === offer ? ' selected' : '') + '>' + esc(o.name) + (o.bonus ? ' (odds +' + Math.round(100 * o.bonus) + ' points with each owner)' : '') + '</option>'; }).join('') + '</select> ';
-      if (r) { var dl = E.capacityDeal(s, r, add, offer); extra += (dl.built ? '<p class="small good">Amtrak has already paid for finished work on this line, so its owners are more willing (+' + Math.round(100 * D.capacity.builtBonus) + ' points with each).</p>' : '') + '<p class="small">With ' + esc(dl.who.join(', ')) + ': about ' + pct(dl.chance) + ' chance, answer in ' + dl.lag + ' quarter' + (dl.lag > 1 ? 's' : '') + ', ' + M(dl.amtrakCost) + ' to Amtrak if signed' + (dl.stateShare ? ' (state pays ' + pct(dl.stateShare) + ')' : '') + '. Studies cost ' + M(D.capacity.studyCost) + ' either way; a refusal sours the owner and you must wait ' + D.capacity.retryWaitQ + ' quarters.</p>' + (dl.parts.length ? '<p class="small muted">Each owner must agree: ' + dl.parts.map(function (q) { var rp = Math.round(100 * q.relPts); return esc(q.who) + ' ' + pct(q.chance) + ' (relationship ' + Math.round(q.rel) + ', ' + (rp >= 0 ? '+' : '') + rp + ' points)'; }).join('; ') + '.' + (add > 1 ? ' Asking for more than one round trip at once lowers the odds.' : '') + '</p>' : ''); }
+      if (r) { var dl = E.capacityDeal(s, r, add, offer); extra += (dl.built ? '<p class="small good">Amtrak has paid for ' + dl.built + ' finished project' + (dl.built === 1 ? '' : 's') + ' on this line, so its owners are more willing (+' + Math.round(100 * E.builtLift(dl.built)) + ' points with each' + (E.builtLift(dl.built) >= D.capacity.builtCap ? ', the most it can be' : '; another would make it +' + Math.round(100 * E.builtLift(dl.built + 1))) + ').</p>' : '') + '<p class="small">With ' + esc(dl.who.join(', ')) + ': about ' + pct(dl.chance) + ' chance, answer in ' + dl.lag + ' quarter' + (dl.lag > 1 ? 's' : '') + ', ' + M(dl.amtrakCost) + ' to Amtrak if signed' + (dl.stateShare ? ' (state pays ' + pct(dl.stateShare) + ')' : '') + '. Studies cost ' + M(D.capacity.studyCost) + ' either way; a refusal sours the owner and you must wait ' + D.capacity.retryWaitQ + ' quarters.</p>' + (dl.parts.length ? '<p class="small muted">Each owner must agree: ' + dl.parts.map(function (q) { var rp = Math.round(100 * q.relPts); return esc(q.who) + ' ' + pct(q.chance) + ' (relationship ' + Math.round(q.rel) + ', ' + (rp >= 0 ? '+' : '') + rp + ' points)'; }).join('; ') + '.' + (add > 1 ? ' Asking for more than one round trip at once lowers the odds.' : '') + '</p>' : ''); }
       if (atLimit.length) extra += '<p class="small warn">At the physical limit, so no deal can add trains: ' + esc(atLimit.map(function (g) { return g.name + ' (' + E.fmtRt(E.necLimit(s, g.id)) + ')'; }).join(', ')) + '. A corridor capacity project raises the limit.</p>';
       if (!cand.length) blocked = 'No route is open for talks right now.';
       capSel.route = sel; capSel.add = add;
@@ -1217,7 +1250,7 @@
         extra += '<select id="order-n" data-ordsel="n">' + Array.apply(null, Array(O0.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === nT ? ' selected' : '') + '>' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(ok0, n, mx).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(ok0, n, mx)) + '</option>'; }).join('') + '</select>';
         var olines = E.orderLines(ok0, mx), per = E.sum(olines, function (m) { return m.perQ; }), rate = per * E.orderRate(nT), totalU = E.sum(olines, function (m) { return m.units; }) * nT;
         var after = Math.max(O0.firstQ, E.orderLeftQ(s, ok0)), ln = E.lineForKind(ok0), lx = ln && s.lineExpand[ln];
-        extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT, mx) * D.orderRules.depositShare) + '. First deliveries in ' + after + ' quarters' + (after > O0.firstQ ? ' (a follow-on: it starts when the current order ends)' : '') + ', then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(after + totalU / rate) + ' quarters from now' + (lx ? ', sooner with the expanded line' : '') + '.</p>';
+        extra += '<p class="small">' + esc(O0.describe) + ' Deposit now: ' + M(E.orderTotal(ok0, nT, mx) * D.orderRules.depositShare) + '. First deliveries in ' + after + ' quarters' + (after > O0.firstQ ? ' (a follow-on: it starts when the current order ends)' : '') + ', then about ' + Math.round(rate * 10) / 10 + ' a quarter' + (nT > 1 ? ' (faster, because the order is bigger)' : '') + ', so the last arrives about ' + Math.ceil(after + totalU / rate) + ' quarters from now' + (lx ? ', sooner with the expanded line' : '') + '.' + goodwillTxt(E.orderGoodwill(D.orderRules.meters, 0, nT)) + '</p>';
       }
       if (O0) extra += financeSel('order', E.orderTotal(ok0, nT, mx));
       ordSel.kind = ok0; ordSel.n = nT;
@@ -1300,7 +1333,7 @@
           }).join(' ') + ' <span class="' + (oxOk ? 'muted' : 'bad') + '">' + mt2 + ' of ' + XX.total + ' cars' + (oxOk ? '' : ': the mix must add up to ' + XX.total) + '</span></div>';
         }
         extra += '<select id="ox-n" data-ordsel="xn">' + Array.apply(null, Array(OX.maxTranches || 1)).map(function (_, i) { var n = i + 1; return '<option value="' + n + '"' + (n === oxN ? ' selected' : '') + '>+' + n + ' tranche' + (n > 1 ? 's' : '') + ': ' + esc(E.orderLabel(oxK, n, oxMx).split(': ')[1].replace(/ \(.*\)$/, '')) + ', ' + M(E.orderTotal(oxK, n, oxMx)) + '</option>'; }).join('') + '</select>';
-        extra += '<p class="small">The added units arrive right after the ones already on order. A bigger order delivers faster, at the pace of a new order that size' + (OX.mix ? ', with every car type finishing together' : '') + '. Deposit ' + pct(D.orderRules.depositShare) + ' now (less on a leased order).</p>';
+        extra += '<p class="small">The added units arrive right after the ones already on order. A bigger order delivers faster, at the pace of a new order that size' + (OX.mix ? ', with every car type finishing together' : '') + '. Deposit ' + pct(D.orderRules.depositShare) + ' now (less on a leased order).' + (goodwillTxt(E.orderGoodwill(E.orderMeters(E.orderOpenOf(s, oxK)), E.orderOpenOf(s, oxK).tranches || 1, oxN)) || ' This order has already earned all the goodwill it can.') + '</p>';
         ordSel.xkind = oxK; ordSel.xn = oxN;
       }
     }
@@ -1437,6 +1470,10 @@
   var ttSort = { key: null, dir: 1 }, keepOpen = {};
   var capSel = {}, sgSel = {}, ordSel = {}, scSel = {}, finSel = {};
   // pay for an order in cash or with an operating lease
+  function goodwillTxt(m) {
+    var W = { usdot: 'USDOT', board: 'board', states: 'states' }, ks = Object.keys(m);
+    return ks.length ? ' Goodwill: ' + ks.map(function (k) { return W[k] + ' +' + m[k]; }).join(', ') + '.' : '';
+  }
   function financeSel(k, total) {
     var L = D.finance.lease, v = finSel['pay-' + k] || 'cash';
     return '<p class="small"><select id="pay-' + k + '" data-finsel="pay-' + k + '"><option value="cash"' + (v === 'cash' ? ' selected' : '') + '>Pay cash: ' + M(total * D.orderRules.depositShare) + ' deposit, the rest on delivery</option><option value="lease"' + (v === 'lease' ? ' selected' : '') + '>Operating lease: ' + M(total * L.upfront) + ' up front, then about ' + M(total * L.rateQ) + ' a quarter once all units arrive</option></select>' + (v === 'lease' ? ' Lease payments count as operating costs and continue for the rest of the game.' : '') + '</p>';
@@ -1458,6 +1495,18 @@
     } else if (id === 'dieselLoco') {
       var LP = E.locoPlan(s, lv);
       ['alc42', 'p42'].forEach(function (k) { grp(k === 'alc42' ? 'Chargers (ALC-42 and other new diesels)' : 'P42 Genesis', pl.parts.filter(function (pt) { return (pt.id === 'p42' ? 'p42' : 'alc42') === k; }), LP && LP.want[k] > 0 ? { v: LP.types[k].units / LP.want[k], txt: 'of the routes that ask for them' } : null); });
+    } else if (id === 'vlSleeper' || id === 'vlSupport') {
+      // the base fleet is one line in the game: split it by the numbers built (the oldest cars leave first)
+      var base = pl.parts.filter(function (pt) { return pt.id === id; })[0], part = function (n, dAge) { var x = E.clone(base); x.units = n; x.target = 0; x.age = Math.max(0, base.age + dAge); return x; };
+      if (id === 'vlSleeper') {
+        var v2 = Math.min(25, base.units);
+        grp('Viewliner I sleepers', [part(base.units - v2, 11)]); grp('Viewliner II sleepers', [part(v2, -15)]);
+        grp('Sleepers ordered since', pl.parts.filter(function (pt) { return pt !== base; }));
+      } else {
+        var bg = Math.round(base.units * 70 / 105), dm = Math.round(base.units * 10 / 105), kind = function (pt) { return pt === base ? '' : /Diner/.test(pt.id) ? 'd' : /Bag/.test(pt.id) ? 'b' : 'm'; }, of = function (k) { return pl.parts.filter(function (pt) { return kind(pt) === k; }); };
+        grp('Diners', [part(base.units - bg - dm, 0)].concat(of('d'))); grp('Baggage cars', [part(bg, 0)].concat(of('b'))); grp('Baggage-dorms', [part(dm, 0)]);
+        grp('Mixed orders of diners and baggage cars', of('m'));
+      }
     } else return '';
     if (groups.length < 2) return '';
     return groups.map(function (g) {
@@ -1490,6 +1539,13 @@
       out += '<tr><td style="text-align:left">' + esc(id === 'ner' ? 'Northeast Regional core' : r.name) + '</td><td class="small" style="text-align:left;white-space:normal">' + esc(X.classes[b.cls.cls]) + '</td><td style="text-align:left">' + sel + '</td><td>' + (b.fit === 'no' ? '—' : pct(b.share)) + '</td><td class="small" style="text-align:left;white-space:normal">' + fx + '</td></tr>';
     });
     return out + '</table><p class="cite">Types, routes and dates from Amtrak\'s plans as reported (' + (D.sources['airo-types'] ? '<a href="' + esc(D.sources['airo-types'].url) + '" target="_blank" rel="noopener">Amtrak Airo</a>' : 'Amtrak Airo') + '). Engine-change minutes and prices other than the dual-mode sets\' are game estimates.</p></div>';
+  }
+  // diesel Airo sets lent to the Cascades, which otherwise has only Washington's own order
+  function cascPanel(s) {
+    var c = E.cascSets(s), r = routeById('cascades'); if (!r || !r.active) return '';
+    var max = c.on + c.free, v = E.clamp(lv.cascSets === undefined || lv.cascSets === null ? c.on : +lv.cascSets || 0, 0, max), pc = E.poolCheck(s, lv).airo;
+    return '<h3>Airo sets on the Cascades</h3><div class="card"><p>Diesel-only Airo sets assigned to the Cascades: <input type="number" id="casc-sets" min="0" max="' + max + '" step="1" value="' + v + '"' + (max ? '' : ' disabled') + ' aria-label="Diesel Airo sets assigned to the Cascades"> of ' + max + ' delivered' + (v !== c.on ? ' <span class="small muted">(' + c.on + ' there now; the move happens when the quarter ends)</span>' : '') + '</p>' +
+      '<p class="small">' + (pc ? 'The Cascades has ' + (Math.round(pc.inService * 10) / 10) + ' sets ready for service and its timetable needs ' + (Math.round(pc.needed * 10) / 10) + '. ' : '') + 'It starts with the sets Washington ordered. To run more trains, order diesel-only Airo sets on the Equipment management tab, then assign them here. Sets on the Cascades no longer cover Eastern routes; lower the number to bring them back.</p></div>';
   }
   // which diesels each route asks for: Chargers, P42s or whatever is free
   function locoPanel(s) {
@@ -1557,7 +1613,7 @@
     // queued talks
     var bq = lv.initiatives.map(function (it, i) { return [it, i]; }).filter(function (x) { return /^bus_/.test(x[0].type); });
     if (bq.length) out += '<div class="card"><h3>Bus talks queued this quarter</h3><table>' + bq.map(function (x) { return '<tr><td>' + esc(initLabel(x[0])) + '</td><td><button data-unqueue="' + x[1] + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
-    out += '<p class="small">Each talk takes an initiative slot and political capital; answers come when the quarter ends. ' + slots + ' slot' + (slots === 1 ? '' : 's') + ' and ' + Math.floor(pcLeft) + ' political capital left.</p>';
+    out += '<p class="small">Each talk takes an initiative slot and ' + D.buses.talks.newRoute.pc + ' political capital, half of it returned if the answer is no; answers come when the quarter ends. ' + slots + ' slot' + (slots === 1 ? '' : 's') + ' and ' + Math.floor(pcLeft) + ' political capital left.</p>';
     var moved = bq.length || bs.order.some(function (id) { return lv.bus[id] !== undefined && +lv.bus[id] !== bs.routes[id].rt; });
     out += '<p class="small">Show routes by <select id="bus-by" aria-label="Show routes by"><option value="train"' + (busBy === 'train' ? ' selected' : '') + '>the train they meet</option><option value="state"' + (busBy === 'state' ? ' selected' : '') + '>the state that pays</option></select> <button class="ghost small" id="bus-undo"' + (moved ? '' : ' disabled') + ' title="Put every bus back to last quarter\'s round trips and remove the bus talks you have queued">Undo this quarter\'s bus changes</button></p>';
     out += '<div class="card"><h3>What the limits mean</h3><ul class="small"><li><strong>At most:</strong> twice the route\'s original round trips, or four more if that is higher, and never more than 30. It is this game\'s stand-in for how many buses and drivers a carrier could add.</li><li><strong>At least</strong> (state routes): what the state has agreed to buy. To go lower, ask the state under Talks.</li><li><strong>The state\'s budget:</strong> you can add trips without asking until the state\'s routes together reach it. After that, ask for a bigger budget.</li></ul></div>';
@@ -1566,23 +1622,35 @@
       return busQueued('budget', k) ? 'Queued' : why ? '<span class="small muted">' + esc(why) + '</span>' : '<button class="small" data-busbudget="' + k + '"' + (canQ(D.buses.talks.budget.pc) ? '' : ' disabled') + '>Ask for 15% more (' + pct(RW.buses.chance(s, 'budget', { state: k })) + ' chance, ' + D.buses.talks.budget.pc + ' PC)</button>';
     }
     var OWN = '<p class="small">These buses meet long-distance trains, or lie outside any state\'s program, so no state pays for them. On a <strong>ticketing deal</strong>, a bus company runs its own scheduled bus and Amtrak only sells seats on it, so it costs Amtrak nothing and the company keeps the bus fare. The company also sets the schedule, so you cannot change its round trips. On a <strong>contracted</strong> route Amtrak hires the bus and pays what its fares do not cover.</p>';
+    // routes that have ended stay in the box of the train (or state) they served, with a way to bring them back
+    function endedBuses(ended) {
+      if (!ended.length) return '';
+      var out = '<h4>Ended routes</h4><table class="text phonecards"><tr class="heads"><th>Bus route</th><th>Paid by</th><th>Round trips a day</th><th>Riders a quarter</th><th>Net to the state</th><th>Covers its cost?</th><th></th></tr>';
+      ended.forEach(function (b) {
+        var q = RW.buses.restored(s, b.id), why = RW.buses.canTalk(s, 'restore', { route: b.id }), pc = X.talks.restore.pc;
+        out += '<tr><td class="name wide">' + esc(b.name) + '</td><td data-l="Paid by">' + esc(RW.buses.stateName(b.funder)) + '</td><td data-l="Round trips a day">' + q.rt + '</td><td data-l="Riders a quarter">' + bN(q.riders) + '</td><td data-l="Net to the state">' + bK(q.net) + '</td><td data-l="Covers its cost?">' + (q.cover === null ? 'no cost' : '<span class="' + (q.cover >= 1 ? 'good' : 'bad') + '">' + pct(q.cover) + '</span>') + '</td><td class="wide">' +
+          (busQueued('restore', b.id) ? 'Queued' : why ? '<span class="small muted">' + esc(why) + '</span>' : '<button class="small" data-busback="' + b.id + '"' + (canQ(pc) ? '' : ' disabled') + '>Ask to bring it back (' + pct(RW.buses.chance(s, 'restore', { route: b.id })) + ' chance, ' + pc + ' PC)</button>') + '</td></tr>';
+      });
+      out += '</table><p class="small muted">A route comes back at its original round trips. Figures are what it would do once its riders have returned, which takes about a year. If the state agrees, it also covers any cost beyond its budget, and Amtrak spends a quarter hiring a carrier.</p>';
+      return out;
+    }
     // 2. routes, by funder, then by the train they feed; or one box for each state
     var CON = { contracted: 'Contracted', interline: 'Interline', transit: 'Transit partner', ticketing: 'Ticketing deal' };
     var CONT = { contracted: 'A carrier hired by Amtrak, paid by the bus-mile', interline: 'A private carrier runs it for the fares; the funder pays only a small top-up', transit: 'A local transit agency carries Amtrak riders and shares the cost', ticketing: 'The carrier\'s own bus; Amtrak sells through tickets at no cost' };
     var byState = busBy === 'state', groups = byState ? [['', function () { return true; }]] : [['California', function (b) { return b.funder === 'CA'; }], ['Other states', function (b) { return b.funder !== 'CA' && b.funder !== 'amtrak'; }], ['Amtrak\'s own connections', function (b) { return b.funder === 'amtrak'; }]];
     groups.forEach(function (grp) {
-      var list = bs.order.map(function (id) { return bs.routes[id]; }).filter(function (b) { return grp[1](b) && b.status !== 'ended'; });
+      var list = bs.order.map(function (id) { return bs.routes[id]; }).filter(function (b) { return grp[1](b); });
       if (!list.length) return;
       if (grp[0]) out += '<h3>' + grp[0] + '</h3>' + (/^Amtrak/.test(grp[0]) ? OWN : '');
       var boxes = [], boxOf = function (b) { return byState ? b.funder : b.feeds; }; list.forEach(function (b) { if (boxes.indexOf(boxOf(b)) < 0) boxes.push(boxOf(b)); });
       if (byState) boxes.sort(function (a, b) { return (a === 'amtrak') - (b === 'amtrak') || RW.buses.stateName(a).localeCompare(RW.buses.stateName(b)); });
       boxes.forEach(function (tid) {
-        var tr = byState ? { name: tid === 'amtrak' ? 'Amtrak\'s own connections' : RW.buses.stateName(tid) } : routeById(tid), sub = list.filter(function (b) { return boxOf(b) === tid; }), key = 'bus-' + (byState ? 'state' : grp[0].charAt(0)) + '-' + tid;
+        var tr = byState ? { name: tid === 'amtrak' ? 'Amtrak\'s own connections' : RW.buses.stateName(tid) } : routeById(tid), all = list.filter(function (b) { return boxOf(b) === tid; }), sub = all.filter(function (b) { return b.status !== 'ended'; }), gone = all.filter(function (b) { return b.status === 'ended'; }), key = 'bus-' + (byState ? 'state' : grp[0].charAt(0)) + '-' + tid;
         var bud = byState && tid !== 'amtrak' ? c.states[tid] : null;
         var tot = { riders: 0, cost: 0, net: 0, dT: 0 }; sub.forEach(function (b) { var q = c.routes[b.id]; tot.riders += q.riders; tot.cost += q.cost; tot.net += q.net; tot.dT += q.dTrain; });
-        out += '<details class="segbox" data-keep="' + key + '"' + (keepOpen[key] ? ' open' : '') + '><summary><strong>' + esc(tr ? tr.name : tid) + '</strong><span class="small muted">' + sub.length + ' bus route' + (sub.length === 1 ? '' : 's') + ' &middot; ' + bN(tot.riders) + ' riders &middot; cost ' + bK(tot.cost) + (bud ? ' &middot; <span class="' + (bud.over > 0.0005 ? 'bad' : '') + '">state pays ' + bK(bud.net) + ' of its ' + bK(bud.budgetQ) + ' quarterly budget</span>' : ' &middot; net to ' + (tid === 'amtrak' ? 'Amtrak ' : 'funders ') + bK(tot.net)) + (Math.abs(tot.dT) >= 1 ? ' &middot; <span class="' + (tot.dT < 0 ? 'bad' : 'good') + '">train riders ' + (tot.dT > 0 ? '+' : '−') + bN(Math.abs(tot.dT)) + '</span>' : '') + '</span></summary>';
+        out += '<details class="segbox" data-keep="' + key + '"' + (keepOpen[key] ? ' open' : '') + '><summary><strong>' + esc(tr ? tr.name : tid) + '</strong><span class="small muted">' + sub.length + ' bus route' + (sub.length === 1 ? '' : 's') + (gone.length ? ', ' + gone.length + ' ended' : '') + ' &middot; ' + bN(tot.riders) + ' riders &middot; cost ' + bK(tot.cost) + (bud ? ' &middot; <span class="' + (bud.over > 0.0005 ? 'bad' : '') + '">state pays ' + bK(bud.net) + ' of its ' + bK(bud.budgetQ) + ' quarterly budget</span>' : ' &middot; net to ' + (tid === 'amtrak' ? 'Amtrak ' : 'funders ') + bK(tot.net)) + (Math.abs(tot.dT) >= 1 ? ' &middot; <span class="' + (tot.dT < 0 ? 'bad' : 'good') + '">train riders ' + (tot.dT > 0 ? '+' : '−') + bN(Math.abs(tot.dT)) + '</span>' : '') + '</span></summary>';
         if (byState) out += tid === 'amtrak' ? OWN : '<p class="small">' + budgetAsk(tid) + '</p>';
-        out += '<table class="text bustable phonecards" style="table-layout:fixed;width:100%"><colgroup><col style="width:19%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:22%"></colgroup><tr class="heads"><th>Bus route</th><th>' + (byState ? 'Meets' : 'Paid by') + '</th><th>Contract</th><th>Round trips a day</th><th>Riders</th><th>Cost</th><th>Bus fares</th><th>Net to funder</th><th title="Bus and train fares of its riders, against its cost">Covers its cost?</th><th>Bus-only tickets</th><th title="Talks with the state (or a carrier) about this route; each takes an initiative slot and political capital">Talks (chance, cost)</th></tr>';
+        if (sub.length) out += '<table class="text bustable phonecards" style="table-layout:fixed;width:100%"><colgroup><col style="width:19%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:22%"></colgroup><tr class="heads"><th>Bus route</th><th>' + (byState ? 'Meets' : 'Paid by') + '</th><th>Contract</th><th>Round trips a day</th><th>Riders</th><th>Cost</th><th>Bus fares</th><th>Net to funder</th><th title="Bus and train fares of its riders, against its cost">Covers its cost?</th><th>Bus-only tickets</th><th title="Talks with the state (or a carrier) about this route; each takes an initiative slot and political capital">Talks (chance, cost)</th></tr>';
         sub.forEach(function (b) {
           var q = c.routes[b.id], floor = bs.floor[b.id], st = b.status, run = q.running;
           var rtCell = st === 'open' && b.contract === 'ticketing' ? b.rt + '<div class="small muted">set by the bus company</div>' : st === 'open' ? '<input type="number" step="1" min="0" max="' + X.maxRt(b.rt0) + '" data-busrt="' + b.id + '" value="' + lv.bus[b.id] + '"><div class="small muted">' + (b.funder === 'amtrak' ? '' : 'at least ' + (floor !== undefined ? floor : b.rt0) + ', ') + 'at most ' + X.maxRt(b.rt0) + '</div>' : st === 'procure' ? '<span class="small">Hiring a carrier; starts next quarter</span>' : st === 'nobid' ? '<span class="small bad">No carrier bid.</span> ' + (busQueued('retry', b.id) ? '<span class="small">Asking again</span>' : '<button class="small" data-busretry="' + b.id + '"' + (slots >= 1 ? '' : ' disabled') + '>Ask carriers again</button>') : '';
@@ -1595,19 +1663,10 @@
           else if (opts.length) talkCell = '<select style="width:100%" data-bustalk="' + b.id + '">' + opts.map(function (o, i) { return '<option value="' + i + '"' + (busSel['t' + b.id] === i ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select> <button class="small" data-busq="' + b.id + '"' + (canQ(D.buses.talks[(opts[busSel['t' + b.id] || 0] || opts[0]).type].pc) ? '' : ' disabled') + '>Ask</button>';
           out += '<tr><td class="name wide" title="' + esc((D.buses.routes.concat(D.buses.candidates).filter(function (d) { return d.id === b.id; })[0] || {}).note || '') + '">' + esc(b.name) + '<div class="small muted">meets the train at ' + esc(b.at) + (b.isNew ? ' &middot; new route' : '') + '</div></td><td data-l="' + (byState ? 'Meets' : 'Paid by') + '">' + esc(byState ? (routeById(b.feeds) || { name: b.feeds }).name : b.contract === 'ticketing' ? 'Its bus company' : RW.buses.stateName(b.funder)) + '</td><td data-l="Contract" title="' + esc(CONT[b.contract]) + '">' + CON[b.contract] + (b.guarantee ? '<div class="small muted">with a revenue promise</div>' : '') + '</td><td data-l="Round trips a day">' + rtCell + '</td><td data-l="Riders">' + (run ? bN(q.riders) : '—') + '</td><td data-l="Cost">' + (run ? bK(q.cost) : '—') + '</td><td data-l="Bus fares">' + (run ? bK(q.fares) + (b.contract === 'interline' || b.contract === 'ticketing' ? '<div class="small muted">kept by the carrier</div>' : '') : '—') + '</td><td data-l="Net to funder">' + (run ? bK(q.net) : '—') + '</td><td data-l="Covers its cost?">' + (run ? covCell : '—') + '</td><td data-l="Bus-only tickets">' + (b.busOnly ? 'Yes' : 'No') + '</td><td class="wide" data-l="Talks (chance, cost)" style="white-space:normal">' + talkCell + '</td></tr>';
         });
-        out += '</table></details>';
+        if (sub.length) out += '</table>';
+        out += endedBuses(gone) + '</details>';
       });
     });
-    var ended = bs.order.map(function (id) { return bs.routes[id]; }).filter(function (b) { return b.status === 'ended'; });
-    if (ended.length) {
-      out += '<h3>Ended routes</h3><div class="card"><table class="text phonecards"><tr class="heads"><th>Bus route</th><th>Paid by</th><th>Round trips a day</th><th>Riders a quarter</th><th>Net to the state</th><th>Covers its cost?</th><th></th></tr>';
-      ended.forEach(function (b) {
-        var q = RW.buses.restored(s, b.id), why = RW.buses.canTalk(s, 'restore', { route: b.id }), pc = X.talks.restore.pc;
-        out += '<tr><td class="name wide">' + esc(b.name) + '</td><td data-l="Paid by">' + esc(RW.buses.stateName(b.funder)) + '</td><td data-l="Round trips a day">' + q.rt + '</td><td data-l="Riders a quarter">' + bN(q.riders) + '</td><td data-l="Net to the state">' + bK(q.net) + '</td><td data-l="Covers its cost?">' + (q.cover === null ? 'no cost' : '<span class="' + (q.cover >= 1 ? 'good' : 'bad') + '">' + pct(q.cover) + '</span>') + '</td><td class="wide">' +
-          (busQueued('restore', b.id) ? 'Queued' : why ? '<span class="small muted">' + esc(why) + '</span>' : '<button class="small" data-busback="' + b.id + '"' + (canQ(pc) ? '' : ' disabled') + '>Ask to bring it back (' + pct(RW.buses.chance(s, 'restore', { route: b.id })) + ' chance, ' + pc + ' PC)</button>') + '</td></tr>';
-      });
-      out += '</table><p class="small muted">A route comes back at its original round trips. Figures are what it would do once its riders have returned, which takes about a year. If the state agrees, it also covers any cost beyond its budget, and Amtrak spends a quarter hiring a carrier.</p></div>';
-    }
     // 3. state deals
     out += '<h3>State bus budgets</h3><div class="card"><table class="phonecards"><tr class="heads"><th>State</th><th>Bus budget a year</th><th>Net cost this quarter</th><th>Of the budget</th><th>Routes covering their cost</th><th></th></tr>';
     Object.keys(bs.budgets).forEach(function (k) {
@@ -1924,6 +1983,8 @@
     main.querySelectorAll('[data-fam]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.fam].family = el.value; }); }); });
     main.querySelectorAll('[data-coach]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.coach].coaches = E.clamp(Math.round(num(el)), 1, 12); if (A.on(state, 'inventory')) markMine('coaches:' + el.dataset.coach); }); }); });
     main.querySelectorAll('[data-sleep]').forEach(function (el) { el.addEventListener('change', function () { poolChange(function () { lv.routes[el.dataset.sleep].sleepers = E.clamp(Math.round(num(el)), 0, 10); if (A.on(state, 'inventory')) markMine('sleepers:' + el.dataset.sleep); }); }); });
+    var cs = $('#casc-sets'); if (cs) cs.addEventListener('change', function () { lv.cascSets = E.clamp(Math.round(num(cs)), 0, +cs.max || 0); save(); render(); });
+    ['sort', 'group'].forEach(function (k) { var el = $('#nr-' + k); if (el) el.addEventListener('change', function () { nrSel[k] = el.value; render(); }); });
     main.querySelectorAll('[data-airo]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.airo].airo = el.value; save(); render(); }); });
     main.querySelectorAll('[data-loco]').forEach(function (el) { el.addEventListener('change', function () { lv.routes[el.dataset.loco].loco = el.value; save(); render(); }); });
     main.querySelectorAll('[data-locoall]').forEach(function (el) { el.addEventListener('click', function () { var LP = E.locoPlan(state, lv); Object.keys(LP ? LP.avail : {}).forEach(function (id) { if (lv.routes[id]) lv.routes[id].loco = el.dataset.locoall; }); save(); render(); }); });

@@ -169,6 +169,7 @@ RW.data.empire = {
     { route: 'adirondack', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.5 } }, endWord: 'south end' },
     { route: 'ethan-allen', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.5 } }, endWord: 'south end' },
     { route: 'berkshire-flyer', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'A'], k: 1 } }, endWord: 'south end' },
+    { route: 'green-mountain', kind: 'state', def: 'N', opts: { N: { name: 'New York', span: ['N', 'A'], k: 1 } }, endWord: 'south end' },
     { route: 'lake-shore', kind: 'ld', def: 'N', opts: { N: { name: 'New York', span: ['N', 'S'], k: 1 }, A: { name: 'Albany', word: 'from', span: ['A', 'S'], k: 0.8 } }, label: 'Lake Shore Limited (New York section)', endWord: 'east end' }
   ],
   // Empire Service riders by city pair (est, from Amtrak station ridership): New York to Albany is the big market,

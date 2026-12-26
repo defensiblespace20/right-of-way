@@ -58,16 +58,16 @@ RW.data.buses = {
   },
   // talks with states (initiatives on the Connecting buses tab). Odds are game balance.
   talks: {
-    budget: { pc: 2, base: 0.45, perMeter: 0.01, coverK: 0.3, raise: 0.15, okMeter: 1, failMeter: -1, retryQ: 2 },
-    cut: { pc: 2, base: 0.5, weakK: 0.4, perMeter: 0.005, weakMeter: 1, strongMeter: -2, retryQ: 2 },
-    interline: { pc: 2, base: 0.2, perRiders: 0.000005, guarantee: 0.2, max: 0.85, retryQ: 2 },
+    budget: { pc: 1, base: 0.45, perMeter: 0.01, coverK: 0.3, raise: 0.15, okMeter: 1, failMeter: -1, retryQ: 2 },
+    cut: { pc: 1, base: 0.5, weakK: 0.4, perMeter: 0.005, weakMeter: 1, strongMeter: -2, retryQ: 2 },
+    interline: { pc: 1, base: 0.2, perRiders: 0.000005, guarantee: 0.2, max: 0.85, retryQ: 2 },
     transit: { pc: 1, base: 0.5, perMeter: 0.005, retryQ: 2 },
-    busOnly: { pc: 2, ca: 0.7, other: 0.25, exitBonus: 0.25, retryQ: 2 },
-    handover: { pc: 3, base: 0.15, perMeter: 0.005, coverBonus: 0.15, retryQ: 3 },
+    busOnly: { pc: 1, ca: 0.7, other: 0.25, exitBonus: 0.25, retryQ: 2 },
+    handover: { pc: 1, base: 0.15, perMeter: 0.005, coverBonus: 0.15, retryQ: 3 },
     // a new route: the state's answer (new routes paid by Amtrak need no talks), then a carrier (no bids possible)
-    newRoute: { pc: 3, base: 0.4, perMeter: 0.01, coverK: 0.25, noBid: 0.15, retryQ: 2, forecastSpread: 0.3 },
+    newRoute: { pc: 1, base: 0.4, perMeter: 0.01, coverK: 0.25, noBid: 0.15, retryQ: 2, forecastSpread: 0.3 },
     // a route the state ended: the state's answer, then a carrier
-    restore: { pc: 2, base: 0.4, perMeter: 0.01, coverK: 0.25, retryQ: 2 },
+    restore: { pc: 1, base: 0.4, perMeter: 0.01, coverK: 0.25, retryQ: 2 },
     min: 0.05, max: 0.9
   },
   routes: [

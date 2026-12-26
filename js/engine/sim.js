@@ -410,6 +410,33 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     return { types: T, routes: byRoute };
   }
+  // diesel Airo sets can also run the Cascades, which has a pool of its own (counted in whole trainsets). The Fleet
+  // tab sets how many are assigned there; a set moves at the end of the quarter and keeps its age, price and lease
+  function cascSets(s) {
+    var A = s.pools && s.pools.airo, P1 = s.pools && s.pools.amfleet1; if (!A || !P1) return { on: 0, free: 0 };
+    return { on: sum(A.parts, function (pt) { return pt.from ? pt.units : 0; }), free: sum(P1.parts, function (pt) { return pt.airoType === 'diesel' ? pt.units : 0; }) };
+  }
+  function cascMove(s, lv, R) {
+    if (lv.cascSets === undefined || lv.cascSets === null) return;
+    var c = cascSets(s), want = clamp(Math.round(+lv.cascSets || 0), 0, c.on + c.free), n = want - c.on;
+    lv.cascSets = want;
+    if (!n) return;
+    var A = s.pools.airo, P1 = s.pools.amfleet1, left = Math.abs(n);
+    if (n > 0) P1.parts.forEach(function (pt) {
+      var k = pt.airoType === 'diesel' ? Math.min(left, pt.units) : 0; if (k <= 0) return;
+      var to = A.parts.filter(function (q) { return q.from === pt.id; })[0];
+      if (!to) {
+        to = { id: 'casc-' + pt.id, from: pt.id, name: 'Airo diesel sets assigned from the diesel-only order', units: 0, target: 0, age: pt.age, avail: pt.avail, avail0: pt.avail0 !== undefined ? pt.avail0 : pt.avail };
+        if (pt.leased) { to.leased = true; to.leaseQ = pt.leaseQ; }
+        A.parts.push(to);
+      }
+      pt.units -= k; pt.target = Math.max(pt.units, (pt.target || 0) - k); to.units += k; to.target = to.units; left -= k;
+    }); else A.parts.forEach(function (to) {
+      var k = to.from ? Math.min(left, to.units) : 0, pt = k > 0 && P1.parts.filter(function (q) { return q.id === to.from; })[0]; if (!pt) return;
+      to.units -= k; to.target = to.units; pt.units += k; pt.target = (pt.target || 0) + k; left -= k;
+    });
+    R.notes.push(n > 0 ? n + ' diesel Airo set' + (n > 1 ? 's' : '') + ' moved to the Cascades.' : -n + ' diesel Airo set' + (n < -1 ? 's' : '') + ' came back from the Cascades to the Eastern pool.');
+  }
   // a save from before the Airo types: the eastern order splits into dual-mode and battery sets, the 10-car
   // electric sets are added, and option orders already placed are dual-mode
   function airoEnsure(s) {
@@ -635,10 +662,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     }
     return n;
   }
+  // the first finished project counts most; each later one adds a little more, up to a cap
+  function builtLift(n) { var C = D.capacity; return n > 0 ? Math.min(C.builtCap, C.builtBonus + C.builtStep * (n - 1)) : 0; }
   function capacityDeal(s, r, add, offer) {
     var C = D.capacity, o = restrictiveOwners(r), chance = 1, lag = 0, cost = 0, who = [], parts = [];
     offer = clamp(Math.round(+offer || 0), 0, C.offers.length - 1);
-    var built = capBuilt(s, r.id) > 0, plus = C.offers[offer].bonus + (built ? C.builtBonus : 0);
+    var built = capBuilt(s, r.id), builtPts = builtLift(built), plus = C.offers[offer].bonus + builtPts;
     o.freight.forEach(function (h) {
       var x = C.owner[h], c = x.chance + C.meterSlope * (s.meters[h] - 50) + plus;
       if (s.hosts[h].stbWon) c += C.stbWonBonus;
@@ -790,7 +819,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (s.levers && s.levers.routes[r.id]) s.levers.routes[r.id].rt = 1;
         s.meters.states = clamp(s.meters.states + D.ldState.states, 0, 100);
         R.notes.push('The states along the ' + r.name + ' agreed to pay ' + Math.round(100 * D.ldState.share) + '% of the loss on added trips. It is set to run every day from next quarter; it will need more cars.');
-      } else R.notes.push('The states along the ' + r.name + ' declined to help pay for daily service.');
+      } else R.notes.push('The states along the ' + r.name + ' declined to help pay for daily service.' + refused(s, D.ldState.pc));
       return false;
     });
   }
@@ -1449,7 +1478,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       } else {
         s.capRetry[key] = s.turn + D.capacity.retryWaitQ;
         n.who.forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] + D.capacity.failMeter, 0, 100); });
-        R.notes.push('Capacity talks for the ' + nm + ' failed. You can try again from ' + turnInfo(s.capRetry[key]).label + '.');
+        R.notes.push('Capacity talks for the ' + nm + ' failed. You can try again from ' + turnInfo(s.capRetry[key]).label + '.' + refused(s, D.capacity.pc));
       }
       return false;
     });
@@ -1531,6 +1560,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     // surplus cars the player retires (oldest first); a pool no route uses can go entirely. When a
     // Superliner phase-out ends, Superliner pools no route still uses are retired automatically.
+    cascMove(s, lv, R);
     var retireNow = {}, PCr = null;
     Object.keys(lv.retire || {}).forEach(function (id) { var n = Math.round(+lv.retire[id] || 0); if (n > 0) retireNow[id] = n; });
     if (s.phaseOut && !s.phaseOut.retired && s.turn >= s.phaseOut.until) {
@@ -1714,7 +1744,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var padGain = p.paddingOtpPerPoint * r.pad * (r.pad > 6 ? 0.8 : 1);
       var noise = randn(s) * p.otpNoiseSd;
       var otpShock = shockSum(s, 'otp', r) + (r.line === 'LD' ? charterLevel(lv).otp : 0);
-      var otp = clamp(100 - lateHost - lateAm - lateTh + padGain + noise + otpShock + ufx.otp + (cabO.otp || 0), 5, 99);
+      var otp = clamp(100 - lateHost - lateAm - lateTh + padGain + noise + otpShock + ufx.otp + (cabO.otp || 0) + (r.projOtp || 0), 5, 99);
       var Lx = lines[r.line];
       var w = r.B0;
       Lx.push.host += w * (-(lateHost - late0 * r.mix.host));
@@ -2000,6 +2030,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
     s.history.push(rec);
     s.last = rec;
+
+    s.pc = Math.min(p.politicalCapitalMax, s.pc);   // refunds from refusals can land after the quarter's income
 
     // end conditions
     s.lowBcStreak = s.bc < 25 ? s.lowBcStreak + 1 : 0;
@@ -2367,12 +2399,42 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     });
   }
 
+  // A refusal gives back part of the political capital the ask cost (params refusalRefund). Returns the sentence that
+  // tells the player. The cap on banked capital is applied when the quarter closes.
+  function refused(s, pc) {
+    var back = (pc || 0) * D.params.refusalRefund;
+    if (!(back > 0)) return '';
+    s.pc += back;
+    return ' You get back ' + (Math.round(back * 10) / 10) + ' political capital.';
+  }
   function boardReview(s, R) {
     var a = s.fyAcc;
     var otp = a.otpRiders / Math.max(1, a.riders);
     var note = 'Board review of FY' + String(s.info.fy - 1).slice(2) + ' results.';
     s.flags.lastReview = { fy: s.info.fy - 1, riders: a.riders, result: a.result, otp: otp, quarters: a.quarters };
     s.log.push(note);
+  }
+  // The board bases each plan on the average of the last few fiscal years, so one unusual year moves it by a third.
+  // An average looks further back than last year alone, so it carries the yearly step for that extra distance too
+  // (D.boardPlan.lagStep): a railroad that improves by exactly one step a year then just meets its plan.
+  function nextPlan(years, DF) {
+    var n = years.length, avg = function (k) { return sum(years, function (y) { return y[k]; }) / n; };
+    var steps = 1 + D.boardPlan.lagStep * (n - 1) / 2;
+    return { riders: avg('riders') * Math.pow(DF.riderGrowth, steps), result: avg('result') + DF.resultStep * steps,
+      otp: Math.max(DF.otpFloor, Math.round(avg('otp')) + 1), years: n };
+  }
+  // The years before the one just ended. Games saved before plans were averaged rebuild them from their history.
+  function planYears(s) {
+    if (s.fyYears) return s.fyYears;
+    var by = {}, out = [D.boardPlan.fy26];
+    s.history.forEach(function (h) { var fy = turnInfo(h.turn).fy; (by[fy] = by[fy] || []).push(h); });
+    Object.keys(by).sort().forEach(function (fy) {
+      if (+fy >= s.lastFY.fy) return;
+      var q = by[fy], r = sum(q, function (h) { return h.riders; });
+      out.push({ fy: +fy, riders: q.length === 4 ? r : r / (1 - D.params.seasonRiders[0]), result: sum(q, function (h) { return h.result; }) * 4 / q.length,
+        otp: sum(q, function (h) { return h.otp * h.riders; }) / Math.max(1, r) });
+    });
+    return out;
   }
   function newFiscalYear(s, R) {
     var a = s.fyAcc;
@@ -2383,7 +2445,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.lastFY = { fy: s.info.fy - 1, riders: fyRiders, result: fyResult, otp: otp };
     s.prevPlan = s.plan;
     var DF = difficultyOf(s);
-    s.plan = { riders: fyRiders * DF.riderGrowth, result: fyResult + DF.resultStep, otp: Math.max(DF.otpFloor, Math.round(otp) + 1) };
+    s.fyYears = planYears(s).concat(s.lastFY).slice(-D.boardPlan.years);
+    s.plan = nextPlan(s.fyYears, DF);
     s.fyAcc = { riders: 0, result: 0, otpRiders: 0, quarters: 0 };
     RW.events.newFiscalYearFunding(s);
   }
@@ -2473,7 +2536,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         R.notes.push('FRA approved a $' + a.amount + 'M RRIF loan at ' + (X.rate * 100).toFixed(1) + '%. The money is for capital work only.');
       } else {
         s.flags.rrifRetry = s.turn + 1 + X.retryQ;
-        R.notes.push('FRA turned down the $' + a.amount + 'M RRIF loan application.');
+        R.notes.push('FRA turned down the $' + a.amount + 'M RRIF loan application.' + refused(s, X.pc));
       }
       return false;
     });
@@ -2487,7 +2550,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         R.notes.push('Appropriators let $' + P.amount + 'M of coming grants count as working capital. It is in working capital now; half of each grant payment is held back until it is covered.');
       } else {
         s.flags.reprogramRetry = s.turn + 1 + RP.retryQ;
-        R.notes.push('Appropriators turned down the request to use $' + P.amount + 'M of grant money as working capital.');
+        R.notes.push('Appropriators turned down the request to use $' + P.amount + 'M of grant money as working capital.' + refused(s, RP.pc));
       }
     }
     return paid;
@@ -2663,7 +2726,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       } else {
         s.flags['upgRetry_' + key] = now + X.retryQ;
         upgOwners(r).forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] - 1, 0, 100); });
-        R.notes.push(upgOwnerNames(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.');
+        R.notes.push(upgOwnerNames(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.' + refused(s, K.pc));
       }
       return false;
     });
@@ -2754,7 +2817,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         R.notes.push('The track owner agreed to faster trains: ' + d.name + '. Amtrak pays $' + Math.round(c) + 'M, the state the rest; faster schedules from ' + turnInfo(s.turn + 1 + X.hsr.buildQ).label + '.');
       } else {
         s.flags['hsrRetry_' + a.id] = s.turn + 1 + X.hsr.retryQ;
-        R.notes.push('The track owner turned down faster trains: ' + d.name + '.');
+        R.notes.push('The track owner turned down faster trains: ' + d.name + '.' + refused(s, X.hsr.pc));
       }
       return false;
     });
@@ -2785,6 +2848,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return q;
   }
   // a new order of this kind waits until the current one is nearly done
+  // what an order does for Amtrak's standing: the listed gains for one tranche, more for each further one, up to a
+  // cap on the whole order. had = tranches already on the order, so an extension earns only the difference
+  function orderGoodwill(meters, had, add) {
+    var G = D.orderRules.goodwill, k = function (n) { return n > 0 ? Math.min(G.cap, 1 + G.perTranche * (n - 1)) : 0; }, m = k(had + add) - k(had), out = {};
+    Object.keys(meters || {}).forEach(function (x) { var v = Math.round(10 * meters[x] * m) / 10; if (v) out[x] = v; });
+    return out;
+  }
+  function orderMeters(o) { var R = D.orderRules, S = R.stateCars; return o.kind !== 'stateCars' ? R.meters : (o.share || 1) < 1 ? S.cofundMeters : S.fullMeters; }
   function orderBlocked(s, kind) { return orderLeftQ(s, kind) > D.orderRules.followOnQ; }
   function orderOpen(s, kind) {
     return s.orders.some(function (o) {
@@ -2926,7 +2997,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     } else {
       r2.retry = now + X.retryQ;
       bumpMeters(s, X.failMeters);
-      R.notes.push(ROUND_TEXT[key].no + ' You can try again in ' + turnInfo(r2.retry).label + '.');
+      R.notes.push(ROUND_TEXT[key].no + ' You can try again in ' + turnInfo(r2.retry).label + '.' + refused(s, X.pc));
     }
   }
   function round2Chance(s) { return roundChance(s, 'round2'); }
@@ -2939,15 +3010,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (r.openedTurn === undefined) return 1;
     var X = NR(), f = clamp((s.turn - r.openedTurn + 1) / X.rampQ, 0, 1), k = X.ramp0 + (1 - X.ramp0) * f;
     if (r.newRoute) return k;
-    if (r.extGain) return 1 + r.extGain * k;
+    if (r.extGain) return (1 + (r.extBase || 0)) * (1 + r.extGain * k);   // extBase: earlier extensions, already built up
     return 1;
   }
   function projectRoute(s, pj) { return routeOf(s, pj.kind === 'new' ? pj.id : pj.target); }
-  function projectMiles(s, pj) { var r = projectRoute(s, pj); return pj.kind === 'extend' ? pj.addMiles : r ? r.miles : (pj.route && pj.route.miles) || 0; }
+  function projectMiles(s, pj) { var r = projectRoute(s, pj); return pj.kind === 'extend' || pj.kind === 'improve' ? pj.addMiles : r ? r.miles : (pj.route && pj.route.miles) || 0; }
   // the owner a host agreement is negotiated with: the biggest freight railroad on the line, if it owns
   // a fifth or more, otherwise the biggest owner of any kind
   function projectHost(s, pj) {
-    var r = projectRoute(s, pj), hosts = (pj.kind === 'new' ? pj.route.hosts : r && r.hosts) || {}, C = D.capacity, X = NR().host;
+    var r = projectRoute(s, pj), hosts = (pj.kind === 'new' ? pj.route.hosts : pj.hosts || (r && r.hosts)) || {}, C = D.capacity, X = NR().host;
     var ks = Object.keys(hosts).filter(function (h) { return h !== 'AMTK'; }).sort(function (a, b) { return hosts[b] - hosts[a]; });
     var fr = ks.filter(function (h) { return h !== 'COMM' && h !== 'SHORT' && hosts[h] >= C.freightTrigger; });
     var h = fr[0] || ks[0] || 'COMM', o = C.owner[h] && h !== 'AMTK' ? C.owner[h] : X.other;
@@ -2964,6 +3035,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var F = NR().fund, m = s.meters, paused = s.corridor && s.corridor.paused;
     return clamp(F.base + F.usdot * (m.usdot - 50) + F.approps * (m.approps - 50) + F.states * (m.states - 50) - (paused ? NR().pausedFundPenalty : 0) + F.shareK * (share || 0) + (pj && pj.ldNet ? F.ldNetBonus || 0 : 0), F.min, F.max);
   }
+  // the projects ("requires": one id or a list) that must open before this one can start
+  function projectWaits(s, pj) { return [].concat(pj.requires || []).filter(function (id) { return !(s.projects[id] && s.projects[id].open); }); }
   function planCost(pj) { return pj.planCost || 4; }
   // what the player may start on a project now ('' if allowed, otherwise the reason)
   function projectBlocked(s, pj, kind) {
@@ -2972,7 +3045,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!st || st.na) return 'Start a new game to use this project.';
     if (st.open) return 'Open.';
     if (st.dormant) return pj.dormantWhy || (pj.ldNet ? 'Needs Congress to fund the long-distance study network first.' : 'Needs a second Corridor ID round first.');
-    if (pj.requires && !(s.projects[pj.requires] && s.projects[pj.requires].open)) return 'Waits for ' + projectDef(pj.requires).name + ' to open.';
+    var wait = projectWaits(s, pj); if (wait.length) return 'Waits for ' + wait.map(function (id) { return projectDef(id).name; }).join(' and ') + ' to open.';
     if (st.gates[kind]) return 'Done.';
     if (kind === 'plan') return st.planUntil !== null ? 'Plan under way, done ' + turnInfo(st.planUntil).label + '.' : '';
     if (!st.gates.plan) return 'Needs a finished service plan first.';
@@ -3017,7 +3090,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     (D.newRoutes || []).forEach(function (pj) {
       var st = s.projects[pj.id];
       if (!st || st.na || st.open || st.dormant) return;
-      if (pj.requires && !(s.projects[pj.requires] && s.projects[pj.requires].open)) return;
+      if (projectWaits(s, pj).length) return;
       var pace = pj.pace || {};
       // talks and applications that conclude this quarter
       ['host', 'fund'].forEach(function (k) {
@@ -3033,14 +3106,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
             R.notes.push(pj.name + ': ' + h.name + ' signed a track-access agreement' + (pd.cost ? ' ($' + pd.cost + 'M from Amtrak for track work)' : '') + '.');
           } else {
             st.retry.host = now + X.host.retryQ; bumpMeters(s, (function () { var o = {}; o[h.meter] = X.host.failMeter; return o; })());
-            R.notes.push(pj.name + ': ' + h.name + ' turned down a track-access agreement for now.');
+            R.notes.push(pj.name + ': ' + h.name + ' turned down a track-access agreement for now.' + refused(s, X.host.pc));
           }
         } else if (ok) {
           st.gates.fund = true; st.share = pd.share;
           R.notes.push(pj.name + ': construction funding won' + (pd.share ? '; Amtrak pays ' + Math.round(pd.share * 100) + '% as it is built' : '') + '.');
         } else {
           st.retry.fund = now + X.fund.retryQ;
-          R.notes.push(pj.name + ': the funding application was turned down.');
+          R.notes.push(pj.name + ': the funding application was turned down.' + refused(s, X.fund.pc));
         }
       });
       if (st.planUntil !== null && now >= st.planUntil) { st.gates.plan = true; st.planUntil = null; R.notes.push(pj.name + ': the service development plan is finished.'); }
@@ -3096,6 +3169,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (u > 0) pl.parts.push({ id: 'trips-' + r.id, name: (id === 'dieselLoco' ? 'Locomotives' : 'Cars') + ' bought for ' + label, units: u, age: 0, avail: 0.92, avail0: 0.92 });
     });
   }
+  function extGain(r, pj, now) { if (r.extGain) r.extBase = (1 + (r.extBase || 0)) * (1 + r.extGain) - 1; r.extGain = pj.riderGain; r.openedTurn = now; }
   function projectOpen(s, pj, st, R, now) {
     var X = NR(), r = projectRoute(s, pj);
     st.open = true; st.openedTurn = now;
@@ -3121,9 +3195,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       addSponsorCars(s, pj, r, r.miles);
       R.notes.push('New route: the ' + r.name + ' opens with ' + fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day.' + endNote + famNote + ' Riders will build over about a year and a half.');
     } else if (pj.kind === 'extend') {
-      r.miles += pj.addMiles; r.extGain = pj.riderGain; r.openedTurn = now;
+      extGain(r, pj, now); r.miles += pj.addMiles;
       addSponsorCars(s, pj, r, pj.addMiles);
       R.notes.push(pj.name + ' opens: the ' + r.name + ' now runs ' + pj.addMiles + ' miles farther.');
+    } else if (pj.kind === 'improve') {
+      // track work on a route that already runs: room for more trains, and fewer delays
+      extGain(r, pj, now); r.projOtp = (r.projOtp || 0) + (pj.addOtp || 0);
+      var pk = capKey(r); if (isFinite(s.slotCap[pk])) s.slotCap[pk] += pj.addSlots || 0;
+      R.notes.push(pj.name + ' is finished: the ' + r.name + ' has room for ' + pj.addSlots + ' more round trips a day, and runs more reliably.');
     } else {
       r.rtNormal = pj.rt;
       var ck = capKey(r); s.slotCap[ck] = Math.max(s.slotCap[ck] || 0, pj.rt);
@@ -3147,6 +3226,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   RW.engine = {
+    refused: refused,
+    nextPlan: nextPlan, planYears: planYears,
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,
     cabShare: cabShare, cabConvBlocked: cabConvBlocked, cabConvApply: cabConvApply, cabEnsure: cabEnsure, carsFrom: carsFrom,
     upgFx: upgFx, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgOwnerNames: upgOwnerNames, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
@@ -3155,7 +3236,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, groupCover: groupCover, atLevers: atLevers, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
+    cascSets: cascSets, projectWaits: projectWaits, builtLift: builtLift, orderGoodwill: orderGoodwill, orderMeters: orderMeters, recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

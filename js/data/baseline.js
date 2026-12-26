@@ -249,5 +249,8 @@ RW.data.stakeholdersSrc = {
 
 RW.data.boardPlan = {
   "fy27": {"riders": 38200000, "result": -475, "otp": 75},
+  "fy26": {"fy": 2026, "riders": 37100000, "result": -492.7, "otp": 76},   // the first plans average in FY26 (OTP est: between FY25 and early FY26)
+  "years": 3,       // later plans rest on the average of this many fiscal years
+  "lagStep": 1,     // yearly steps added for each year the average looks back beyond last year (0 = one step, however old the average)
   "src": ["est", "Board plan extends FY26 trends: ridership +3%, adjusted result improving about $20M (FY27 carries the restructuring the board itself asked for), OTP 75%, between FY25 (73.5%) and early FY26 (about 78%)"]
 };

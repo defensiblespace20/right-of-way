@@ -72,6 +72,7 @@ RW.data.params = {
   "stateShareSwing": {"full": 0.08, "phase": 0.03, "absorb": 0.0},
   "politicalCapitalPerQ": 6,
   "politicalCapitalMax": 60,
+  "refusalRefund": 0.5,   // share of an ask's political capital returned when the answer is no (game balance)
   "pcTrackRecord": {"goodBc": 50, "badBc": 35, "stepQ": 0.15, "max": 3},
   "govAffairs": {"maxQ": 10, "maxPc": 3, "scale": 3, "meterMax": 1, "meterScale": 4,
     "focus": {"congress": {"name": "Congress", "meters": ["approps", "authorizers"]}, "admin": {"name": "the administration (USDOT)", "meters": ["usdot"]},
@@ -89,9 +90,9 @@ RW.data.params = {
 // and a lower bar for renewal; Hard the reverse. All values are game balance, not data.
 RW.data.difficulty = {
   relaxed:  { name: 'Relaxed',  describe: 'Board confidence starts at 62; renewal at 58 or more; the board\'s plan starts lower and rises more gently.',
-              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.02, resultStep: 30, otpFloor: 74 },
+              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.02, resultStep: 45, otpFloor: 74 },
   standard: { name: 'Standard', describe: 'The game as calibrated: board confidence starts at 60; renewal at 60 or more.',
-              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.03, resultStep: 50, otpFloor: 76 },
+              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.03, resultStep: 75, otpFloor: 76 },
   hard:     { name: 'Hard',     describe: 'Board confidence starts at 57; renewal at 63 or more; the plan starts higher and climbs faster.',
-              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.035, resultStep: 60, otpFloor: 77 }
+              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.035, resultStep: 90, otpFloor: 77 }
 };

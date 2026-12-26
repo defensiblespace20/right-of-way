@@ -175,7 +175,7 @@ RW.data.airo = {
     'va-richmond': ['branch', 'Washington', 20], 'va-newport-news': ['branch', 'Washington', 20], 'va-norfolk': ['branch', 'Washington', 20], 'va-roanoke': ['branch', 'Washington', 20],
     'carolinian': ['branch', 'Washington', 20], 'carolinian-piedmont': ['branch', 'Washington', 20],
     'empire-south': ['tunnel', 'Croton-Harmon', 15], 'empire-west': ['tunnel', 'Croton-Harmon', 15], 'maple-leaf': ['tunnel', 'Croton-Harmon', 15],
-    'adirondack': ['tunnel', 'Croton-Harmon', 15], 'ethan-allen': ['tunnel', 'Croton-Harmon', 15], 'berkshire-flyer': ['tunnel', 'Croton-Harmon', 15]
+    'adirondack': ['tunnel', 'Croton-Harmon', 15], 'ethan-allen': ['tunnel', 'Croton-Harmon', 15], 'berkshire-flyer': ['tunnel', 'Croton-Harmon', 15], 'green-mountain': ['tunnel', 'Croton-Harmon', 15]
   },
   // what each class runs today, before any choice is made (Amtrak's plan)
   plan: { electric: 'dual', branch: 'dual', tunnel: 'battery', diesel: 'dual' },
@@ -208,11 +208,12 @@ RW.data.slotGroups = {
 };
 RW.data.capacity = {
   "ceiling": {"AMTK": 0.25, "COMM": 0.15},   // extra round trips allowed without a deal, as a share of today's (at least 1); freight hosts allow none
-  "freightTrigger": 0.2,
+  "freightTrigger": 0.2,                  // a freight owner of this share of route-miles or more must agree
   // what Amtrak offers to pay toward the owner's track work, above the standard estimate, and how much each offer lifts
-  // every owner's chance of agreeing; a finished upgrade, capacity project or megaproject on the same line adds builtBonus
+  // every owner's chance of agreeing; the first finished upgrade, capacity project or megaproject on
+  // the same line adds builtBonus, and each later one builtStep, up to builtCap in all
   "offers": [{"name": "Standard offer", "extra": 0, "bonus": 0}, {"name": "Pay 25% more", "extra": 0.25, "bonus": 0.07}, {"name": "Pay 50% more", "extra": 0.5, "bonus": 0.14}],
-  "builtBonus": 0.08,                     // a freight owner of this share of route-miles or more must agree
+  "builtBonus": 0.08, "builtStep": 0.04, "builtCap": 0.2,
   "owner": {
     "AMTK": {"chance": 0.85, "lagQ": 1, "costPerMile": 0.02, "meter": "necPartners"},
     "COMM": {"chance": 0.65, "lagQ": 2, "costPerMile": 0.25, "meter": "necPartners"},

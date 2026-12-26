@@ -626,9 +626,12 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   for (var t = 0; t < 6; t++) { s.inbox.forEach(function (e) { e.choice = 0; }); var lv = E.clone(s.levers); lv.hiring.mechanical = E.hireCap(s, 'mechanical'); lv.otCap = 0; s = E.resolveTurn(s, lv); }
   check('A 23,000-person craft hiring at the cap grows', s.crafts.mechanical.staff > c0 + 1500 && s.crafts.mechanical.lastGrads > 1000, Math.round(c0) + ' -> ' + Math.round(s.crafts.mechanical.staff) + ', joined ' + Math.round(s.crafts.mechanical.lastGrads) + ', left ' + Math.round(s.crafts.mechanical.lastAttrition));
   var g = E.newGame('casc4'), sets0 = E.poolCheck(g, g.levers).airo.inService;
-  for (var k = 0; k < 14; k++) { g.inbox.forEach(function (e) { e.choice = 0; }); var lv2 = E.clone(g.levers); if (k === 0) lv2.initiatives.push({ type: 'order', kind: 'cascadesOption', tranches: 4 }); g = E.resolveTurn(g, lv2); }
-  var add = g.pools.airo.parts.filter(function (p) { return p.orderKind === 'cascadesOption'; })[0];
-  check('The Cascades can order more Airo sets', add && add.units === 8 && E.poolCheck(g, g.levers).airo.inService > sets0 + 6, sets0.toFixed(1) + ' -> ' + E.poolCheck(g, g.levers).airo.inService.toFixed(1) + ' sets in service');
+  for (var k = 0; k < 14; k++) { g.inbox.forEach(function (e) { e.choice = 0; }); var lv2 = E.clone(g.levers); if (k === 0) lv2.initiatives.push({ type: 'order', kind: 'airoDieselOption', tranches: 1 }); if (k === 12) lv2.cascSets = 5; g = E.resolveTurn(g, lv2); }
+  var on = E.cascSets(g), src = g.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoOptDsl'; })[0], o = g.orders.filter(function (x) { return x.kind === 'airoDieselOption'; })[0];
+  check('Diesel Airo sets can be assigned to the Cascades', o && on.on === 5 && src.units === 0 && E.poolCheck(g, g.levers).airo.inService > sets0 + 6, sets0.toFixed(1) + ' -> ' + E.poolCheck(g, g.levers).airo.inService.toFixed(1) + ' sets in service');
+  var lv3 = E.clone(g.levers); lv3.cascSets = 2; g.inbox.forEach(function (e) { e.choice = 0; }); var h = E.resolveTurn(g, lv3), back = h.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoOptDsl'; })[0];
+  check('Diesel Airo sets can come back from the Cascades, and none is built twice', E.cascSets(h).on === 2 && back.units === 3 && back.target === 3);
+  check('The Cascades has no equipment order of its own', RW.data.orders.cascadesOption.own === true);
 })();
 
 // feedback round 4 data: FY26 riders, new-equipment lift, NEC reset baseline
@@ -1325,5 +1328,84 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var sv3 = RW.map.services(s, lv);
   check('An extension joins the map when it opens', !RW.map.net(sv2.trains)['CBG-RNK'] && RW.map.net(sv3.trains)['CBG-RNK'].n === +lv.routes['va-roanoke'].rt && sv3.works.length === sv2.works.length - 1);
 })();
+
+// December 26: goodwill by tranche, finished works, ADA grading, new routes
+(function () {
+  var s = E.newGame('dec26'), OM = RW.data.orderRules.meters;
+  function usdot(n) { return E.orderGoodwill(OM, 0, n).usdot; }
+  check('Bigger equipment orders earn more goodwill, up to a cap', usdot(1) === OM.usdot && usdot(2) > usdot(1) && usdot(8) === usdot(20) && usdot(8) === OM.usdot * RW.data.orderRules.goodwill.cap);
+  check('Extending an order earns what a bigger order would have', Math.abs(usdot(2) + E.orderGoodwill(OM, 2, 3).usdot - usdot(5)) < 0.11 && !E.orderGoodwill(OM, 8, 2).usdot);
+  var C = RW.data.capacity;
+  check('Each finished project on a line helps the next deal, up to a cap', E.builtLift(0) === 0 && E.builtLift(1) === C.builtBonus && E.builtLift(2) > E.builtLift(1) && E.builtLift(50) === C.builtCap);
+  var a = E.newGame('ada99'); a.ada = 98.6; var c = RW.events.make(a, 'adaDeadline');
+  check('ADA compliance is graded on the percentage shown', /^99%/.test(c.body) && /met its goal/.test(c.body) && /board \+/.test(c.choices[0].detail), c.body.slice(0, 30));
+  var N = RW.data.newRoutes, reg = RW.data.newRouteRegions.map(function (g) { return g[0]; });
+  check('Every new route has a region, once', N.every(function (p) { return reg.indexOf(p.region) >= 0; }) && RW.data.newRouteRegions.every(function (g) { return g[2].every(function (id) { return N.filter(function (p) { return p.id === id; }).length === 1; }); }));
+  check('A project can wait for two others', E.projectWaits(s, E.projectDef('mke-msp')).length === 2);
+  // open everything new and run a year
+  var ids = ['cle-det', 'atl-mem', 'i20', 'chi-lvl', 'eau-claire', 'hiawatha-west', 'diamond-state', 'green-mountain', 'vt-montreal', 'windsor', 'hannibal', 'st-joseph', 'coachella', 'san-ysidro', 'lossan-double'];
+  ids.forEach(function (id) { var x = s.projects[id]; x.gates = { plan: true, host: true, fund: true }; x.buildEnd = 1; });
+  var cap0 = s.slotCap.surfliner, m0 = route(s, 'surfliner').miles, vm = route(s, 'vermonter').miles;
+  for (var t = 0; t < 16 && ids.some(function (id) { return !s.projects[id].open; }); t++) { s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers)); }
+  check('The December 26 routes all open', ids.every(function (id) { return s.projects[id].open; }), ids.filter(function (id) { return !s.projects[id].open; }).join(' '));
+  s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers)); var q = s.last || s.history[s.history.length - 1];
+  check('San Diego double track raises the Surfliner limit without adding miles', s.slotCap.surfliner === cap0 + 5 && route(s, 'surfliner').miles === m0 + 16);
+  check('Two projects on one route keep both rider gains', route(s, 'surfliner').extBase > 0 && E.rampMult(s, route(s, 'surfliner')) > 1.05, E.rampMult(s, route(s, 'surfliner')).toFixed(3));
+  check('The Vermonter reaches Montreal', route(s, 'vermonter').miles === vm + 71);
+  check('The game stays sound with every new route open', isFinite(s.bc) && isFinite(s.money.nn) && !s.nanLog);
+})();
+
+// the board's plan rests on a three-year average
+(function () {
+  var DF = RW.data.difficulty.standard, y = function (r, m, o) { return { riders: r, result: m, otp: o }; };
+  var flat = [y(40e6, -300, 78), y(40e6, -300, 78), y(40e6, -300, 78)], luck = [y(40e6, -300, 78), y(40e6, -300, 78), y(43e6, 0, 84)];
+  var a = E.nextPlan(flat, DF), b = E.nextPlan(luck, DF);
+  check('One lucky year moves the next plan by a third', Math.abs(b.result - a.result - 100) < 0.01 && b.otp - a.otp === 2 && Math.abs(b.riders / a.riders - 41 / 40) < 1e-6);
+  var g = DF.riderGrowth, steady = E.nextPlan([y(40e6, -300, 78), y(40e6 * g, -300 + DF.resultStep, 78), y(40e6 * g * g, -300 + 2 * DF.resultStep, 78)], DF);
+  check('Steady improvement of one step a year about meets the plan', Math.abs(steady.result - (-300 + 3 * DF.resultStep)) < 0.01 && Math.abs(steady.riders / (40e6 * g * g * g) - 1) < 0.002);
+  var s = E.newGame('plan3'), n = [];
+  for (var t = 0; t < 15; t++) { s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers)); if (s.fyYears) n.push(s.fyYears.length); }
+  check('The first plan averages two years, later ones three', n[0] === 2 && n[n.length - 1] === 3 && s.plan.years === 3, n.join(' '));
+  var old = E.clone(s); delete old.fyYears; old.lastFY = { fy: s.lastFY.fy + 1 };
+  var back = E.planYears(old).slice(-3);
+  check('A save from before the change rebuilds its past years', back.length === 3 && back.every(function (x, i) { var z = s.fyYears[i]; return x.fy === z.fy && Math.abs(x.riders / z.riders - 1) < 1e-6 && Math.abs(x.result - z.result) < 0.01 && Math.abs(x.otp - z.otp) < 0.01; }), JSON.stringify(back) + JSON.stringify(s.fyYears));
+})();
+
+// refusals give back half the political capital
+(function () {
+  var D = RW.data, bad = [];
+  check('Every bus talk costs 1 political capital', Object.keys(D.buses.talks).every(function (k) { return !D.buses.talks[k].pc || (D.buses.talks[k].pc === 1 && RW.initiatives['bus_' + k].pc === 1); }));
+  // a refused and an accepted ask of each kind, one quarter apart from an identical game that asks nothing
+  function run(it, chance, set) {
+    var RP = D.workingCapital.reprogram, keep = [RP.min, RP.max];   // answered within the quarter, so its odds are set up front
+    RP.min = RP.max = chance;
+    var s = E.newGame('refuse'); RW.buses.ensure(s, s.levers); s.pc = 40; if (set) set(s);
+    for (var t = 0; t < 6; t++) {
+      s.inbox.forEach(function (e) { e.choice = 0; });
+      var lv = E.clone(s.levers); lv.initiatives = t === 0 ? [it] : [];
+      s = E.resolveTurn(s, lv);
+      [s.negotiations, s.upgPending, s.rrifApps].forEach(function (a) { (a || []).forEach(function (x) { x.chance = chance; }); });
+      [s.reprogramPending, s.corridor.round2.pending, s.corridor.ldNet.pending].forEach(function (x) { if (x) x.chance = chance; });
+      Object.keys(s.projects).forEach(function (id) { var p = s.projects[id].pending; ['host', 'fund'].forEach(function (k) { if (p[k]) p[k].chance = chance; }); });
+    }
+    RP.min = keep[0]; RP.max = keep[1];
+    return s;
+  }
+  var pj = D.newRoutes.filter(function (p) { return p.kind === 'new' && !p.round2 && !p.ldNet && !p.unlockFlag && !(p.requires || []).length && p.done.length === 0; })[0].id;
+  var plan = function (s) { s.projects[pj].gates.plan = true; };
+  [[{ type: 'nrHost', project: pj, offer: 0 }, plan], [{ type: 'nrFund', project: pj, share: 0 }, plan], [{ type: 'cidRound2' }], [{ type: 'ldNetwork' }], [{ type: 'rrif', amount: 500 }],
+   [{ type: 'reprogram', amount: 250 }], [{ type: 'upgSidings', route: 'pennsylvanian' }], [{ type: 'capacity', route: 'pennsylvanian', add: 1 }]].forEach(function (x) {
+    var no = run(x[0], 0, x[1]), yes = run(x[0], 1, x[1]), half = RW.initiatives[x[0].type].pc / 2;
+    // board confidence, and so the track record, can differ a little between the two games
+    if (Math.abs(no.pc - yes.pc - half) > 0.4) bad.push(x[0].type + ' ' + (no.pc - yes.pc).toFixed(2) + ' not ' + half);
+  });
+  check('A refusal returns half the political capital, a yes none', !bad.length, bad.join('; '));
+  var s = E.newGame('busno'); RW.buses.ensure(s, s.levers); var d = D.buses.candidates.filter(function (c) { return c.funder !== 'amtrak'; }), n0, R, ok = false, okYes = false;
+  for (var i = 0; i < 40 && !(ok && okYes); i++) { R = { notes: [] }; n0 = s.pc; RW.buses.talk(s, 'newRoute', { cand: d[i % d.length].id, rt: 1 }, R); if (/turned down/.test(R.notes[0] || '')) ok = s.pc === n0 + 0.5 && /get back 0.5 political/.test(R.notes[0]); else if (/agreed/.test(R.notes[0] || '')) okYes = s.pc === n0; }
+  check('A refused bus proposal returns half a point', ok && okYes);
+  var c = E.newGame('cap'); c.pc = 60; c.rrifApps = [{ amount: 500, resolveTurn: 0, chance: 0 }]; c.inbox.forEach(function (e) { e.choice = 0; }); c = E.resolveTurn(c, E.clone(c.levers));
+  check('Refunds never take political capital past the limit', c.pc <= D.params.politicalCapitalMax, c.pc);
+})();
+
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;
