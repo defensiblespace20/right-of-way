@@ -967,8 +967,6 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function poolPart(p) { return s.pools[p.pool].parts.filter(function (q) { return q.id === p.id; })[0]; }
       var held = o.parts.map(function (p) { return { p: p, pt: poolPart(p) }; }).filter(function (x) { return x.pt; });
       if (!held.length) return;
-      var live = held.filter(function (x) { return x.pt.units < x.pt.target; });
-      var rate = E().sum(live, function (x) { return x.pt.perQuarter; });
       var tpl = held[0].pt, sfx = (held[0].p.id.match(/-\d+$/) || [''])[0];
       lines.forEach(function (ln) {
         var x = held.filter(function (h) { return base(h.p.id) === ln.part.id; })[0], pt = x && x.pt;
@@ -983,16 +981,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
           var np = { pool: ln.pool, id: pt.id }; o.parts.push(np); x = { p: np, pt: pt }; held.push(x);
         }
         pt.target += ln.units * n; add += ln.units * n * O.costPer * (o.share || 1);
-        if (live.indexOf(x) < 0) live.push(x);
       });
-      // deliveries carry on at the order's pace, shared so every car type finishes together
-      // a bigger order runs at the pace a new order of that size would (orders of more tranches deliver faster)
-      rate *= E().orderRate((o.tranches || 1) + n) / E().orderRate(o.tranches || 1);
-      var left = E().sum(live, function (x) { return Math.max(0, x.pt.target - x.pt.units); });
-      if (rate > 0 && left > 0) live.forEach(function (x) { x.pt.perQuarter = rate * Math.max(0, x.pt.target - x.pt.units) / left; });
       E().chargeCapital(s, add * (o.lease ? RW.data.finance.lease.upfront : rules.depositShare), it.kind === 'acelaOption');
       bump(s, E().orderGoodwill(E().orderMeters(o), o.tranches || 1, n));
       o.tranches = (o.tranches || 1) + n; o.total += add; if (mix) o.mix = mix;
+      // a bigger order runs at the pace a new order of that size would, shared so every car type finishes together
+      E().orderRepace(s, o);
+      if (o.parts.length < 2) held[0].pt.perQuarter *= E().orderRate(o.tranches) / E().orderRate(o.tranches - n);
       R.notes.push('Extended the order: ' + E().orderLabel(it.kind, n, mix) + ' more ($' + Math.round(add) + 'M). Deliveries carry on without a break.');
     } };
   // formal Superliner phase-out: it = { type: 'phaseOut' }

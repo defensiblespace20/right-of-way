@@ -1407,5 +1407,35 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Refunds never take political capital past the limit', c.pc <= D.params.politicalCapitalMax, c.pc);
 })();
 
+// ---- Dec 27 fixes ----
+(function () {
+  var D = RW.data;
+  function delivered(s) { return E.sum(Object.keys(s.pools), function (id) { return E.sum(s.pools[id].parts, function (p) { return p.orderKind === 'viaFleet' ? p.units : 0; }); }); }
+  function play(s, n, inits) {
+    var got = [];
+    for (var t = 0; t < n; t++) {
+      s.inbox.forEach(function (e) { e.choice = 0; }); s.pc = 60; s.money.reserve = 90000; s.bc = 80;
+      var lv = E.clone(s.levers), a = delivered(s); lv.initiatives = inits && inits[t] ? [inits[t]] : []; s = E.resolveTurn(s, lv); got.push(delivered(s) - a);
+    }
+    return { s: s, got: got };
+  }
+  // three car types that finish together but for rounding: extend once only stragglers are left
+  var g = play(E.newGame('dl', { difficulty: 'relaxed', endless: true }), 37, { 0: { type: 'order', kind: 'viaFleet', tranches: 2 }, 19: { type: 'orderExtend', kind: 'viaFleet', tranches: 2 } });
+  var o = g.s.orders.filter(function (x) { return x.kind === 'viaFleet'; })[0], full = 12 * E.orderRate(6), parts = o.parts.map(function (x) { return g.s.pools[x.pool].parts.filter(function (p) { return p.id === x.id; })[0]; });
+  parts.forEach(function (p, i) { p.units = i ? p.target : p.target - 2; });
+  var pt = E.clone(g.s), late = play(pt, 5, { 0: { type: 'orderExtend', kind: 'viaFleet', tranches: 2 } }).got.slice(1);
+  check('Extending an order whose car types are nearly all in keeps the full pace', late[0] > full * 0.6 && late.slice(1, 3).every(function (n) { return n >= full * 0.7; }), late + ' of ' + full);
+  // a game saved while stuck: every part crawls, and recovers at the next quarter
+  var st = E.clone(g.s), so = st.orders.filter(function (x) { return x.kind === 'viaFleet'; })[0];
+  so.parts.forEach(function (x) { var p = st.pools[x.pool].parts.filter(function (q) { return q.id === x.id; })[0]; p.target += 60; p.units = p.target - 60; p.perQuarter = 1; });
+  var fix = play(st, 3).got;
+  check('An order stuck at a trickle in a saved game recovers its pace', fix.every(function (n) { return n >= full * 0.6; }), String(fix));
+  var noInfo = D.newRoutes.filter(function (p) { return p.kind === 'new' && !(D.routeInfo[p.id] && D.routeInfo[p.id].cities.length > 1 && D.routeInfo[p.id].desc); }).map(function (p) { return p.id; });
+  check('Every route that can be added has hover details', !noInfo.length, noInfo.join(' '));
+  check('The Dec 26 corridors can take Amfleet cars', ['hiawatha-west', 'cle-det', 'chi-lvl', 'eau-claire', 'mke-msp', 'coachella'].every(function (id) { return (D.corridorOptions[id] || [])[0] === 'amfleet'; }));
+  var old = E.newGame('oldextra', { difficulty: 'relaxed', endless: true }), r = E.clone(D.newRoutes.filter(function (p) { return p.id === 'cle-det'; })[0].route);
+  check('A route saved without a car type still finds its Amfleet pool', E.extraPool(r) === D.corridorEquip.amfleet.pool);
+})();
+
 console.log(fails ? fails + ' checks failed' : 'all checks passed');
 if (fails) process.exitCode = 1;
