@@ -10,7 +10,8 @@
     steel: 'url(#rwSteel)', silver: '#d3d8dd', glass: 'url(#rwGlass)', dark: '#2a2e33', under: '#353a40',
     flute: '#aab3bb', door: '#c4cbd2', avBlue: '#2e5c9c', avRed: '#c62234', acBlue: '#22529f',
     casGreen: '#1f4b3f', casSage: '#86a092', casBronze: '#a8794b', casCream: '#ece4cf', casBrown: '#5a3b2a',
-    ctBlue: '#26368b', ctYellow: '#f0c419', calBlue: '#22407f', calOrange: '#f09a1f'
+    ctBlue: '#26368b', ctYellow: '#f0c419', calBlue: '#22407f', calOrange: '#f09a1f',
+    mwNavy: '#22386b', mwGrey: '#ccd1d6', mwRed: '#dc3a30', mwSkirt: '#575d64', ncBlue: '#2b3f94', ncGold: '#eab02e', ncRed: '#c9342c', ncSilver: '#d5d6d3'
   };
 
   function n(v) { return String(Math.round(v * 10) / 10); }
@@ -97,6 +98,25 @@
     // plow at the front, coupler and anticlimber
     var out = plow ? P(ox, 'M ' + (x0 + 1.5) + ' 3.7 L ' + (x0 + 0.2) + ' 1.3 L ' + (x0 + 0.5) + ' 0.8 L ' + (x0 + len) + ' 0.8 L ' + (x0 + len) + ' 3.7 Z', '#2b2f34') : '';
     return out + R(ox, x0 - 0.8, 2.5, 2.2, 0.8, '#1d2125', 0.2);
+  }
+
+  // halftone dots over a rectangle, shrinking from r0 at x0 to r1 at x1
+  function dots(ox, x0, x1, h0, h1, r0, r1, col) {
+    var out = '', step = 0.8, count = Math.floor(Math.abs(x1 - x0) / step);
+    for (var i = 0; i <= count; i++) {
+      var x = x0 + (x1 > x0 ? 1 : -1) * i * step, r = r0 + (r1 - r0) * i / count;
+      for (var h = h0; h <= h1; h += step) out += '<circle cx="' + n(ox + x * S) + '" cy="' + n(RAIL - h * S) + '" r="' + (r * S).toFixed(2) + '"/>';
+    }
+    return '<g fill="' + col + '">' + out + '</g>';
+  }
+  // five-pointed star centred at (cx, ch)
+  function star(ox, cx, ch, r, fill, extra) {
+    var d = '';
+    for (var i = 0; i < 10; i++) {
+      var a = Math.PI * i / 5, q = i % 2 ? r * 0.4 : r;
+      d += (i ? ' L ' : 'M ') + (cx + q * Math.sin(a)).toFixed(3) + ' ' + (ch + q * Math.cos(a)).toFixed(3);
+    }
+    return P(ox, d + ' Z', fill, extra);
   }
 
   // ---------------- passenger cars ----------------
@@ -246,9 +266,45 @@
     return { svg: out + truck(ox, 12) + truck(ox, Lc - 12), len: Lc };
   }
 
+  // Siemens Venture coach of the Midwestern states: silver-grey, broad red sill stripe, navy ends breaking up into dots
+  function ventureMidwest(ox) {
+    var Lc = 85, b = 3.5, t = 13.6, e = 12.2, b0 = 7.35, b1 = 10.95;
+    var d = 'M 0 ' + (b + 0.4) + ' Q 0 ' + b + ' 0.5 ' + b + ' L ' + (Lc - 0.5) + ' ' + b + ' Q ' + Lc + ' ' + b + ' ' + Lc + ' ' + (b + 0.4) +
+      ' L ' + Lc + ' ' + e + ' Q ' + Lc + ' ' + t + ' ' + (Lc - 1.6) + ' ' + t + ' L 1.6 ' + t + ' Q 0 ' + t + ' 0 ' + e + ' Z';
+    var g = R(ox, 0, 0, Lc, 20, C.mwGrey) + R(ox, 0, 12.6, Lc, 2, '#9aa2aa') + L(ox, 0, 12.6, Lc, 12.6, '#7f8890', 0.4);
+    g += R(ox, 0, 4.0, Lc, 1.75, C.mwRed) + R(ox, 0, b, Lc, 0.5, '#8d8a80');
+    g += R(ox, 0, b1, Lc, 0.4, C.white) + R(ox, 0, b0 - 0.4, Lc, 0.4, C.white);
+    // navy at each end, dissolving toward the middle of the car
+    g += R(ox, 0, b0, 9.6, b1 - b0, C.mwNavy) + dots(ox, 10.0, 24, b0 + 0.25, b1 - 0.1, 0.43, 0.1, C.mwNavy);
+    g += R(ox, Lc - 9.6, b0, 9.6, b1 - b0, C.mwNavy) + dots(ox, Lc - 10.0, Lc - 24, b0 + 0.25, b1 - 0.1, 0.43, 0.1, C.mwNavy);
+    g += wins(ox, 11.4, Lc - 11.4, 9, 4.7, 7.9, 10.45, 0.4);
+    // doors carry the stripes across; only the frame and a tall narrow window stand out
+    [3.0, Lc - 6.4].forEach(function (x) {
+      g += R(ox, x, b + 0.1, 3.4, 8.3, 'none', 0.35, ' stroke="#23282e" stroke-width=".55"') + win(ox, x + 1.15, 7.6, 1.1, 3.0, 0.45);
+    });
+    var out = body(ox, d, g) + underbox(ox, 20, 2.0, 18, 1.5) + underbox(ox, 46, 2.0, 18, 1.5);
+    return { svg: out + truck(ox, 12) + truck(ox, Lc - 12), len: Lc };
+  }
+
+  // North Carolina's rebuilt streamlined coach: smooth sides, blue above silver, thin red line along the sill
+  function piedmontCoach(ox) {
+    var Lc = 85, b = 3.6, t = 13.5, e = 11.9;
+    var d = 'M 0 ' + b + ' L ' + Lc + ' ' + b + ' L ' + Lc + ' ' + e + ' Q ' + (Lc - 0.2) + ' ' + t + ' ' + (Lc - 2.2) + ' ' + t + ' L 2.2 ' + t + ' Q 0.2 ' + t + ' 0 ' + e + ' Z';
+    var g = R(ox, 0, 0, Lc, 20, C.ncSilver) + R(ox, 0, e, Lc, 3, '#b4b9bd') + L(ox, 0, e, Lc, e, '#878e94', 0.5);
+    g += R(ox, 2.2, 7.3, Lc - 4.4, e - 7.3 - 0.12, C.ncBlue) + R(ox, 0, b + 0.1, Lc, 0.32, C.ncRed);
+    // bare metal at the car ends
+    g += R(ox, 0, b, 2.0, e - b, '#b9bfc4') + R(ox, Lc - 2.0, b, 2.0, e - b, '#b9bfc4');
+    // windows in pairs, with a blank panel by the vestibule
+    for (var i = 0; i < 6; i++) g += win(ox, 17.5 + i * 9.8, 8.0, 3.7, 2.4, 0.3) + win(ox, 21.8 + i * 9.8, 8.0, 3.7, 2.4, 0.3);
+    g += door(ox, 3.4, b + 0.1, 3.0, 11.1, '#c3c8cb', 2.6);
+    g += R(ox, 12.5, 12.4, 2.4, 0.6, '#7b838a', 0.1) + R(ox, 48, 12.4, 2.4, 0.6, '#7b838a', 0.1);
+    var out = body(ox, d, g) + underbox(ox, 23, 2.2, 12, 1.4) + underbox(ox, 39, 2.4, 8, 1.2) + underbox(ox, 51, 2.2, 11, 1.4);
+    return { svg: out + truck(ox, 12.75) + truck(ox, Lc - 12.75), len: Lc };
+  }
+
   // ---------------- locomotives and power cars (all face left) ----------------
 
-  // Siemens Charger: ALC-42 ('p6' Amtrak Phase VI), ALC-42E ('cascades'), SC-44 ('caltrans')
+  // Siemens Charger: ALC-42 ('p6' Amtrak Phase VI), ALC-42E ('cascades'), SC-44 ('caltrans', 'midwest')
   function charger(ox, livery) {
     var Lc = 71;
     var d = 'M 1.3 3.7 L 0.75 4.4 L 0.6 6.9 Q 0.7 8.2 1.7 9.0 L 2.2 9.5 L 5.3 13.2 Q 6.3 14.3 8.0 14.3 L 70.2 14.3 Q 71 14.3 71 13.5 L 71 3.7 Z';
@@ -264,6 +320,14 @@
       g += P(ox, 'M 7.6 14.4 L 13.2 14.4 Q 13.8 12.2 13.6 10.0 L 13.0 10.0 Q 13.1 12.4 11.9 13.6 L 7.6 13.6 Z', C.casBronze);
       g += P(ox, 'M 48 3.7 Q 60 5 71.5 12.5 L 71.5 3.7 Z', C.casCream);
       g += R(ox, 0, 3.7, Lc, 0.6, C.casBrown) + R(ox, 0, 4.3, Lc, 0.2, C.casCream);
+    } else if (livery === 'midwest') {
+      // silver-grey body over a dark skirt, dots fading back from the navy cab
+      g += R(ox, 0, 0, Lc, 20, '#c3c8cd') + R(ox, 0, 13.3, Lc, 1.2, '#dfe3e6') + L(ox, 13, 13.3, Lc, 13.3, '#868e96', 0.4);
+      g += dots(ox, 14.2, 27, 6.1, 13.0, 0.38, 0.1, C.mwNavy) + dots(ox, 70.4, 62, 8.6, 12.2, 0.34, 0.1, C.mwNavy);
+      g += P(ox, 'M 13.5 5.3 Q 18 8.9 25 9.1 L 61 9.1 L 71.5 8.3 L 71.5 5.3 Z', '#c3c8cd');
+      g += P(ox, 'M 13.5 5.4 Q 18 9.1 25 9.1 L 72 9.1', 'none', ' stroke="#fff" stroke-width="1"') + P(ox, 'M 13.3 13.2 Q 17 11.7 24 11.7 L 60.5 11.7 Q 62.4 11.7 62.6 13.2', 'none', ' stroke="#fff" stroke-width="1"');
+      g += P(ox, 'M -1 3.7 L 13.4 3.7 L 13.4 14.4 L -1 14.4 Z', C.mwNavy) + P(ox, 'M 7.0 14.4 Q 5.6 12.0 3.0 9.5 L 3.9 9.5 Q 6.8 12.0 8.6 14.4 Z', C.white);
+      g += R(ox, 0, 0, Lc, 5.0, C.mwSkirt) + R(ox, 4.6, 5.0, Lc, 0.45, C.mwRed);
     } else {
       g += R(ox, 0, 0, Lc, 20, '#e8ebee');
       g += P(ox, 'M -1 3.7 L 20.6 3.7 Q 16.1 9 18.6 14.4 L -1 14.4 Z', C.ctYellow) + P(ox, 'M -1 3.7 L 19.9 3.7 Q 15.4 9 17.9 14.4 L -1 14.4 Z', C.ctBlue);
@@ -275,8 +339,14 @@
     g += P(ox, 'M 5.6 10.1 L 7.6 12.75 L 10.0 12.75 L 10.0 10.1 Z', C.glass, ' stroke="#0b1018" stroke-width=".4"');
     // cab door, panel joints, X-braced radiator intake, rear door
     g += R(ox, 10.8, 4.4, 2.0, 8.1, 'none', 0.2, ' stroke="#000" stroke-opacity=".35" stroke-width=".5"') + win(ox, 11.25, 10.1, 1.1, 1.6, 0.2);
-    [20, 34, 46, 61, 66].forEach(function (x) { g += L(ox, x, 4.4, x, 13.9, '#000', 0.4, ' stroke-opacity=".18"'); });
-    g += R(ox, 52.5, 8.6, 6.2, 4.4, 'rgba(0,0,0,.35)', 0.2) + L(ox, 52.7, 8.8, 58.5, 12.8, 'rgba(255,255,255,.45)', 0.7) + L(ox, 52.7, 12.8, 58.5, 8.8, 'rgba(255,255,255,.45)', 0.7);
+    if (livery === 'midwest') {
+      // the intake screens and the tall X-braced panel stand out against the grey
+      var mesh = '#6f6b60', edge = ' stroke="#eef0f2" stroke-width=".5"';
+      g += L(ox, 46.5, 5.5, 46.5, 13.3, '#000', 0.4, ' stroke-opacity=".25"');
+      g += R(ox, 21.2, 9.9, 2.0, 2.8, mesh, 0.15, edge) + R(ox, 26.4, 6.2, 3.6, 5.6, mesh, 0.15, edge) + R(ox, 47.5, 6.1, 2.2, 6.3, mesh, 0.4, edge) + R(ox, 50.5, 5.7, 6.4, 7.3, mesh, 0.4, edge);
+      g += L(ox, 50.7, 5.8, 56.7, 12.9, '#e6e9ec', 1.1) + L(ox, 50.7, 12.9, 56.7, 5.8, '#e6e9ec', 1.1) + R(ox, 58.3, 9.6, 3.0, 2.9, '#2a2e33', 0.15, edge);
+    } else [20, 34, 46, 61, 66].forEach(function (x) { g += L(ox, x, 4.4, x, 13.9, '#000', 0.4, ' stroke-opacity=".18"'); });
+    if (livery !== 'midwest') g += R(ox, 52.5, 8.6, 6.2, 4.4, 'rgba(0,0,0,.35)', 0.2) + L(ox, 52.7, 8.8, 58.5, 12.8, 'rgba(255,255,255,.45)', 0.7) + L(ox, 52.7, 12.8, 58.5, 8.8, 'rgba(255,255,255,.45)', 0.7);
     g += L(ox, 70.2, 4.4, 70.2, 12.8, '#000', 0.4, ' stroke-opacity=".3"');
     var out = '';
     out += R(ox, 58, 14.1, 10.5, 0.55, '#3b4148', 0.15) + R(ox, 9, 14.1, 3, 0.35, '#3b4148', 0.1);
@@ -285,6 +355,42 @@
     out += P(ox, 'M 19 3.7 L 19 1.9 Q 19 1.2 19.8 1.2 L 52.2 1.2 Q 53 1.2 53 1.9 L 53 3.7 Z', '#2f3439') + L(ox, 26, 1.3, 26, 3.6, '#4b5259', 0.6) + L(ox, 46, 1.3, 46, 3.6, '#4b5259', 0.6);
     out += pilot(ox, 0, 4.8, true);
     return { svg: out + truck(ox, 14, 'loco') + truck(ox, 57.5, 'loco'), len: Lc };
+  }
+
+  // EMD F59PHI in North Carolina's paint: blue streamlined cab with a white star, silver sides, dark roof
+  function f59phi(ox) {
+    var Lc = 58.5;
+    var d = 'M 0.5 3.2 L 0.2 5.2 Q 0.1 7.0 1.0 8.4 L 3.4 11.2 L 6.4 14.1 Q 7.2 14.9 8.6 15.0 L 17 15.4 L 56.0 15.4 Q 56.8 15.4 56.8 14.6 L 56.8 4.6 L 58.5 4.6 L 58.5 4.2 L 10 4.2 L 9 3.2 Z';
+    var g = R(ox, 0, 0, Lc, 20, C.ncSilver) + R(ox, 27, 11.9, 32, 4, '#3a3d42') + L(ox, 27, 11.9, 57, 11.9, '#1f2226', 0.5);
+    // the blue sweeps from the sill behind the nose up to the roof
+    g += P(ox, 'M -1 2 L 10.6 2 L 10.8 5.2 Q 12.4 9.0 17 9.6 Q 24.5 10.2 28 12.0 Q 31 13.4 31.8 15.6 L -1 15.6 Z', C.ncBlue);
+    g += R(ox, -1, 2, 60, 2.6, '#25282d') + R(ox, -1, 4.55, 60, 0.42, C.ncRed) + R(ox, -1, 4.97, 60, 0.25, C.ncGold);
+    // windshield seen edge-on, cab side window, cab door
+    g += P(ox, 'M 3.7 11.3 L 6.7 14.0 L 9.6 14.0 L 7.0 11.3 Z', '#141a22') + L(ox, 5.6, 11.3, 8.4, 14.0, '#3a4a86', 0.6);
+    g += P(ox, 'M 11.4 11.3 L 13.5 13.4 L 16.9 13.4 L 16.9 11.3 Z', C.glass, ' stroke="#dfe3e6" stroke-width=".55"') + L(ox, 14.0, 11.3, 14.0, 13.4, '#dfe3e6', 0.5);
+    g += R(ox, 17.8, 5.3, 1.9, 8.6, 'none', 0.2, ' stroke="#000" stroke-opacity=".4" stroke-width=".5"') + win(ox, 18.2, 11.3, 1.1, 2.0, 0.2);
+    // roof grilles
+    [[22.2, 5.4], [33.4, 6.0]].forEach(function (q) {
+      g += R(ox, q[0], 12.4, q[1], 1.6, '#14161a', 0.1, ' stroke="#5b6066" stroke-width=".35"');
+      for (var x = q[0] + 0.5; x < q[0] + q[1]; x += 0.6) g += L(ox, x, 12.5, x, 13.9, '#474c53', 0.35);
+    });
+    [40.8, 45.5, 50.3, 54.0].forEach(function (x) { g += L(ox, x, 12.1, x, 15.3, '#6a6f76', 0.4); });
+    // engine-room doors, and the vent behind the nose
+    [25.7, 28.8, 32, 34.4, 38.2, 43.8, 48.5, 51.5].forEach(function (x) { g += L(ox, x, 5.4, x, 11.7, '#000', 0.4, ' stroke-opacity=".25"'); });
+    for (var h = 5.9; h < 7.4; h += 0.4) g += L(ox, 12.4, h, 15.8, h, '#8d9297', 0.5);
+    // the gold line and stars on the flank, and the star on the nose
+    g += P(ox, 'M 38 5.5 Q 41.5 6.0 43.6 7.0 Q 47.2 8.5 48.5 8.3 Q 48.8 7.3 49.9 7.7 Q 51.6 8.6 53 8.6', 'none', ' stroke="' + C.ncGold + '" stroke-width=".9"');
+    g += star(ox, 53.4, 8.7, 0.95, C.ncRed) + star(ox, 55.2, 8.7, 1.25, C.white, ' stroke="#8d9297" stroke-width=".3"');
+    g += star(ox, 2.3, 7.5, 1.55, C.white);
+    var out = R(ox, 24, 15.2, 4, 0.5, '#3a3d42', 0.1) + R(ox, 41, 15.3, 14, 0.4, '#3a3d42', 0.1);
+    out += body(ox, d, g);
+    out += headlight(ox, 4.7, 6.0);
+    // rear handrail and steps
+    out += L(ox, 58.2, 4.6, 58.2, 8.0, '#2f3439', 0.7) + R(ox, 56.9, 1.8, 1.5, 2.6, 'none', 0, ' stroke="#2f3439" stroke-width=".7"');
+    // fuel tank with its ribbed cover
+    out += P(ox, 'M 21.6 4.4 L 23.6 1.5 L 41.4 1.5 L 42.8 4.4 Z', '#2f3439') + [2.1, 2.7, 3.3, 3.9].map(function (h) { return L(ox, 23.8, h, 41.6, h, '#4b5259', 0.5); }).join('');
+    out += P(ox, 'M 0.5 3.4 L 0.7 0.9 L 5.6 0.9 L 7.6 3.4 Z', '#25282d') + R(ox, -0.8, 2.5, 1.9, 0.8, '#1d2125', 0.2);
+    return { svg: out + truck(ox, 14, 'loco') + truck(ox, 48.8, 'loco'), len: Lc };
   }
 
   // GE P42DC Genesis: 'p5' (Phase V, platinum with a blue top) or 'p6' (Phase VI). cab: the P42 cab-car conversion
@@ -443,6 +549,8 @@
     alc42: function () { return train([function (o) { return charger(o, 'p6'); }, function (o) { return genesis(o, 'p5'); }]); },
     acs64: function () { return train([acs64, function (o) { return amfleet(o, 'I'); }]); },
     stateCar: function () { return train([function (o) { return charger(o, 'caltrans'); }, calCar]); },
+    stateMidwest: function () { return train([function (o) { return charger(o, 'midwest'); }, ventureMidwest]); },
+    stateNC: function () { return train([f59phi, piedmontCoach]); },
     metroCab: function () { return train([function (o) { return amfleet(o, 'metro'); }, function (o) { return amfleet(o, 'I'); }]); },
     cabUnit: function () { return train([npcu, function (o) { return amfleet(o, 'I'); }]); },
     p42c: function () { return train([function (o) { return genesis(o, 'p6', true); }, function (o) { return amfleet(o, 'I'); }]); },

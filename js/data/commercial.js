@@ -242,7 +242,7 @@ RW.data.capacity = {
 
 // ---------- stopgap equipment ----------
 RW.data.stopgap = {
-  "pools": ["amfleet1", "state"],
+  "pools": ["amfleet1", "state", "stateCA", "stateNC"],
   "kinds": {
     "lease":      {"name": "Lease commuter coaches", "upfrontPerCar": 0.1, "perCarQ": 0.08, "lagQ": 1, "lifeQ": 8, "avail": 0.85, "yieldPenalty": 0.18, "maxCars": 40, "partnerMin": 40,
                    "describe": "Lease surplus single-level coaches from commuter agencies for two years. Quick, but the partner must be on good terms."},

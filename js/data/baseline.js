@@ -118,8 +118,16 @@ RW.data.fleet = [
       {"id": "p42c", "name": "P42C cab units (converted P42s)", "units": 4, "age": 28, "avail": 0.85},
       {"id": "hhpCab", "name": "HHP-8 cab units (converted electric locomotives)", "units": 0, "age": 25, "avail": 0.8}
     ]},
-  {"id": "state", "name": "State-owned corridor fleets", "unitLabel": "cars", "stateOwned": true, "parts": [
-      {"id": "stateCars", "name": "California Cars, Surfliners, Venture, Horizon and SC-44s", "units": 250, "age": 18, "avail": 0.88}
+  // the states' own corridor fleets. Each group of states runs its own cars, so a shortage in one never touches the
+  // others' trains. The Midwest keeps the id "state" (saved games use it); see stateSplit in sim.js
+  {"id": "state", "name": "Midwest state cars", "unitLabel": "cars", "stateOwned": true, "parts": [
+      {"id": "stateCars", "name": "Midwest Venture and Horizon cars and SC-44s", "units": 99, "age": 18, "avail": 0.88}
+    ]},
+  {"id": "stateCA", "name": "California and Western state cars", "unitLabel": "cars", "stateOwned": true, "parts": [
+      {"id": "stateCarsCA", "name": "California Cars, Surfliners, Ventures and SC-44s", "units": 137, "age": 18, "avail": 0.88}
+    ]},
+  {"id": "stateNC", "name": "North Carolina and Southeastern state cars", "unitLabel": "cars", "stateOwned": true, "minor": true, "parts": [
+      {"id": "stateCarsNC", "name": "Piedmont coaches and locomotives", "units": 14, "age": 18, "avail": 0.88}
     ]}
 ];
 RW.data.fleetSrc = {
@@ -132,7 +140,7 @@ RW.data.fleetSrc = {
   "airoDual": ["airo-types", "Dual-mode B1 and B2 sets (ALC-42E diesel plus a cab car with a pantograph) for the Northeast Regional, Keystone, Vermonter, Downeaster, Pennsylvanian and Carolinian; 58 of the 75 eastern sets in the game (Amtrak's published counts by type do not add up to its 83-set order), from late 2027"],
   "airoBattery": ["airo-types", "Diesel-battery C sets for the Empire Service, Adirondack, Ethan Allen and Maple Leaf (the battery runs them through the third-rail Empire tunnel into Penn Station); 17 sets, first units 2028, service 2030"],
   "airoElec": ["airo-types", "Eight 10-car electric sets with an ACS-64 at each end, for Boston to Washington Regionals, ordered November 2026 for 2031; $45M a set is a game estimate"],
-  "state": ["est", "Pooled count of state-owned equipment; states fund it"]
+  "state": ["est", "250 state-owned cars and locomotives in all, split among the Midwest, California and North Carolina by what each one's timetable needs; states fund it"]
 };
 
 // Workforce by craft. Amtrak reports more than 21,000 employees; the craft split is an estimate.

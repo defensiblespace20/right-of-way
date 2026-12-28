@@ -72,6 +72,12 @@ RW.data.params = {
   "stateShareSwing": {"full": 0.08, "phase": 0.03, "absorb": 0.0},
   "politicalCapitalPerQ": 6,
   "politicalCapitalMax": 60,
+  // what moves the odds of some random events (game balance). At the midpoints the odds are what they always were
+  "eventOdds": {
+    "repair": {"mid": 50, "k": 0.02, "min": 0.4, "max": 1.6},   // East River tunnel fault, by NEC state of good repair
+    // hostile oversight hearing: the average of appropriators and authorizers, and last quarter's on-time performance
+    "hearing": {"base": 0.07, "perCrisis": 0.03, "relMid": 50, "relK": 0.015, "otpMid": 75, "otpK": 0.02, "min": 0.4, "max": 1.6}
+  },
   "refusalRefund": 0.5,   // share of an ask's political capital returned when the answer is no (game balance)
   "pcTrackRecord": {"goodBc": 50, "badBc": 35, "stepQ": 0.15, "max": 3},
   "govAffairs": {"maxQ": 10, "maxPc": 3, "scale": 3, "meterMax": 1, "meterScale": 4,

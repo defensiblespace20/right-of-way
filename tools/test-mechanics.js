@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/ui/map.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/ui/map.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -391,10 +391,10 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var sco = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsCo', tranches: 2 }); });
   var sfu = play(1, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsFull', tranches: 2 }); });
   var pco = sco.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0], pfu = sfu.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0];
-  check('State cars can be ordered co-funded or outright', pco && pfu && pco.target === 40 && pfu.target === 40, (pco ? pco.target : 0) + ' and ' + (pfu ? pfu.target : 0) + ' cars');
+  check('State cars can be ordered co-funded or outright', pco && pfu && pco.target === 20 && pfu.target === 20, (pco ? pco.target : 0) + ' and ' + (pfu ? pfu.target : 0) + ' cars');
   check('Co-funding halves Amtrak\'s cost and costs political capital; buying outright costs none', sco.orders[0].total * 2 === sfu.orders[0].total && RW.initiatives.stateCarsCo.pc > 0 && RW.initiatives.stateCarsFull.pc === 0, '$' + sco.orders[0].total + 'M vs $' + sfu.orders[0].total + 'M');
   var sdel = play(14, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'stateCarsFull', tranches: 1 }); });
-  check('Ordered state cars arrive in the state pool', sdel.pools.state.parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0].units === 20);
+  check('Ordered state cars arrive, shared among the states\' fleets', ['state', 'stateCA'].every(function (id) { return sdel.pools[id].parts.filter(function (p) { return p.orderKind === 'stateCars'; })[0].units === 10; }));
   var poor = E.newGame('ord'); poor.meters.states = 30; var lvp = E.clone(poor.levers); lvp.initiatives.push({ type: 'stateCarsCo', tranches: 1 }); poor.inbox.forEach(function (e) { e.choice = 0; });
   check('States on poor terms will not co-fund', E.resolveTurn(poor, lvp).orders.length === 0);
   // keep old Amfleet I cars as Airo sets arrive
@@ -490,9 +490,9 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // a failed private operator's cars
   var po = E.newGame('po'), lvp = E.clone(po.levers); po.inbox = [RW.events.make ? RW.events.make(po, 'privateOp') : null].filter(Boolean);
   if (po.inbox.length) {
-    po.inbox[0].choice = 0; var st0 = E.sum(po.pools.state.parts, function (p) { return p.units; });
+    po.inbox[0].choice = 0; var stAll = function () { return E.sum(['state', 'stateCA', 'stateNC'], function (id) { return E.sum(po.pools[id].parts, function (p) { return p.units; }); }); }, st0 = stAll();
     po = E.resolveTurn(po, lvp); po = step(po);
-    check('Buying a failed operator\'s cars adds them to the state fleet', E.sum(po.pools.state.parts, function (p) { return p.units; }) >= st0 + 40);
+    check('Buying a failed operator\'s cars adds them to the state fleet', stAll() >= st0 + 40);
   }
   check('NEC megaprojects add NEC round trips when done', mp.length >= 5, mp.join(', '));
 })();
@@ -1435,6 +1435,97 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('The Dec 26 corridors can take Amfleet cars', ['hiawatha-west', 'cle-det', 'chi-lvl', 'eau-claire', 'mke-msp', 'coachella'].every(function (id) { return (D.corridorOptions[id] || [])[0] === 'amfleet'; }));
   var old = E.newGame('oldextra', { difficulty: 'relaxed', endless: true }), r = E.clone(D.newRoutes.filter(function (p) { return p.id === 'cle-det'; })[0].route);
   check('A route saved without a car type still finds its Amfleet pool', E.extraPool(r) === D.corridorEquip.amfleet.pool);
+})();
+
+// ---- Dec 28 fixes ----
+(function () {
+  var D = RW.data, SF = ['state', 'stateCA', 'stateNC'], units = function (s) { return E.sum(SF, function (id) { return s.pools[id] ? E.sum(s.pools[id].parts, function (p) { return p.units; }) : 0; }); };
+  var g = E.newGame('fleets', { difficulty: 'relaxed' }), A = E.forecast(g, g.levers), lv = E.clone(g.levers);
+  lv.routes['gold-runner'].rt += 6; lv.routes.surfliner.rt += 4;
+  var B = E.forecast(g, lv), pc = E.poolCheck(g, lv);
+  var moved = ['wolverine', 'lincoln', 'illini-saluki', 'il-zephyr', 'missouri', 'piedmont', 'hiawatha'].filter(function (id) { return Math.abs(B[id].riders / A[id].riders - 1) > 1e-6; });
+  check('California trains no longer take cars from the Midwest or North Carolina', pc.stateCA.spare < 0 && !moved.length, moved.join(' '));
+  check('Every state route runs on one state fleet, and 250 cars in all', units(g) === 250 && g.routes.every(function (r) { return r.pools.filter(function (id) { return SF.indexOf(id) >= 0; }).length < 2; }));
+  // the same game as an older save would hold it: one national pool, an order under way and cars bought for a route
+  var old = E.clone(g), one = old.pools.state; delete old.pools.stateCA; delete old.pools.stateNC;
+  ['supply', 'seats', 'demand', 'supply0', 'seats0', 'demand0', 'overhead'].forEach(function (k) { one[k] = E.sum(SF, function (id) { return g.pools[id][k] || 0; }); });
+  one.parts = [{ id: 'stateCars', name: 'x', units: 250, age: 18, avail: 0.88, avail0: 0.88 }, { id: 'stateNew-2', name: 'New (order 2)', units: 7, target: 40, perQuarter: 4, startTurn: 0, age: 0, avail: 0.92, avail0: 0.92, orderKind: 'stateCars' },
+    { id: 'nr-front-range', name: 'y', units: 9, age: 0, avail: 0.92, avail0: 0.92 }, { id: 'trips-piedmont', name: 'z', units: 3, age: 0, avail: 0.92, avail0: 0.92 }];
+  old.orders = [{ kind: 'stateCars', turn: 0, first: 0, total: 140, tranches: 2, share: 1, parts: [{ pool: 'state', id: 'stateNew-2' }] }];
+  old.stopgapOrders = [{ pool: 'state', kind: 'reactivate', cars: 10, arriveTurn: 1 }];
+  old.routes.forEach(function (r) { ['pools', 'ownPools'].forEach(function (k) { if (r[k]) r[k] = r[k].map(function (id) { return SF.indexOf(id) >= 0 ? 'state' : id; }); }); });
+  E.necEnsure(old);
+  var opt = E.sum(SF, function (id) { return E.sum(old.pools[id].parts, function (p) { return p.target || 0; }); });
+  check('An older save splits its state cars without losing any', units(old) === 269 && opt === 40 && E.sum(old.stopgapOrders, function (o) { return o.cars; }) === 10, units(old) + ' ' + opt);
+  check('Cars bought for a route go to its own fleet', old.pools.stateCA.parts.some(function (p) { return p.id === 'nr-front-range' && p.units === 9; }) && old.pools.stateNC.parts.some(function (p) { return p.id === 'trips-piedmont'; }));
+  check('The order under way follows its cars', old.orders[0].parts.length === 3 && old.orders[0].parts.every(function (x) { return old.pools[x.pool].parts.some(function (p) { return p.id === x.id; }); }));
+  var cov = E.poolCheck(old, old.levers); check('The split leaves no fleet short', SF.every(function (id) { return cov[id].cover > 0.99; }), SF.map(function (id) { return cov[id].cover.toFixed(2); }).join(' '));
+  old.inbox.forEach(function (e) { e.choice = 0; }); var lx = E.clone(old.levers); lx.initiatives = [{ type: 'orderExtend', kind: 'stateCars', tranches: 1, mix: { ca: 5, mw: 5, nc: 10 } }];
+  var nx = E.resolveTurn(old, lx), nc = nx.pools.stateNC.parts.filter(function (p) { return p.id === 'stateNewNC-2'; });
+  check('An older order can be extended, with its own split', nc.length === 1 && nc[0].target >= 10 && E.sum(SF, function (id) { return E.sum(nx.pools[id].parts, function (p) { return p.target || 0; }); }) === 60);
+  var h = E.newGame('hear'), H = RW.events.hearingOdds, base = (h.meters.authorizers = h.meters.approps = 50, H(h));
+  h.meters.authorizers = h.meters.approps = 80; var good = H(h); h.history.push({ otp: 88 }); var best = H(h); h.meters.authorizers = h.meters.approps = 20; h.history[h.history.length - 1].otp = 55; var bad = H(h);
+  check('Good relations and on-time trains make a hostile hearing less likely', Math.abs(base - 0.07 - 0.03 * Object.keys(h.crises).filter(function (c) { return h.crises[c]; }).length) < 1e-9 && good < base && best < good && bad > base, [base, good, best, bad].map(function (x) { return x.toFixed(3); }).join(' '));
+  var tf = RW.events.DECK.filter(function (d) { return d.id === 'tunnelFault'; })[0], t = E.newGame('tun'); t.sogr = 80; var lo = tf.weight(t); t.sogr = 30;
+  check('East River tunnel faults are rarer in good repair', lo < tf.weight(t) * 0.5, lo.toFixed(3) + ' ' + tf.weight(t).toFixed(3));
+  var ex = E.newGame('names'), R = { notes: [] }; D.executives.forEach(function (d) { RW.initiatives.hire.apply(ex, { role: d.id }, R); });
+  var nm = D.executives.map(function (d) { return ex.execs[d.id].name.split(' '); });
+  check('No two executives share a name', [0, 1].every(function (i) { return nm.every(function (a, j) { return nm.every(function (b, k) { return j === k || a[i] !== b[i]; }); }); }), nm.map(function (n) { return n.join(' '); }).join(', '));
+})();
+
+// Dec 28 elections, control of Congress and the rail subcommittees
+(function () {
+  var P = RW.politics, X = RW.data.politics;
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv || E.clone(s.levers)); }
+  var s = E.newGame('pol'), p = s.politics;
+  check('The game opens with a Republican White House and a Democratic Congress', p.president === 'R' && p.house === 'D' && p.senate === 'D' && p.congress === 120);
+  check('Relations drift toward 40 with USDOT and 60 with Congress', P.rest(s, 'usdot') === 40 && P.rest(s, 'approps') === 60 && P.rest(s, 'authorizers') === 60 && P.rest(s, 'labor') === 50);
+  check('Each Congress seats 20 different districts and 8 different states', p.houseSeats.length === 20 && p.senateSeats.length === 8 && p.houseSeats.concat(p.senateSeats).every(function (x, i, a) { return a.indexOf(x) === i; }));
+  check('There are 435 House seats in 50 states', P.districts().length === 435 && Object.keys(X.states).length === 50);
+  var known = RW.data.map.stations, bad = []; P.districts().forEach(function (d) { d.codes.forEach(function (c) { if (!known[c]) bad.push(c); }); });
+  check('Every district station is on the map', !bad.length, bad.join(' '));
+  var bare = s.routes.filter(function (r) { return !P.routeCodes(r.id).length; }).map(function (r) { return r.id; })
+    .concat(RW.data.newRoutes.filter(function (q) { return !P.projectCodes(q).length; }).map(function (q) { return q.id; }))
+    .concat(E.allProjects().filter(function (q) { return !P.initCodes({ type: 'necProject', project: q.id }).length; }).map(function (q) { return q.id; }))
+    .concat(s.megaprojects.filter(function (m) { return m.proposed && !P.initCodes({ type: 'startMega', id: m.id }).length; }).map(function (m) { return m.id; }))
+    .concat(Object.keys(s.slotCap).filter(function (k) { return !P.initCodes({ type: 'capacity', route: k }).length; }));
+  check('Every route, segment and project has a place', !bare.length, bare.join(' '));
+  // election odds
+  var tri = 0, lostH = 0, lostS = 0, mids = 0, dem = 0, N = 2000;
+  for (var i = 0; i < N; i++) {
+    var q = { seed: 'e' + i }, v = { president: 'R', house: 'D', senate: 'D' };
+    P.elect(q, v, 8); if (v.president === 'D') dem++;
+    if (v.house === v.president && v.senate === v.president) { tri++; mids++; P.elect(q, v, 16); if (v.house !== v.president) lostH++; if (v.senate !== v.president) lostS++; }
+  }
+  check('Presidential elections are a coin flip and usually bring a trifecta', Math.abs(dem / N - 0.5) < 0.04 && Math.abs(tri / N - 0.75) < 0.04, (dem / N).toFixed(2) + ' ' + (tri / N).toFixed(2));
+  check('Midterms usually cost the president the House and often the Senate', Math.abs(lostH / mids - 0.9) < 0.04 && Math.abs(lostS / mids - 0.5) < 0.05, (lostH / mids).toFixed(2) + ' ' + (lostS / mids).toFixed(2));
+  // a game played through both elections
+  var g = E.newGame('pol2', { endless: true }), seen = [], seats0 = g.politics.houseSeats.join();
+  while (g.turn < 17 && !g.over) { g.inbox.forEach(function (e) { if (e.id === 'newAdmin' || e.id === 'newCongress') seen.push(e.id + g.turn); }); if (g.turn === 8) check('A new Congress brings new members', g.politics.houseSeats.join() !== seats0 && g.politics.congress === 121); g = go(g); }
+  check('Election cards come in January 2027, 2029 and 2031', seen.join() === 'newCongress0,newAdmin8,newCongress16', seen.join());
+  // discounts
+  var d = E.newGame('disc'); d.politics.houseSeats = []; d.politics.senateSeats = [];
+  var it = { type: 'startMega', id: 'nbSecaucus' }, small = { type: 'necProject', project: 'midLine' }, nat = { type: 'cidRound2' };
+  var full = E.initPc(d, it), f2 = E.initPc(d, small), f3 = E.initPc(d, nat); d.politics.senateSeats = ['NJ'];
+  check('A project in a member\'s state costs 1 less', E.initPc(d, it) === full - 1 && E.initPc(d, small) === f2 - 1);
+  d.politics.houseSeats = P.districts().filter(function (x) { return x.codes.indexOf('NWK') >= 0; }).map(function (x) { return x.id; });
+  check('Both chambers take 2 off a big project but 1 off a small one, and nothing off national lobbying', E.initPc(d, it) === full - 2 && E.initPc(d, small) === f2 - 1 && E.initPc(d, nat) === f3);
+  // refunds follow the price paid
+  var h = E.newGame('ref'); h.pc = 30; h.politics.senateSeats = ['MT']; h.politics.houseSeats = [];
+  var lh = E.clone(h.levers); lh.initiatives = [{ type: 'capacity', route: 'empire-builder', add: 1, offer: 0 }];
+  h = go(h, lh); check('A discounted request remembers what it cost', h.negotiations.length === 1 && h.negotiations[0].pc === RW.data.capacity.pc - 1);
+  // rides
+  var r = E.newGame('ride'); r.politics.houseSeats = []; r.politics.senateSeats = [];
+  var b0 = P.rideBonus(r, 'empire-builder'); r.politics.senateSeats = ['MT', 'ND']; var b1 = P.rideBonus(r, 'empire-builder'); r.politics.houseSeats = ['ND-0', 'MT-0'];
+  check('Rides earn more for each chamber, not each member', b0 === 0 && b1 === 1 && P.rideBonus(r, 'empire-builder') === 2);
+  // saves from before elections
+  var o = run(10, null, 'oldpol').s; delete o.politics; o.flags.adminFriendly = true; o.inbox = []; var m0 = JSON.stringify(o.meters); E.necEnsure(o);
+  check('An older save keeps its administration and gets a Congress, with no jump in relations', o.politics.president === 'D' && o.politics.congress === 121 && o.politics.houseSeats.length === 20 && JSON.stringify(o.meters) === m0);
+  var o2 = run(3, null, 'oldpol').s; delete o2.politics; E.necEnsure(o2);
+  check('An older save from before 2029 gets the real 2027 Congress', o2.politics.president === 'R' && o2.politics.house === 'D' && o2.politics.congress === 120 && !go(o2).over);
+  var o3 = E.newGame('oldcard'); while (o3.turn < 8) o3 = go(o3); delete o3.politics;
+  o3.inbox = o3.inbox.filter(function (e) { return e.id !== 'newAdmin'; }).concat([{ id: 'newAdmin', title: 'x', body: 'x', choices: [{ label: 'Noted' }], ctx: { friendly: true }, kind: 'info' }]);
+  E.necEnsure(o3); check('An older save with its new-administration card still open follows the card', o3.politics.president === 'D' && go(o3).meters.usdot > 50);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

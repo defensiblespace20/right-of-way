@@ -25,6 +25,8 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `js/data/nec.js` | The Northeast Corridor's four segments and their ceilings, Acela and Regional service patterns, the branch trains that join the corridor and where they can start and end, city-pair market shares, and Virginia's trains after Long Bridge |
 | `js/data/newroutes.js` | The 18 new-route projects from Amtrak Connects US and FRA Corridor ID, plus 9 Connects US routes Corridor ID passed over (dormant until a second round opens), each with its January 2027 status, sources and the rules for plans, host deals, funding and opening |
 | `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
+| `js/data/politics.js` | Election odds, party effects, House and Senate seats, and which stations each district, project and segment touches |
+| `js/engine/politics.js` | Elections, control of Congress, and the rail subcommittees' discounts and ride bonuses |
 | `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
 | `js/engine/assists.js` | The optional assists: fares, cars per train, crew hiring and overhauls set from the forecast |
 | `js/data/contact.js` | Where the Contact us form sends messages: a form-delivery service key (the owner's email address is held by the service, not in this code) |

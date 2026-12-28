@@ -231,5 +231,7 @@ RW.data.equipInfo = {
   "elecLoco": {"art": "acs64", "desc": "Siemens ACS-64 electric locomotives, built in Sacramento from 2013, haul NEC and Keystone trains at up to 125 mph."},
   "cabMetro": {"art": "metroCab", "desc": "Budd Metroliner cars of 1967 to 1969, rebuilt as cab cars so Keystone and other push-pull trains can reverse without turning the locomotive. They are older than Amfleet and are wearing out."},
   "cabUnit": {"art": "cabUnit", "desc": "Old locomotives stripped of their engines and kept as cab units with a baggage door: EMD F40PH \"cabbages\" (NPCUs), and P42 and HHP-8 units that can be converted the same way."},
-  "state": {"art": "stateCar", "desc": "Cars and locomotives that states own: California's bilevel California Cars and Surfliners, Midwest Siemens Venture coaches, Horizon cars and Siemens SC-44 Charger locomotives."}
+  "state": {"art": "stateMidwest", "desc": "Cars and locomotives the Midwestern states own: Siemens Venture coaches, Horizon cars and Siemens SC-44 Charger locomotives. Only Midwest routes use them."},
+  "stateCA": {"art": "stateCar", "desc": "California's bilevel California Cars and Surfliners, its Siemens Venture trains and their Charger locomotives. New state routes in Colorado and Arizona share this fleet."},
+  "stateNC": {"art": "stateNC", "desc": "The coaches and locomotives North Carolina owns for the Piedmont. New state routes in the Southeast share this fleet. It is small, so extra trips soon need more cars."}
 };

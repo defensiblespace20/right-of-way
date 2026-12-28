@@ -58,8 +58,15 @@ RW.data.orders = {
                   "describe": "More Siemens Charger diesels to finish retiring the P42 Genesis fleet. Each one retires a P42, unless you keep them in service on the Fleet tab."},
   "acelaOption": {"name": "NextGen Acela sets (added Alstom order)", "tranche": "5 sets", "unitWord": "sets", "maxTranches": 4, "pool": "acela2", "part": {"id": "nextgenOpt", "name": "NextGen Acela (added order)", "seats": 386, "avail": 0.85}, "units": 5, "costPer": 45, "firstQ": 8, "perQ": 1,
                   "describe": "Lengthen the Alstom production run after the 28th set. More Acela seats for the 2030s."},
-  "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 8, "pool": "state", "part": {"id": "stateNew", "name": "New state corridor cars (Siemens Venture)", "avail": 0.92}, "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
-                  "describe": "Siemens Venture cars added to the fleet the Midwest, California and North Carolina states own. They can run on any of the 13 routes that use state cars."},
+  "stateCars":   {"name": "Cars for the state-owned corridor fleet", "own": true, "tranche": "20 cars", "unitWord": "cars", "maxTranches": 8, "multi": [
+                    {"pool": "stateCA", "part": {"id": "stateNewCA", "name": "New California and Western state cars (Siemens Venture)", "avail": 0.92}, "units": 10, "perQ": 2, "word": "California and Western cars"},
+                    {"pool": "state", "part": {"id": "stateNew", "name": "New Midwest state cars (Siemens Venture)", "avail": 0.92}, "units": 10, "perQ": 2, "word": "Midwest cars"}],
+                  "mix": {"step": 5, "total": 20, "perCarQ": 0.2, "types": [
+                    {"k": "ca", "pool": "stateCA", "id": "stateNewCA", "name": "New California and Western state cars (Siemens Venture)", "word": "California and Western cars", "def": 10},
+                    {"k": "mw", "pool": "state", "id": "stateNew", "name": "New Midwest state cars (Siemens Venture)", "word": "Midwest cars", "def": 10},
+                    {"k": "nc", "pool": "stateNC", "id": "stateNewNC", "name": "New North Carolina and Southeastern state cars (Siemens Venture)", "word": "North Carolina and Southeastern cars", "def": 0}]},
+                  "units": 20, "costPer": 3.5, "firstQ": 8, "perQ": 4,
+                  "describe": "Siemens Venture cars added to the fleets the states own. Each fleet runs only its own states' routes, so choose how many cars go to California and the West, the Midwest, and North Carolina and the Southeast."},
   "ldFleet":     {"name": "New single-level long-distance cars", "tranche": "120 cars, in the mix you choose,", "maxTranches": 5, "multi": [
                     {"pool": "amfleet2", "part": {"id": "ldNewCoach", "name": "New long-distance coaches", "avail": 0.92}, "units": 60, "perQ": 6, "word": "coaches"},
                     {"pool": "vlSleeper", "part": {"id": "ldNewSleeper", "name": "New long-distance sleepers", "avail": 0.92}, "units": 30, "perQ": 3, "word": "sleepers"},
@@ -183,7 +190,7 @@ RW.data.ordersSrc = {"all": ["est", "Unit prices are estimates from published co
 
 // ---------- fleet life extension ----------
 RW.data.lifeExt = {"costPerUnit": 0.25, "shopQ": 2, "shopAvailCut": 0.08, "conditionGain": 0.12, "lastsQ": 12, "decayFactor": 0.5, "pc": 2,
-  "exclude": ["acela2", "airo", "state"],
+  "exclude": ["acela2", "airo", "state", "stateCA", "stateNC"],
   "src": ["est", "A heavy overhaul program: cars rotate through the shops for two quarters, then wear more slowly for three years"]};
 
 // ---------- executive hires ----------
@@ -196,8 +203,18 @@ RW.data.executives = [
   {"id": "cso", "title": "Chief Safety Officer", "effect": "Safety index +0.8 a quarter", "safetyQ": 0.8}
 ];
 RW.data.execRules = {"slotEach": 1, "searchCost": 1.2, "salaryQ": 0.6, "pc": 3, "rampQ": 1, "poachChanceQ": 0.02, "board": 2,
-  "first": ["Dana", "Marcus", "Priya", "Elena", "Tomás", "Grace", "Wen", "Olu", "Rachel", "Sam", "Ines", "Gordon"],
-  "last": ["Okafor", "Lindqvist", "Ramirez", "Chen", "Whitfield", "Haddad", "Novak", "Brennan", "Iyer", "Castellano", "Moreau", "Sato"],
+  "first": ["Dana", "Marcus", "Priya", "Elena", "Tomás", "Grace", "Wen", "Olu", "Rachel", "Sam", "Ines", "Gordon", "Aisha", "Andre",
+    "Beatriz", "Benjamin", "Camille", "Carlos", "Catherine", "Chidi", "Claire", "Daniel", "Deborah", "Diego", "Eleanor", "Emeka", "Farah", "Felix",
+    "Fiona", "Gabriel", "Hannah", "Hassan", "Helen", "Hiroshi", "Imani", "Isaac", "Jasmine", "Joanna", "Jorge", "Joseph", "Karen", "Kenji",
+    "Kofi", "Laila", "Leah", "Leon", "Lucia", "Malik", "Margaret", "Maya", "Mei", "Michael", "Nadia", "Naomi", "Nathan", "Omar",
+    "Patrick", "Paula", "Rafael", "Renee", "Robert", "Rosa", "Samir", "Simone", "Sofia", "Stephen", "Tanya", "Teresa", "Theo", "Valerie",
+    "Victor", "Vikram", "Walter", "Yolanda", "Yusuf", "Zoe"],
+  "last": ["Okafor", "Lindqvist", "Ramirez", "Chen", "Whitfield", "Haddad", "Novak", "Brennan", "Iyer", "Castellano", "Moreau", "Sato", "Abbott", "Adeyemi",
+    "Alvarez", "Bakshi", "Barrett", "Becker", "Bennett", "Bianchi", "Booker", "Calloway", "Campbell", "Chaudhry", "Cohen", "Delgado", "Donovan", "Dubois",
+    "Eriksen", "Espinoza", "Farouk", "Fitzgerald", "Fletcher", "Fontaine", "Gallagher", "Goldberg", "Greene", "Gupta", "Hamilton", "Hargrove", "Hernandez", "Hoang",
+    "Ibrahim", "Jefferson", "Johansson", "Kapoor", "Kim", "Kowalski", "Larsen", "Lombardi", "Mbeki", "McAllister", "Medina", "Mendoza", "Mitchell", "Nakamura",
+    "Nguyen", "Nwosu", "Oduya", "Ortega", "Park", "Patel", "Petrov", "Quinn", "Rosenthal", "Salazar", "Santiago", "Schroeder", "Shapiro", "Silva",
+    "Sokolov", "Sullivan", "Tanaka", "Thornton", "Vasquez", "Wallace", "Washington", "Yamamoto", "Zhang", "Zielinski"],
   "src": ["est", "Effects are game estimates. Names are fictional and drawn at random"]};
 
 // ---------- labor bargaining ----------

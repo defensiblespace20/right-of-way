@@ -177,11 +177,27 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { rel: { riders: -3 }, shocks: [{ type: 'riders', value: 0.10, routes: ['surfliner'] }] }
     ] });
 
-  sched({ id: 'newAdmin', turns: [8, 24, 40, 56, 72, 88, 104, 120, 136, 152, 168, 184, 200], kind: 'info', setup: function (s) { return { friendly: E().rand(s) < 0.5 }; }, card: function (s, ctx) { return {
-    title: 'A new administration',
-    body: ctx.friendly ? 'The new Transportation Secretary calls intercity rail a priority and wants a fresh grant agreement.' : 'The new Transportation Secretary wants Amtrak to cut its federal operating support and review long-distance routes.',
-    choices: [{ label: 'Noted', detail: ctx.friendly ? 'USDOT resets to 60.' : 'USDOT resets to 40; next grants trend lower.' }] }; },
-    effects: [function (s, ctx) { var e = { rel: {} }; e.rel.usdot = (ctx.friendly ? 60 : 40) - s.meters.usdot; e.flags = { adminFriendly: ctx.friendly }; return e; }] });
+  // Elections (js/engine/politics.js): a new Congress every other January, with a new or returning administration every
+  // fourth. The vote is drawn as the quarter opens (RW.politics.newTurn), so the card reports it.
+  function seatsText(s) {
+    var P = RW.politics, p = s.politics, on = p.houseSeats.filter(function (id) { return P.district(id).codes.length; });
+    return 'The rail subcommittees have new members. House districts on the rail map: ' + (on.map(P.districtName).join('; ') || 'none') + '. Senate: ' + p.senateSeats.map(P.stateName).join(', ') + '. Projects that touch these places cost a little less political capital, and on-time congressional rides there win more with authorizers. The Hosts and partners tab lists the routes.';
+  }
+  function congressDetail(s) { var P = RW.politics; return 'Appropriators and authorizers now drift toward ' + P.rest(s, 'approps') + '.'; }
+  sched({ id: 'newAdmin', every: 8, kind: 'info', when: function (s) { return RW.politics.isPresidential(s.turn); },
+    setup: function (s) { var p = s.politics; return { friendly: p.president === 'D', party: p.president, changed: !p.before || p.before.president !== p.president }; },
+    card: function (s, ctx) { var p = s.politics, U = RW.data.politics.usdot[ctx.party]; return {
+    title: ctx.changed ? 'A new administration and a new Congress' : RW.data.politics.parties[ctx.party].who + ' keep the White House',
+    body: (ctx.changed ? RW.data.politics.parties[ctx.party].who + ' won the White House. ' : RW.data.politics.parties[ctx.party].who + ' kept the White House. ') + (ctx.friendly ? 'The Transportation Secretary calls intercity rail a priority and wants a fresh grant agreement.' : 'The Transportation Secretary wants Amtrak to cut its federal operating support and review long-distance routes.') + ' ' + RW.politics.control(p) + '. ' + seatsText(s),
+    choices: [{ label: 'Noted', detail: (ctx.changed ? 'USDOT moves to ' + U + ' and drifts toward it while this party holds the White House' : 'USDOT keeps drifting toward ' + U) + (ctx.friendly ? '; grants trend higher. ' : '; grants trend lower. ') + congressDetail(s) }] }; },
+    // cards drawn up before elections were simulated carry only "friendly", and always reset USDOT
+    effects: [function (s, ctx) { var e = { flags: { adminFriendly: ctx.friendly } }; if (ctx.changed !== false) e.rel = { usdot: (ctx.friendly ? 60 : 40) - s.meters.usdot }; return e; }] });
+  sched({ id: 'newCongress', turns: [0], every: 8, kind: 'info', when: function (s) { return !RW.politics.isPresidential(s.turn); },
+    card: function (s) { var p = s.politics, b = p.before, lost = b && (b.house !== p.house || b.senate !== p.senate), first = s.turn === 0; return {
+    title: (first ? 'The 120th Congress takes office' : 'The midterms: ' + (lost ? 'Congress changes hands' : 'no change in control')),
+    body: (first ? 'After the 2026 midterms, ' : '') + RW.politics.control(p) + ', with a ' + RW.data.politics.parties[p.president].name + ' administration. ' + seatsText(s),
+    choices: [{ label: 'Noted', detail: congressDetail(s) + ' USDOT ' + (first ? 'drifts' : 'keeps drifting') + ' toward ' + RW.politics.rest(s, 'usdot') + '.' }] }; },
+    effects: [{}] });
 
   // the 2029 ADA deadline: the reaction scales with how close Amtrak came (about 200 stations are its responsibility)
   var ADA_TIERS = [
@@ -245,7 +261,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { opCost: 8, rel: { riders: 1 }, shocks: [{ type: 'weather', key: 'LD', value: 1.05 }, { type: 'weather', key: 'SS', value: 1.1 }] }
     ] });
 
-  card({ id: 'tunnelFault', weight: function (s) { var ert = s.megaprojects.filter(function (m) { return m.id === 'ert'; })[0]; return 0.06 + (ert && !ert.done ? 0.06 : 0); }, card: function () { return {
+  // NEC failures are likelier when the corridor is run down and rarer in good repair
+  function repairK(s) { var X = RW.data.params.eventOdds.repair; return E().clamp(1 - X.k * (s.sogr - X.mid), X.min, X.max); }
+  card({ id: 'tunnelFault', weight: function (s) { var ert = s.megaprojects.filter(function (m) { return m.id === 'ert'; })[0]; return (0.06 + (ert && !ert.done ? 0.06 : 0)) * repairK(s); }, card: function () { return {
     title: 'Power fault in the East River Tunnels',
     body: 'A traction power failure under the East River has stopped trains into Penn Station during the evening peak. LIRR and NJ TRANSIT are affected too.',
     choices: [
@@ -444,7 +462,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s) { var peb = E().rand(s) < 0.3; if (peb) s.costIndex *= 1.008; return { rel: { labor: -12 }, bc: peb ? -3 : 0, note: peb ? 'A Presidential Emergency Board recommended 3.5% a year; Congress adopted it.' : 'Mediation produced a 3% deal.' }; }
     ] });
 
-  card({ id: 'hearing', weight: function (s) { return 0.07 + 0.03 * Object.keys(s.crises).filter(function (k) { return s.crises[k]; }).length; }, card: function () { return {
+  // how likely a hostile hearing is: crises raise the odds; good relations with Congress and trains on time lower them
+  function hearingOdds(s) {
+    var X = RW.data.params.eventOdds, H = X.hearing, last = s.history[s.history.length - 1];
+    var rel = (s.meters.authorizers + s.meters.approps) / 2, otp = last && isFinite(last.otp) ? last.otp : H.otpMid;
+    var k = E().clamp(1 - H.relK * (rel - H.relMid), H.min, H.max) * E().clamp(1 - H.otpK * (otp - H.otpMid), H.min, H.max);
+    return (H.base + H.perCrisis * Object.keys(s.crises).filter(function (c) { return s.crises[c]; }).length) * k;
+  }
+  card({ id: 'hearing', weight: hearingOdds, card: function () { return {
     title: 'A hostile oversight hearing',
     body: 'The House committee wants you to explain on-time performance, losses on long-distance trains and Acela\'s troubles.',
     choices: [
@@ -513,14 +538,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var X = RW.data.privateOperator, n = Math.round(X.cars * share), cost = n * X.pricePer * (share < 1 ? X.halfPremium : 1) * s.costIndex;
     E().chargeCapital(s, cost);
     s.flags.privateOpBought = s.turn;
-    s.pools.state.parts.push({ id: 'ventureBought', name: 'Venture cars bought from a failed private operator', units: 0, target: n, perQuarter: n, startTurn: s.turn + 1, age: X.age, avail: X.avail, avail0: X.avail });
-    return { rel: share < 1 ? { states: 2 } : { states: 4, usdot: 2, authorizers: -1 }, note: 'Bought ' + n + ' Venture cars from the failed private operator for $' + Math.round(cost) + 'M. They join the state fleet next quarter.' };
+    // they go to the states' fleet with the least room to spare (it was built for Florida, so any of them could use it)
+    var pc = E().poolCheck(s, s.levers), to = ['state', 'stateCA', 'stateNC'].filter(function (id) { return pc[id] && pc[id].needed > 0; }).sort(function (a, b) { return Math.min(0, pc[a].spare) - Math.min(0, pc[b].spare) || pc[b].needed - pc[a].needed; })[0] || 'state';
+    s.pools[to].parts.push({ id: 'ventureBought', name: 'Venture cars bought from a failed private operator', units: 0, target: n, perQuarter: n, startTurn: s.turn + 1, age: X.age, avail: X.avail, avail0: X.avail });
+    return { rel: share < 1 ? { states: 2 } : { states: 4, usdot: 2, authorizers: -1 }, note: 'Bought ' + n + ' Venture cars from the failed private operator for $' + Math.round(cost) + 'M. They join the ' + s.pools[to].name + ' next quarter.' };
   }
 
   // ---------- queueing ----------
   function queueScheduled(s) {
+    RW.politics.newTurn(s);
     // a new administration is announced before that February's grant request is drawn up
-    Object.keys(SCHED).sort(function (a, b) { return (b === 'newAdmin') - (a === 'newAdmin'); }).forEach(function (id) {
+    Object.keys(SCHED).sort(function (a, b) { return (b === 'newAdmin' || b === 'newCongress') - (a === 'newAdmin' || a === 'newCongress'); }).forEach(function (id) {
       var d = SCHED[id];
       if (d.when && !d.when(s)) return;
       if ((d.turns && d.turns.indexOf(s.turn) >= 0) || (d.every && s.turn > 0 && s.turn % d.every === 0 && (!d.turns || d.turns.indexOf(s.turn) < 0))) {
@@ -641,7 +669,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         it.add = Math.min(+it.add, Math.floor(room));
       }
       var d = E().capacityDeal(s, r, +it.add, +it.offer || 0);
-      s.negotiations.push({ route: key, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who });
+      s.negotiations.push({ route: key, add: +it.add, resolveTurn: s.turn + d.lag, chance: d.chance, amtrakCost: d.amtrakCost, stateShare: d.stateShare, who: d.who, pc: it.paid });
       s.eventOpCost = (s.eventOpCost || 0) + RW.data.capacity.studyCost;
       R.notes.push('Opened capacity talks for the ' + E().capName(s, key) + ' with ' + d.who.join(' and ') + '. An answer is due in ' + d.lag + ' quarter' + (d.lag > 1 ? 's' : '') + '.');
     } };
@@ -664,7 +692,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var k = RW.data.stopgap.kinds[it.kind], n = E().clamp(Math.round(+it.cars), 1, k.maxCars);
       if (it.kind === 'reactivate') { n = Math.min(n, s.storedStock); if (n <= 0) { R.notes.push('No stored cars are left to reactivate.'); return; } s.storedStock -= n; }
       if (it.kind === 'lease') {
-        var meter = it.pool === 'state' ? s.meters.states : s.meters.necPartners;
+        var meter = s.pools[it.pool].stateOwned ? s.meters.states : s.meters.necPartners;
         if (meter < RW.data.stopgap.kinds.lease.partnerMin) { R.notes.push('No commuter agency would lease cars: relations are too poor.'); return; }
       }
       E().chargeCapital(s, k.upfrontPerCar * n);
@@ -722,14 +750,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // cars for the state-owned pool: it = { type: 'stateCarsCo' | 'stateCarsFull', tranches }
   var SC = RW.data.orderRules.stateCars;
   RW.initiatives.stateCarsCo = { name: 'Order state corridor cars, co-funded with the states', pc: SC.cofundPc, group: 'Equipment',
-    describe: 'Add Siemens Venture cars to the fleet the states own, with the states paying half. Costs political capital, and the states must be on good enough terms to put up their share.',
+    describe: 'Add Siemens Venture cars to the fleets the states own, with the states paying half. Costs political capital, and the states must be on good enough terms to put up their share.',
     apply: function (s, it, R) {
       if (s.meters.states < SC.cofundMinStates) { R.notes.push('The states declined to co-fund new cars: relations are too poor.' + E().refused(s, SC.cofundPc)); return; }
-      placeOrder(s, 'stateCars', it.tranches, R, 1 - SC.cofundShare, SC.cofundMeters, 'co-funded with the states', it.finance);
+      placeOrder(s, 'stateCars', it.tranches, R, 1 - SC.cofundShare, SC.cofundMeters, 'co-funded with the states', it.finance, it.mix);
     } };
   RW.initiatives.stateCarsFull = { name: 'Buy state corridor cars outright', pc: 0, group: 'Equipment',
-    describe: 'Amtrak pays the full price for Siemens Venture cars for the state-owned fleet. No political capital, and the states welcome it, but it costs twice as much as a co-funded order.',
-    apply: function (s, it, R) { placeOrder(s, 'stateCars', it.tranches, R, 1, SC.fullMeters, 'paid in full by Amtrak', it.finance); } };
+    describe: 'Amtrak pays the full price for Siemens Venture cars for the state-owned fleets. No political capital, and the states welcome it, but it costs twice as much as a co-funded order.',
+    apply: function (s, it, R) { placeOrder(s, 'stateCars', it.tranches, R, 1, SC.fullMeters, 'paid in full by Amtrak', it.finance, it.mix); } };
   // financing: it = { type: 'bond' | 'rrif', amount }
   var FI = RW.data.finance;
   RW.initiatives.bond = { name: 'Issue bonds', pc: FI.bond.pc, group: 'Financing',
@@ -799,7 +827,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var X = RW.data.ldState, r = s.routes.filter(function (q) { return q.id === it.route; })[0];
       if (!r || E().ldStateCands(s).indexOf(r) < 0) return;
       s.eventOpCost = (s.eventOpCost || 0) + X.studyCost;
-      s.ldStatePending = (s.ldStatePending || []).concat([{ route: r.id, resolveTurn: s.turn + X.lagQ, chance: E().ldStateChance(s) }]);
+      s.ldStatePending = (s.ldStatePending || []).concat([{ route: r.id, resolveTurn: s.turn + X.lagQ, chance: E().ldStateChance(s), pc: it.paid }]);
       R.notes.push('Asked the states along the ' + r.name + ' to help pay for daily service. An answer is due ' + E().turnInfo(s.turn + X.lagQ).label + '.');
     } };
   // it = { type: 'necTransfer', amount }: move NEC surplus to the National Network account
@@ -905,14 +933,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var X = SPX.hsr, d = E().hsrSeg(it.segment); s.hsr = s.hsr || {};
       if (!d || s.hsr[d.id] || (s.hsrPending || []).some(function (a) { return a.id === d.id; }) || s.flags['hsrRetry_' + d.id] > s.turn) return;
       E().chargeCapital(s, X.studyCost * s.costIndex);
-      s.hsrPending = (s.hsrPending || []).concat([{ id: d.id, resolveTurn: s.turn + 1, chance: E().hsrChance(s, d) }]);
+      s.hsrPending = (s.hsrPending || []).concat([{ id: d.id, resolveTurn: s.turn + 1, chance: E().hsrChance(s, d), pc: it.paid }]);
       R.notes.push('Asked the track owner to allow faster trains: ' + d.name + '.');
     } };
   // corridor upgrades: it = { type: 'upgSidings' | 'upgDouble' | 'upgSpeed' | 'upgElectrify', route }
   ['sidings', 'double', 'speed', 'electrify'].forEach(function (k) {
     var K = RW.data.upgrades.kinds[k], t = 'upg' + k.charAt(0).toUpperCase() + k.slice(1);
     RW.initiatives[t] = { name: K.name, pc: K.pc, group: 'Corridor upgrades', upgKind: k, describe: K.describe,
-      apply: function (s, it, R) { E().upgApply(s, { route: it.route, kind: k }, R); } };
+      apply: function (s, it, R) { E().upgApply(s, { route: it.route, kind: k, paid: it.paid }, R); } };
   });
   // cab unit conversions: it = { type: 'cabP42' | 'cabHhp' }
   [['cabP42', 'p42'], ['cabHhp', 'hhp']].forEach(function (x) {
@@ -1060,7 +1088,10 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     apply: function (s, it, R) {
       var X = RW.data.execRules, d = E().execDef(it.role);
       if (!d || s.execs[it.role]) return;
-      var name = X.first[Math.floor(E().rand(s) * X.first.length)] + ' ' + X.last[Math.floor(E().rand(s) * X.last.length)];
+      // no two people in office share a first or last name
+      var used = Object.keys(s.execs).map(function (k) { return s.execs[k] ? s.execs[k].name.split(' ') : []; });
+      var pick = function (list, i) { var free = list.filter(function (n) { return !used.some(function (u) { return u[i] === n; }); }); return free[Math.floor(E().rand(s) * free.length)]; };
+      var name = pick(X.first, 0) + ' ' + pick(X.last, 1);
       s.execs[it.role] = { name: name, hired: s.turn };
       s.eventOpCost = (s.eventOpCost || 0) + X.searchCost;
       s.bcEventDelta = (s.bcEventDelta || 0) + X.board;
@@ -1068,7 +1099,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push('Hired ' + name + ' as ' + d.title + '.');
     } };
 
-  RW.events = { queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED, make: function (s, id) { var d = find(id); return d ? inst(d, s, d.setup ? d.setup(s) : {}) : null; } };
+  RW.events = { hearingOdds: hearingOdds, queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED, make: function (s, id) { var d = find(id); return d ? inst(d, s, d.setup ? d.setup(s) : {}) : null; } };
 })(RW);
 
 if (typeof module !== 'undefined') module.exports = RW;

@@ -439,6 +439,69 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   // a save from before the Airo types: the eastern order splits into dual-mode and battery sets, the 10-car
   // electric sets are added, and option orders already placed are dual-mode
+  // saves from before the states' cars were split had one national pool. Each fleet gets the share its timetable
+  // uses today, so any shortage or surplus carries over evenly; cars bought for a route stay with that route's fleet
+  function stateSplit(s) {
+    if (!s.pools || !s.pools.state || s.pools.stateCA) return;
+    fleetModel(s);
+    var ids = ['state', 'stateCA', 'stateNC'], home = {}, use = {}, old = s.pools.state, defs = {};
+    D.routes.concat((D.newRoutes || []).filter(function (p) { return p.route; }).map(function (p) { return p.route; })).forEach(function (r) {
+      ids.forEach(function (id) { if (r.pools.indexOf(id) >= 0) home[r.id] = id; });
+    });
+    D.fleet.forEach(function (p) { defs[p.id] = p; });
+    var remap = function (arr, rid) { return arr && arr.map(function (id) { return id === 'state' ? home[rid] || 'state' : id; }); };
+    s.routes.forEach(function (r) { r.pools = remap(r.pools, r.id); r.ownPools = remap(r.ownPools, r.id); });
+    ids.forEach(function (id) { use[id] = poolDemand(s, id, true); });
+    var all = sum(ids, function (id) { return use[id]; }) || 1;
+    ids.forEach(function (id) { use[id] = Math.max(0.03, use[id] / all); });
+    all = sum(ids, function (id) { return use[id]; });
+    ids.forEach(function (id) { use[id] /= all; });
+    // whole cars, shared by weight, that still add up to n
+    function split(n, w) {
+      var tot = sum(ids, function (id) { return w[id]; }) || 1, out = {}, left = n;
+      ids.forEach(function (id) { out[id] = Math.floor(n * w[id] / tot); left -= out[id]; });
+      ids.slice().sort(function (a, b) { return (n * w[b] / tot - out[b]) - (n * w[a] / tot - out[a]); }).forEach(function (id) { var k = Math.min(1, Math.max(0, left)); out[id] += k; left -= k; });
+      return out;
+    }
+    function rename(pid, id) { return id === 'state' ? pid : pid.replace(/(-\d+)?$/, id.slice(5) + '$1'); }
+    var parts = { state: [], stateCA: [], stateNC: [] }, own = { state: 0, stateCA: 0, stateNC: 0 }, shared = [];
+    old.parts.forEach(function (pt) {
+      var m = pt.id.match(/^(nr|trips)-(.*)$/), pj = m && m[1] === 'nr' ? projectDef(m[2]) : null;
+      var id = m && home[pj ? (pj.kind === 'new' ? pj.id : pj.target) : m[2]];
+      if (id) { parts[id].push(pt); own[id] += pt.units; } else shared.push(pt);
+    });
+    // the rest is shared out so that each fleet ends with its share of the whole
+    var total = sum(old.parts, function (pt) { return pt.units; }), w = {};
+    ids.forEach(function (id) { w[id] = Math.max(0.001 * total, use[id] * total - own[id]); });
+    var where = {};
+    shared.forEach(function (pt) {
+      var u = split(pt.units, w), t = pt.target ? split(pt.target, w) : null; where[pt.id] = [];
+      ids.forEach(function (id) {
+        var units = u[id], target = t ? Math.max(t[id], units) : 0;
+        if (units < 0.5 && !(target > units)) return;
+        var x = clone(pt); x.id = rename(pt.id, id); x.units = units;
+        if (pt.id === 'stateCars') x.name = defs[id].parts[0].name;
+        if (pt.stopgap) x.name = pt.name.replace(/\(\d+\)$/, '(' + units + ')');
+        if (t) { x.target = target; x.perQuarter = pt.perQuarter * target / pt.target; }
+        if (pt.frac) x.frac = pt.frac * w[id] / sum(ids, function (k) { return w[k]; });
+        parts[id].push(x); where[pt.id].push({ pool: id, id: x.id });
+      });
+    });
+    ids.forEach(function (id) {
+      var pl = clone(old); pl.id = id; pl.name = defs[id].name; if (defs[id].minor) pl.minor = true;
+      ['supply', 'seats', 'demand', 'supply0', 'seats0', 'demand0', 'overhead'].forEach(function (k) { if (typeof pl[k] === 'number') pl[k] *= use[id]; });
+      pl.parts = parts[id]; s.pools[id] = pl;
+    });
+    (s.orders || []).forEach(function (o) {
+      if (!o.parts) return;
+      var np = []; o.parts.forEach(function (x) { if (x.pool === 'state' && where[x.id]) np = np.concat(where[x.id]); else np.push(x); }); o.parts = np;
+    });
+    var sg = []; (s.stopgapOrders || []).forEach(function (o) {
+      if (o.pool !== 'state' || o.done) { sg.push(o); return; }
+      var c = split(o.cars, w); ids.forEach(function (id) { if (c[id] > 0) { var x = clone(o); x.pool = id; x.cars = c[id]; sg.push(x); } });
+    });
+    if (s.stopgapOrders) s.stopgapOrders = sg;
+  }
   function airoEnsure(s) {
     var pl = s.pools && s.pools.amfleet1; if (!pl || !AIRO()) return;
     var old = pl.parts.filter(function (pt) { return pt.id === 'airoNec'; })[0];
@@ -752,11 +815,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     o.total = o.base + o.exec + o.track + o.spend; return o;
   }
   // political capital an initiative costs: most have a fixed cost; a proposed megaproject's depends on its size
-  function initPc(s, it) {
+  // before any discount, then less when the work touches the district or state of a rail subcommittee member
+  function initPcBase(s, it) {
     var d = RW.initiatives[it.type]; if (!d) return 0;
     if (it.type === 'startMega') { var m = (s.megaprojects || []).filter(function (x) { return x.id === it.id; })[0]; return m ? m.pc || 0 : 0; }
     return d.pc || 0;
   }
+  function initPc(s, it) { var pc = initPcBase(s, it); return pc - RW.politics.discount(s, it, pc); }
   // a proposed megaproject draws no money and does nothing until it is started (initiative startMega)
   function megaIdle(m) { return !!m.proposed && !m.started; }
   function megaStartBlocked(s, id) {
@@ -820,7 +885,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         if (s.levers && s.levers.routes[r.id]) s.levers.routes[r.id].rt = 1;
         s.meters.states = clamp(s.meters.states + D.ldState.states, 0, 100);
         R.notes.push('The states along the ' + r.name + ' agreed to pay ' + Math.round(100 * D.ldState.share) + '% of the loss on added trips. It is set to run every day from next quarter; it will need more cars.');
-      } else R.notes.push('The states along the ' + r.name + ' declined to help pay for daily service.' + refused(s, D.ldState.pc));
+      } else R.notes.push('The states along the ' + r.name + ' declined to help pay for daily service.' + refused(s, paid(a, D.ldState.pc)));
       return false;
     });
   }
@@ -963,7 +1028,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     }
   }
   function necEnsure(s) {
-    megaEnsure(s); cabEnsure(s); restoreEnsure(s); airoEnsure(s);
+    if (RW.politics) RW.politics.ensure(s);
+    stateSplit(s); megaEnsure(s); cabEnsure(s); restoreEnsure(s); airoEnsure(s);
     if (RW.buses && s.levers) RW.buses.ensure(s, s.levers);
     // saves from before state trains counted nearly in full re-base their starting frequencies the same way
     if (D.nec && s.necSeg && s.necBase && s.necBase.wv !== 2) necBaseFreq(s);
@@ -1376,7 +1442,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     // 0. apply event choices from the inbox, then initiatives
     s.inbox.forEach(function (e) { if (e.choice !== undefined) { RW.events.applyChoice(s, e, R); } });
     s.inbox = [];
-    lv.initiatives.forEach(function (it) { stream('init|' + JSON.stringify(it)); var pcIt = initPc(s, it); RW.initiatives[it.type].apply(s, it, R); s.pc -= pcIt; });
+    lv.initiatives.forEach(function (it) { stream('init|' + JSON.stringify(it)); var pcIt = initPc(s, it); it.paid = pcIt; RW.initiatives[it.type].apply(s, it, R); s.pc -= pcIt; });
     lv.initiatives = [];
     renewPrograms(s, lv, R);
     stream('operations');
@@ -1479,7 +1545,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       } else {
         s.capRetry[key] = s.turn + D.capacity.retryWaitQ;
         n.who.forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] + D.capacity.failMeter, 0, 100); });
-        R.notes.push('Capacity talks for the ' + nm + ' failed. You can try again from ' + turnInfo(s.capRetry[key]).label + '.' + refused(s, D.capacity.pc));
+        R.notes.push('Capacity talks for the ' + nm + ' failed. You can try again from ' + turnInfo(s.capRetry[key]).label + '.' + refused(s, paid(n, D.capacity.pc)));
       }
       return false;
     });
@@ -1647,7 +1713,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       pl.overhaul = lv.overhaul[id]; pl.cannibal = !!lv.cannibal[id];
       pl.ohFunded = pl.ohFunded === undefined ? 1 : pl.ohFunded;  // set by last quarter's capital
       pl.condition = clamp(pl.condition - decay + oh * pl.ohFunded - (pl.cannibal ? p.fleet.cannibalDecay : 0) + (old < 35 ? 0.002 : 0), 0.3, 1.1);
-      pl.mechFactor = id === 'state' ? 1 : clamp(s.crafts.mechanical.eff + 0.03, 0.7, 1.0);
+      pl.mechFactor = pl.stateOwned ? 1 : clamp(s.crafts.mechanical.eff + 0.03, 0.7, 1.0);
       if (le && s.turn < le.shopUntil) pl.mechFactor *= 1 - D.lifeExt.shopAvailCut;
       pl.supply = poolSupply(pl, 'units');
       pl.seats = poolSupply(pl, 'seats');
@@ -1906,7 +1972,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
     // 10. stakeholders and board
     var m = s.meters;
-    Object.keys(m).forEach(function (k) { if (k !== 'board') m[k] += p.meterReversion * (50 - m[k]); });
+    Object.keys(m).forEach(function (k) { if (k !== 'board') m[k] += p.meterReversion * (RW.politics.rest(s, k) - m[k]); });
     Object.keys(s.hosts).forEach(function (h) {
       m[h] += Math.min(5, 0.8 * (+lv.incentives[h] || 0));
       if (s.hosts[h].stb && !s.hosts[h].stb.done) m[h] -= 2;
@@ -2403,6 +2469,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // A refusal gives back part of the political capital the ask cost (params refusalRefund). Returns the sentence that
   // tells the player. The cap on banked capital is applied when the quarter closes.
+  // what a request cost when it was made; requests in older saves paid the full price
+  function paid(a, pc) { return a.pc === undefined ? pc : a.pc; }
   function refused(s, pc) {
     var back = (pc || 0) * D.params.refusalRefund;
     if (!(back > 0)) return '';
@@ -2707,7 +2775,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var r = upgTarget(s, it.route), kind = it.kind;
     if (upgBlocked(s, r, kind)) return;
     var K = UPG().kinds[kind];
-    s.upgPending = (s.upgPending || []).concat([{ route: r.id, kind: kind, resolveTurn: s.turn + upgLag(r), chance: upgChance(s, r) }]);
+    s.upgPending = (s.upgPending || []).concat([{ route: r.id, kind: kind, resolveTurn: s.turn + upgLag(r), chance: upgChance(s, r), pc: it.paid }]);
     var fr = upgOwners(r);
     R.notes.push(K.name + ' on the ' + r.name + ': ' + (fr.length ? 'asked ' + fr.map(ownerLabel).join(' and ') + ' to allow the work; an answer is due ' + turnInfo(s.turn + upgLag(r)).label + '.' : 'the owners have agreed; work starts next quarter.'));
   }
@@ -2728,7 +2796,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       } else {
         s.flags['upgRetry_' + key] = now + X.retryQ;
         upgOwners(r).forEach(function (h) { if (s.meters[h] !== undefined) s.meters[h] = clamp(s.meters[h] - 1, 0, 100); });
-        R.notes.push(upgOwnerNames(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.' + refused(s, K.pc));
+        R.notes.push(upgOwnerNames(r).join(' and ') + ' turned down ' + K.name.toLowerCase() + ' on the ' + r.name + '. You can ask again in ' + turnInfo(now + X.retryQ).label + '.' + refused(s, paid(a, K.pc)));
       }
       return false;
     });
@@ -2801,7 +2869,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var ra = s.rideAlong;
     if (ra && ra.turn === s.turn) {
       var r = s.routes.filter(function (q) { return q.id === ra.route; })[0], otp = r && r.q ? r.q.otp : 75, eff, msg;
-      if (rand(s) < otp / 100) { eff = X.rideAlong.onTime; msg = 'The congressional ride on the ' + r.name + ' arrived on time. The members came away impressed.'; }
+      if (rand(s) < otp / 100) {
+        var home = r ? RW.politics.members(s, RW.politics.routeCodes(r.id)) : { chambers: 0 };
+        eff = clone(X.rideAlong.onTime); eff.authorizers += RW.politics.rideBonus(s, r.id);
+        msg = 'The congressional ride on the ' + r.name + ' arrived on time. The members came away impressed.' + (home.chambers ? ' It ran through the home ground of rail subcommittee members (' + RW.politics.memberText(home) + '), so authorizers gained ' + eff.authorizers + ' instead of ' + X.rideAlong.onTime.authorizers + '.' : '');
+      }
       else if (rand(s) < X.rideAlong.stuckShare) { eff = X.rideAlong.stuck; msg = 'The congressional ride on the ' + r.name + ' sat for hours behind a freight train. It made the news.'; }
       else { eff = X.rideAlong.late; msg = 'The congressional ride on the ' + r.name + ' ran late. The members noticed.'; }
       Object.keys(eff).forEach(function (k) { if (k === 'board') s.bcEventDelta = (s.bcEventDelta || 0) + eff[k]; else s.meters[k] = clamp(s.meters[k] + eff[k], 0, 100); });
@@ -2819,7 +2891,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         R.notes.push('The track owner agreed to faster trains: ' + d.name + '. Amtrak pays $' + Math.round(c) + 'M, the state the rest; faster schedules from ' + turnInfo(s.turn + 1 + X.hsr.buildQ).label + '.');
       } else {
         s.flags['hsrRetry_' + a.id] = s.turn + 1 + X.hsr.retryQ;
-        R.notes.push('The track owner turned down faster trains: ' + d.name + '.' + refused(s, X.hsr.pc));
+        R.notes.push('The track owner turned down faster trains: ' + d.name + '.' + refused(s, paid(a, X.hsr.pc)));
       }
       return false;
     });
@@ -3077,12 +3149,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push(pj.name + ': Amtrak is paying for the service development plan ($' + planCost(pj) + 'M); it will be finished in ' + turnInfo(st.planUntil).label + '.');
     } else if (kind === 'host') {
       var h = projectHost(s, pj), offer = it.offer ? 1 : 0;
-      st.pending.host = { resolveTurn: s.turn + h.lag, chance: hostChance(s, pj, offer), offer: offer, cost: offer ? hostOfferCost(s, pj) : 0 };
+      st.pending.host = { resolveTurn: s.turn + h.lag, chance: hostChance(s, pj, offer), offer: offer, cost: offer ? hostOfferCost(s, pj) : 0, pc: it.paid };
       s.eventOpCost = (s.eventOpCost || 0) + D.capacity.studyCost;
       R.notes.push(pj.name + ': opened talks with ' + h.name + (offer ? ', offering $' + st.pending.host.cost + 'M toward track work' : '') + '. An answer is due ' + turnInfo(st.pending.host.resolveTurn).label + '.');
     } else {
       var share = X.fund.shares.indexOf(+it.share) >= 0 ? +it.share : 0;
-      st.pending.fund = { resolveTurn: s.turn + X.fund.lagQ, chance: fundChance(s, pj, share), share: share };
+      st.pending.fund = { resolveTurn: s.turn + X.fund.lagQ, chance: fundChance(s, pj, share), share: share, pc: it.paid };
       R.notes.push(pj.name + ': applied for $' + pj.capital + 'M in construction funding' + (share ? ', with Amtrak paying ' + Math.round(share * 100) + '%' : '') + '. A decision is due ' + turnInfo(st.pending.fund.resolveTurn).label + '.');
     }
   }
@@ -3118,14 +3190,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
             R.notes.push(pj.name + ': ' + h.name + ' signed a track-access agreement' + (pd.cost ? ' ($' + pd.cost + 'M from Amtrak for track work)' : '') + '.');
           } else {
             st.retry.host = now + X.host.retryQ; bumpMeters(s, (function () { var o = {}; o[h.meter] = X.host.failMeter; return o; })());
-            R.notes.push(pj.name + ': ' + h.name + ' turned down a track-access agreement for now.' + refused(s, X.host.pc));
+            R.notes.push(pj.name + ': ' + h.name + ' turned down a track-access agreement for now.' + refused(s, paid(pd, X.host.pc)));
           }
         } else if (ok) {
           st.gates.fund = true; st.share = pd.share;
           R.notes.push(pj.name + ': construction funding won' + (pd.share ? '; Amtrak pays ' + Math.round(pd.share * 100) + '% as it is built' : '') + '.');
         } else {
           st.retry.fund = now + X.fund.retryQ;
-          R.notes.push(pj.name + ': the funding application was turned down.' + refused(s, X.fund.pc));
+          R.notes.push(pj.name + ': the funding application was turned down.' + refused(s, paid(pd, X.fund.pc)));
         }
       });
       if (st.planUntil !== null && now >= st.planUntil) { st.gates.plan = true; st.planUntil = null; R.notes.push(pj.name + ': the service development plan is finished.'); }
@@ -3238,18 +3310,18 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   RW.engine = {
-    orderRepace: orderRepace,
+    orderRepace: orderRepace, ohUnits: ohUnits, stateSplit: stateSplit,
     refused: refused,
     nextPlan: nextPlan, planYears: planYears,
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,
     cabShare: cabShare, cabConvBlocked: cabConvBlocked, cabConvApply: cabConvApply, cabEnsure: cabEnsure, carsFrom: carsFrom,
     upgFx: upgFx, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgOwnerNames: upgOwnerNames, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
-    turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
+    hashSeed: hashSeed, turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, groupCover: groupCover, atLevers: atLevers, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    cascSets: cascSets, projectWaits: projectWaits, builtLift: builtLift, orderGoodwill: orderGoodwill, orderMeters: orderMeters, recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, extraPool: extraPool, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
+    cascSets: cascSets, projectWaits: projectWaits, builtLift: builtLift, orderGoodwill: orderGoodwill, orderMeters: orderMeters, recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, initPcBase: initPcBase, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, extraPool: extraPool, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };
