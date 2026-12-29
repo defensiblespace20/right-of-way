@@ -116,6 +116,7 @@ RW.data.sources = {
   "ld-study-costs": {"title": "Railway Age: FRA L-D study reveals interesting numbers (route capital costs)", "url": "https://www.railwayage.com/passenger/intercity/fra-l-d-study-reveals-interesting-numbers/", "accessed": "2026-12-14"},
   "ld-study-rank": {"title": "Trains: Houston-New York service gets highest ranking in FRA long-distance report", "url": "https://www.trains.com/pro/passenger/intercity/houston-new-york-service-gets-highest-ranking-in-fra-long-distance-report", "accessed": "2026-12-14"},
   "ld-study": {"title": "FRA: Amtrak Daily Long-Distance Service Study, final report (2025)", "url": "https://railroads.dot.gov/sites/fra.dot.gov/files/2025-09/Amtrak-Daily-Long-Distance-Service-Study_Final-Report_2025.pdf", "accessed": "2026-12-08"},
+  "rpa-ld-2024": {"title": "Rail Passengers Association: long-distance routes fact sheet, 2024 riders, fares and yields by class", "url": "https://www.rail-passengers.net/site/assets/files/3435/ld.pdf", "accessed": "2026-12-29"},
   "narp-sleepers": {
     "title": "NARP white paper on long-distance sleeping cars (2006), FY2004 sleeper revenue and passenger-miles",
     "url": "https://public.narprail.org/site/assets/files/1036/whitepaper_sleepers_06.pdf",
@@ -195,5 +196,29 @@ RW.data.sources = {
     "title": "Estimate by the model authors; see the note on the field",
     "url": "",
     "accessed": "2026-11-30"
-  }
+  },
+  "mwrri-notebook": {"title": "Midwest Regional Rail Initiative: Project Notebook (2004)", "url": "https://rosap.ntl.bts.gov/view/dot/83366", "accessed": "2026-12-29"},
+  "dubuque-2007": {"title": "Amtrak: feasibility report, Chicago, Rockford, Galena and Dubuque (2007)", "url": "https://iowadot.gov/media/1931/download", "accessed": "2026-12-29"},
+  "dubuque-2011": {"title": "Chicago to Dubuque grant application (2009) and business plan papers", "url": "https://iowadot.gov/media/1856/download?inline", "accessed": "2026-12-29"},
+  "iowa-city-2008": {"title": "Amtrak: feasibility study, Chicago to Iowa City via the Quad Cities (2008)", "url": "https://rosap.ntl.bts.gov/view/dot/23365/dot_23365_DS1.pdf", "accessed": "2026-12-29"},
+  "iowa-1998": {"title": "Iowa DOT: Iowa Rail Route Alternatives Analysis (1998)", "url": "https://rosap.ntl.bts.gov/view/dot/23364/dot_23364_DS1.pdf", "accessed": "2026-12-29"},
+  "omaha-rod": {"title": "FRA, Iowa and Illinois: Chicago to Council Bluffs and Omaha, record of decision (2013)", "url": "https://iowadot.gov/media/1803/download?inline", "accessed": "2026-12-29"},
+  "coast2coast-2016": {"title": "Michigan Coast-to-Coast passenger rail study, executive summary (2016)", "url": "https://environmentalcouncil.org/wp-content/uploads/2024/06/Executive-Summary-Coast-to-Coast-Rail-study-2016.pdf", "accessed": "2026-12-29"},
+  "coast2coast-detnews": {"title": "Detroit News: study of a Detroit to Grand Rapids train (Feb. 2016)", "url": "https://www.detroitnews.com/story/news/local/michigan/2016/02/22/study-mph-detroit-gr-rail-make-profit/80761258/", "accessed": "2026-12-29"},
+  "kansas-2000": {"title": "Kansas DOT: Kansas Rail Feasibility Study, executive report (2000)", "url": "https://rosap.ntl.bts.gov/view/dot/18112/dot_18112_DS1.pdf", "accessed": "2026-12-29"},
+  "ardot-2020": {"title": "Arkansas DOT: High Speed Passenger Rail Study, executive summary (2020)", "url": "https://media.ark.org/ardot/FINAL-High-Speed-Passenger-Rail-Study-Executive-Summary.pdf", "accessed": "2026-12-29"},
+  "tn-rail-2005": {"title": "Tennessee DOT: Long-Range Transportation Plan, modal needs (2005)", "url": "https://rosap.ntl.bts.gov/view/dot/16430/dot_16430_DS1.pdf", "accessed": "2026-12-29"},
+  "por-mtl-2011": {"title": "Maine DOT: Portland to Lewiston/Auburn and Montreal passenger rail study (2011)", "url": "https://lldc.mainelegislature.org/Open/Rpts/he2771_m2m36_2011.pdf", "accessed": "2026-12-29"},
+  "wa-jtc-2020": {"title": "Washington Joint Transportation Committee: east-west passenger rail study, results (2020)", "url": "https://leg.wa.gov/media/2ouj0uyh/feas-east-west-6-23-20.pdf", "accessed": "2026-12-29"},
+  "coco-plan": {"title": "Front Range Passenger Rail District: Colorado Connector delivery plan (Aug. 2026)", "url": "https://coloradoconnector.com/wp-content/uploads/2026/08/Delivery-Plan-Colorado-Connector-August-31-2026-Final.pdf", "accessed": "2026-12-29"},
+  "rmra-2010": {"title": "Rocky Mountain Rail Authority: High-Speed Rail Feasibility Study, business plan (2010)", "url": "https://rosap.ntl.bts.gov/view/dot/89775/dot_89775_DS1.pdf", "accessed": "2026-12-29"},
+  "tti-2010": {"title": "Texas DOT and Texas Transportation Institute: intercity passenger transit system study (2010)", "url": "https://rosap.ntl.bts.gov/view/dot/18035/dot_18035_DS1.pdf", "accessed": "2026-12-29"},
+  "ohio-hub-2007": {"title": "Ohio Rail Development Commission: Ohio Hub study (2007)", "url": "https://rosap.ntl.bts.gov/view/dot/84130/dot_84130_DS1.pdf", "accessed": "2026-12-29"},
+  "daylight-2016": {"title": "Amtrak: Coast Daylight service, ridership and financial evaluation (2016)", "url": "https://www.slocog.org/sites/default/files/Amtrak%20Coast%20Daylight%20Study%20Final.pdf", "accessed": "2026-12-29"},
+  "daylight-sdp": {"title": "Caltrans: Coast Corridor Service Development Plan (2013)", "url": "https://railroads.dot.gov/sites/fra.dot.gov/files/fra_net/14237/Appx%20C_Final%20SDP.pdf", "accessed": "2026-12-29"},
+  "ld-study-app": {"title": "FRA: Amtrak Daily Long-Distance Service Study, final report appendices (2025)", "url": "https://railroads.dot.gov/sites/fra.dot.gov/files/2025-09/Amtrak-Daily-Long-Distance-Service-Study_Final-Report-Appendices_2025.pdf", "accessed": "2026-12-29"},
+  "ld-study-2024": {"title": "FRA: Daily Long-Distance Service Study, interim report to Congress (2024)", "url": "https://clone.railwayage.com/wp-content/uploads/2024/03/FRA-Interim-Report-to-Congress-1.16.24.pdf", "accessed": "2026-12-29"},
+  "wiki-shenandoah": {"title": "Wikipedia: Shenandoah (Amtrak train)", "url": "https://en.wikipedia.org/wiki/Shenandoah_(Amtrak_train)", "accessed": "2026-12-29"},
+  "north-bend": {"title": "Wikipedia: North Bend Rail Trail", "url": "https://en.wikipedia.org/wiki/North_Bend_Rail_Trail", "accessed": "2026-12-29"},
+  "wiki-international": {"title": "Wikipedia: International (Amtrak train)", "url": "https://en.wikipedia.org/wiki/International_(Amtrak_train)", "accessed": "2026-12-29"}
 };

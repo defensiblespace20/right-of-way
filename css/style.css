@@ -100,6 +100,10 @@ td.warn { color: var(--bad); }
 .faq details { background: #fff; border: 1px solid #dde3ea; border-radius: 4px; margin: 0 0 8px; padding: 8px 12px; }
 .faq summary { cursor: pointer; font-weight: 600; color: var(--midnight); }
 .faq details p { margin: 8px 0 2px; line-height: 1.5; }
+.updates summary .muted { font-weight: 400; margin-right: 6px; }
+#start #st-updates { color: #fff; }
+#start #st-updatesbox { margin-top: 10px; }
+#start #st-updatesbox .faq { max-height: 60vh; overflow-y: auto; }
 
 body.atstart #topbar, body.atstart #tabs, body.atstart #main, body.atstart #errors { display: none; }
 #start { min-height: 100vh; background: var(--midnight); color: #fff; padding: 48px 20px; box-sizing: border-box; position: relative; }

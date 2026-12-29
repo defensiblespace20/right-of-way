@@ -46,7 +46,7 @@
   function renderStart() {
     var has = !!state, out = '<div class="startwrap"><h1>Right of Way</h1><p class="lede">Run Amtrak, one quarter at a time.</p>';
     out += '<p>You are Amtrak\'s new permanent President and CEO. The board hired you in January 2027, the federal infrastructure law\'s advance money has run out, and Amtrak is running on a continuing resolution. You have 20 quarters to win the board\'s confidence.</p>';
-    if (D.news) out += '<div class="startnews"><span class="newstag">New</span> <strong>' + esc(newsHead()) + '.</strong> ' + esc(D.news.text) + '</div>';
+    if (news()) out += '<div class="startnews"><span class="newstag">New</span> <strong>' + esc(news().title) + '.</strong> <button class="ghost small" id="st-updates" aria-expanded="false">See all game updates</button><div id="st-updatesbox" hidden>' + updateList() + '</div></div>';
     out += '<div class="startopts">';
     if (has) {
       var g = state.over ? 'Your last game has ended (' + esc((ENDNAME[state.over.reason] || 'over').toLowerCase()) + '). See how it went.'
@@ -77,6 +77,7 @@
     document.querySelectorAll('[data-stassist]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.assists[el.dataset.stassist] = el.checked ? 1 : 0; savePrefs(x); }; });
     bindContact('sc');
     $('#st-contact').onclick = function () { var b = $('#st-contactbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
+    if ($('#st-updates')) $('#st-updates').onclick = function () { var b = $('#st-updatesbox'); b.hidden = !b.hidden; this.setAttribute('aria-expanded', String(!b.hidden)); this.textContent = b.hidden ? 'See all game updates' : 'Hide game updates'; };
     $('#st-faq').onclick = function () { var b = $('#st-faqbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
   }
 
@@ -143,11 +144,20 @@
   };
   // ---------- what's new ----------
   var NEWS_KEY = 'rightOfWay.newsSeen';
-  function newsSeen() { try { return localStorage.getItem(NEWS_KEY) === (D.news && D.news.id); } catch (e) { return false; } }
-  function newsHead() { var h = D.news.title.replace(/^New: /, ''); return h.charAt(0).toUpperCase() + h.slice(1); }
+  function newsSeen() { try { return localStorage.getItem(NEWS_KEY) === (news() && news().id); } catch (e) { return false; } }
+  // the newest update is the one announced; the rest are listed on the Game updates tab
+  function news() { return D.updates && D.updates[0]; }
+  function sawNews() { try { localStorage.setItem(NEWS_KEY, news().id); } catch (e) {} }
+  function updateDate(d) { var p = d.split('-'); return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
+  function updateList() {
+    return '<div class="faq updates">' + D.updates.map(function (u, i) { return '<details' + (i ? '' : ' open') + '><summary><span class="muted small">' + updateDate(u.date) + '</span> ' + esc(u.title) + '</summary><p>' + esc(u.text) + '</p></details>'; }).join('') + '</div>';
+  }
+  VIEWS.updates = function () {
+    return '<h2>Game updates</h2><p class="muted">What has changed in the game, newest first.</p>' + updateList();
+  };
   function newsBar() {
-    if (!D.news || newsSeen()) return '';
-    return '<div class="newsbar"><span class="newstag">New</span> <strong>' + esc(newsHead()) + '.</strong> ' + esc(D.news.text) + ' <button class="ghost small" id="news-close">Got it</button></div>';
+    if (!news() || newsSeen() || tab === 'updates') return '';
+    return '<div class="newsbar"><span class="newstag">New</span> <strong>' + esc(news().title) + '.</strong> <button class="ghost small" id="news-more">See what changed</button> <button class="ghost small" id="news-close">Got it</button></div>';
   }
   function render() {
     renderTop();
@@ -156,7 +166,8 @@
     bind();
     document.querySelectorAll('[data-tour-start]').forEach(function (b) { b.addEventListener('click', startTour); });
     if (tourStep >= 0) setTimeout(function () { showTour(false); }, 0);
-    var nc = $('#news-close'); if (nc) nc.addEventListener('click', function () { try { localStorage.setItem(NEWS_KEY, D.news.id); } catch (e) {} render(); });
+    var nc = $('#news-close'); if (nc) nc.addEventListener('click', function () { sawNews(); render(); });
+    var nm = $('#news-more'); if (nm) nm.addEventListener('click', function () { sawNews(); tab = 'updates'; render(); window.scrollTo(0, 0); });
     var tb = $('#tip-close'), ta = $('#tip-all');
     if (tb) tb.addEventListener('click', function () { tipsSeen[tab] = 1; saveTips(); render(); });
     if (ta) ta.addEventListener('click', function () { tipsSeen.all = 1; saveTips(); render(); });
@@ -396,7 +407,7 @@
   }
   function viewLdEquipment() {
     var s = state, out = '';
-    out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. <strong>Superliners are no longer built</strong>, so their pools cannot grow: to add long-distance seats on a Superliner route, order the new long-distance cars or Viewliner sleepers, diners and baggage cars on the Equipment management tab, then switch the route to single-level here once they arrive. Sleeper fares are percent above or below today\'s; sleepers earned about 38% of long-distance ticket revenue on about 15% of riders.</p>';
+    out += '<h2>Long-distance equipment</h2><p class="muted">Coaches and sleepers draw on separate pools by car type, and each route runs one equipment type. Superliners carry more people per car but cannot reach New York or Boston (see the compatibility table on the Fleet tab). Changing type takes effect next quarter, with about 8% of trips cancelled while crews and cars move. Diners, lounges and baggage cars stay at the route\'s usual count. <strong>Superliners are no longer built</strong>, so their pools cannot grow: to add long-distance seats on a Superliner route, order the new long-distance cars or Viewliner sleepers, diners and baggage cars on the Equipment management tab, then switch the route to single-level here once they arrive. Sleeper fares are percent above or below today\'s; in ' + D.sleeper.year + ' sleepers earned about ' + pct(D.sleeper.revenueShareLD) + ' of long-distance ticket revenue on about ' + pct(D.sleeper.riderShareLD) + ' of riders.</p>';
     out += poolBanner();
     out += '<p class="small">Set every sleeper fare to <input type="number" id="slfare-all" step="5" min="' + D.sleeper.fareMin + '" max="' + D.sleeper.fareMax + '" value="0" style="width:4.5em">% <button class="ghost small" id="slfare-all-go">Apply to all routes</button></p>';
     var PC = E.poolCheck(s, lv);
@@ -1012,13 +1023,14 @@
   function nrFacts(s, pj) {
     if (pj.kind === 'new') { var r = pj.route; return r.miles + ' miles, ' + E.fmtRt(r.rt) + ' round trip' + (r.rt === 1 ? '' : 's') + ' a day, about ' + Math.round(r.riders25 / 1000) + 'k riders a year when mature' + (r.line === 'LD' ? ' (long-distance)' : ''); }
     var t = routeById(pj.target) || { name: pj.target };  // an older save may not have the target route
-    if (pj.kind === 'extend') return 'Extends the ' + t.name + ' by ' + pj.addMiles + ' miles; about ' + pct(pj.riderGain) + ' more riders when mature';
+    if (pj.kind === 'extend') return 'Extends the ' + t.name + ' by ' + pj.addMiles + ' miles' + (pj.addRt ? ' and adds ' + pj.addRt + ' round trips a day' : '') + '; about ' + (pj.addRiders ? Math.round(pj.addRiders / 1000) + 'k more riders a year' : pct(pj.riderGain) + ' more riders') + ' when mature' + (pj.addCars ? ', on longer trains' : '');
     if (pj.kind === 'improve') return 'Adds a second track on ' + pj.addMiles + ' miles: room for ' + pj.addSlots + ' more ' + t.name + ' round trips a day, on-time performance up about ' + pj.addOtp + ' points, about ' + pct(pj.riderGain) + ' more riders when mature';
     return 'The ' + t.name + ' goes from three days a week to daily';
   }
   // riders a year a project adds when mature, for sorting and the cost per rider (null when the game has no single figure)
   function nrRiders(pj) {
     if (pj.kind === 'new') return pj.route.riders25;
+    if (pj.addRiders) return pj.addRiders;
     var t = routeById(pj.target);
     return pj.riderGain && t && t.B0 ? pj.riderGain * t.B0 : null;
   }
@@ -1077,11 +1089,11 @@
   // long-distance study network (Congress funding it)
   var NR_ROUNDS = {
     round2: { init: 'cidRound2', head: 'Passed over by Corridor ID',
-      intro: 'Amtrak proposed these routes in Connects US (2021), but FRA did not select them for Corridor ID in December 2023, so none has a sponsor plan under way. They can move only if Congress and FRA open a second round. Once a round opens, each one goes through the same service plan, host deal and funding steps as the routes above.',
+      intro: 'FRA did not select these routes for Corridor ID in December 2023, so none has a sponsor plan under way. Some are from Amtrak\'s Connects US plan (2021); others come from state studies. They can move only if Congress and FRA open a second round. Once a round opens, each one goes through the same service plan, host deal and funding steps as the routes above.',
       odds: function (s, X) { return 'Odds rise with USDOT, appropriators and authorizers' + (s.corridor.paused ? ', and are lower while Corridor ID is paused' : '') + '. A success also restarts a paused program and pleases the states; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.usdot) + ' with USDOT, and you must wait ' + X.retryQ + ' quarters to try again.'; },
       src: ['connects-vision', 'cid-pipeline'] },
-    ldNet: { init: 'ldNetwork', head: 'FRA long-distance study routes',
-      intro: 'FRA\'s Daily Long-Distance Service Study (2025) chose these daily routes to restore or add, after public outreach, at about $53B for its 15 preferred routes (two of which, the daily Cardinal and Sunset Limited, are listed above, along with the North Coast Hiawatha). They can move only if Congress pays for the network. Once it does, the study serves as their service plan, and each still needs its host railroad and its construction money. Amtrak runs them with its own long-distance cars, so order more on the Equipment tab before they open.',
+    ldNet: { init: 'ldNetwork', head: 'New long-distance network',
+      intro: 'FRA\'s Daily Long-Distance Service Study (2025) chose these daily routes to restore or add, after public outreach, at about $53B for its 15 preferred routes (the North Coast Hiawatha is listed above, along with the daily Cardinal and Sunset Limited). Four more trains are here that FRA did not choose: Kansas City to Denver, the Broadway Limited, the Shenandoah and the Blue Water to Toronto. All of them can move only if Congress pays for the network. Once it does, the study serves as the service plan for its own routes, while the other four each need a plan. Every route still needs its host railroad and its construction money. All but the Blue Water, which Michigan pays for, use Amtrak\'s own long-distance cars, so order more on the Equipment tab before they open.',
       odds: function (s, X) { return 'Odds rise with appropriators, authorizers and USDOT. A success pleases authorizers and riders\' groups; a refusal costs ' + Math.abs(X.failMeters.authorizers) + ' with authorizers and ' + Math.abs(X.failMeters.approps) + ' with appropriators, and you must wait ' + X.retryQ + ' quarters to try again.'; },
       src: ['ld-study', 'ld-study-costs', 'ld-study-rank'] }
   };
@@ -1108,7 +1120,7 @@
     var s = state; E.ensureProjects(s);
     var slots = E.initSlots(state) - lv.initiatives.length;
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return E.initPc(s, i); });
-    var out = '<h2>New routes</h2><p class="muted">Nearly every project here comes from Amtrak Connects US (2021), the FRA Corridor ID program that grew out of it, or FRA\'s 2025 long-distance study; each card names its own source. Each one starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
+    var out = '<h2>New routes</h2><p class="muted">Most projects here come from Amtrak Connects US (2021), the FRA Corridor ID program that grew out of it, or FRA\'s 2025 long-distance study; the rest come from state studies and trains Amtrak used to run. Each card names its own source. Each one starts where it stood in January 2027. A route opens once it has a finished service plan, a deal with the railroad that owns the track and its construction money, and construction is done. Sponsors move on their own, slowly; the buttons below queue initiatives that speed things up. ' + slots + ' initiative slots and ' + Math.floor(pcLeft) + ' political capital left this quarter.</p>';
     var mine = lv.initiatives.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return /^nr|^cidRound2$|^ldNetwork$/.test(x.it.type); });
     if (mine.length) out += '<h3>Queued this quarter</h3><div class="card"><table>' + mine.map(function (x) { return '<tr><td>' + esc(initLabel(x.it)) + '</td><td><button data-unqueue="' + x.i + '">Remove</button></td></tr>'; }).join('') + '</table></div>';
     out += '<p class="small">' + (s.corridor.paused ? '<strong>Corridor ID is paused.</strong> FRA stopped advancing corridors in 2026 while it re-evaluates them, and the IIJA expired on September 30, 2026. Sponsors\' plans move at half speed and federal grants are harder to win until it restarts.' : '<strong>Corridor ID is running again.</strong> Service plans move at full speed.') + (s.corridor.round2 && s.corridor.round2.open ? ' A second round, for Connects US routes passed over in 2023, opened in ' + E.turnInfo(s.corridor.round2.openedTurn).label + '.' : '') + (s.corridor.ldNet && s.corridor.ldNet.open ? ' Congress funded the FRA long-distance study network in ' + E.turnInfo(s.corridor.ldNet.openedTurn).label + '.' : '') + ' New state routes are paid for under Section 209 like today\'s; long-distance additions are Amtrak\'s to pay for.</p>';
@@ -1620,7 +1632,8 @@
   // which diesels each route asks for: Chargers, P42s or whatever is free
   function locoPanel(s) {
     var LP = E.locoPlan(s, lv); if (!LP) return '';
-    var T = LP.types, rs = s.routes.filter(function (r) { return r.active && !r.suspended && LP.avail[r.id] !== undefined && LP.need[r.id] > 0; });
+    var T = LP.types, rs = s.routes.filter(function (r) { return r.active && !r.suspended && LP.avail[r.id] !== undefined && LP.need[r.id] >= 0.05; });
+    var full = s.routes.filter(function (r) { return r.active && !r.suspended && LP.own[r.id] >= 0.995; });
     if (!rs.length || !(T.p42.units > 0) || !(T.alc42.units > 0)) return '';
     var opts = [['', 'Whatever is free'], ['alc42', 'Chargers (ALC-42)'], ['p42', 'P42 Genesis']];
     var short = function (k) { return LP.got[k] < 0.999 ? ' <span class="bad">only enough for ' + pct(LP.got[k]) + ' of the trips that ask</span>' : ''; };
@@ -1631,7 +1644,8 @@
       var x = lv.routes[r.id] || {}, cur = x.loco || '';
       out += '<tr><td style="text-align:left">' + esc(r.name) + '</td><td>' + LP.need[r.id].toFixed(1) + '</td><td style="text-align:left"><select data-loco="' + r.id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td><td>' + pct(LP.avail[r.id]) + '</td></tr>';
     });
-    return out + '</table><p class="cite">Availability by type is a game estimate. Amtrak says the ALC-42s now run more miles between service interruptions than the P42s but has not published the figures. ' + (D.sources['alc42-reliability'] ? '<a href="' + esc(D.sources['alc42-reliability'].url) + '" target="_blank" rel="noopener">Railfan &amp; Railroad, Feb. 2024</a>' : '') + '</p></div>';
+    out += '</table>' + (full.length ? '<p class="small">Run entirely by Airo sets, which have their own engines: ' + esc(full.map(function (r) { return r.name; }).join(', ')) + '.</p>' : '');
+    return out + '<p class="cite">Availability by type is a game estimate. Amtrak says the ALC-42s now run more miles between service interruptions than the P42s but has not published the figures. ' + (D.sources['alc42-reliability'] ? '<a href="' + esc(D.sources['alc42-reliability'].url) + '" target="_blank" rel="noopener">Railfan &amp; Railroad, Feb. 2024</a>' : '') + '</p></div>';
   }
   function keepOldPanel(s) {
     var K = D.orderRules.keepOld, kept = s.keptOld || {};

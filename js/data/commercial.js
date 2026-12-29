@@ -79,16 +79,17 @@ RW.data.ldState = {
 // capacity is the seats and berths actually run, times the share that can be sold (a room is not always full)
 RW.data.seatCapRoutes = { 'auto-train': { coach: 1, sleeper: 0.8 } };
 RW.data.sleeper = {
-  "riderShareLD": 0.15,        // share of long-distance riders in sleepers
-  "revenueShareLD": 0.38,      // share of long-distance ticket revenue from sleepers
+  "riderShareLD": 0.181,       // share of long-distance riders in sleepers
+  "revenueShareLD": 0.58,      // share of long-distance ticket revenue from sleepers
+  "year": 2024, "old": {"riderShareLD": 0.15, "revenueShareLD": 0.38},   // the year of these shares, and the shares older saves used
   "headroom": 0.97,            // berths in the peak quarter over that quarter's average demand: sleepers sell out
   "cv": 0.3,
   "fareElasticity": -1.0,
   "scarcityYieldMax": 0.15,    // bucket pricing lifts sleeper yield more when trains sell out
   "fareMin": -30, "fareMax": 50,
   "src": {
-    "revenueShareLD": ["narp-sleepers", "FY2004: sleepers earned 38.1% of long-distance ticket revenue and 24.7% of passenger-miles"],
-    "riderShareLD": ["est", "Sleeper trips run longer than coach trips; 24.7% of passenger-miles over a trip about 1.6 times as long gives about 15% of riders"],
+    "revenueShareLD": ["rpa-ld-2024", "2024: 585,494 sleeper riders at an average fare of $455 and 2,642,074 coach riders at $73, so sleepers earned about 58% of ticket revenue (48.1 cents a mile against 15.8 in coach)"],
+    "riderShareLD": ["rpa-ld-2024", "2024: 585,494 of 3,227,649 long-distance riders were in sleepers"],
     "headroom": ["est", "Sleepers sell out in peak seasons; fewer spare berths than coach seats"],
     "fareElasticity": ["est", "Leisure premium product; more price-sensitive than coach"]
   }

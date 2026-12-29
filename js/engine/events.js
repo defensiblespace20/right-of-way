@@ -1076,11 +1076,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     apply: function (s, it, R) { E().projectApply(s, it, R); } };
   // a second Corridor ID round: it = { type: 'cidRound2' }
   RW.initiatives.cidRound2 = { name: 'Lobby for a second Corridor ID round', pc: RW.data.newRouteRules.round2.pc, group: 'New routes',
-    describe: 'Press FRA and Congress to open a new Corridor ID round for the Connects US routes passed over in 2023. Odds follow USDOT, appropriators and authorizers. If it works, those routes join the New routes tab and a paused program restarts; if not, authorizers and USDOT cool on you.',
+    describe: 'Press FRA and Congress to open a new Corridor ID round for routes that were not selected in 2023. Odds follow USDOT, appropriators and authorizers. If it works, those routes join the New routes tab and a paused program restarts; if not, authorizers and USDOT cool on you.',
     apply: function (s, it, R) { E().round2Apply(s, it, R); } };
   // Congress funds the FRA long-distance study network: it = { type: 'ldNetwork' }
   RW.initiatives.ldNetwork = { name: 'Ask Congress to fund the long-distance study network', pc: RW.data.newRouteRules.ldNet.pc, group: 'New routes',
-    describe: 'Press Congress to pay for the new daily long-distance routes FRA chose in its 2025 study. Odds follow appropriators, authorizers and USDOT. If it works, 13 routes join the New routes tab, each still needing its host railroad and its funding; if not, authorizers and appropriators cool on you.',
+    describe: 'Press Congress to pay for the new long-distance routes FRA chose in its 2025 study, and four more. Odds follow appropriators, authorizers and USDOT. If it works, 18 routes join the New routes tab, each still needing its host railroad and its funding; if not, authorizers and appropriators cool on you.',
     apply: function (s, it, R) { E().roundApply(s, 'ldNet', R); } };
   // executive hires: it = { type: 'hire', role }
   RW.initiatives.hire = { name: 'Hire an executive', pc: RW.data.execRules.pc, group: 'Leadership',

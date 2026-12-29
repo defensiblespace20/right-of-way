@@ -30,20 +30,20 @@ RW.data.politics = {
 RW.data.politics.states = {
   AL: ['Alabama', 7, 'BHM/TCL/MGM/MOB'], AK: ['Alaska', 1, ''], AZ: ['Arizona', 9, 'FLG/KNG/TUS/MRC/PHX/YUM'], AR: ['Arkansas', 4, 'LRK/TXA'],
   CA: ['California', 52, 'NDL BAR/SNB/LAX/TRU/SAC/MTZ/EMY/OKJ/SJC/ARN/RDD/CIC/SNS/SLO/SBA/SNA/SAN/SKN/MCD/FNO/HNF/BFD/PSN/COA/SYS/SFC'],
-  CO: ['Colorado', 8, 'DEN/LAJ/GJT GSC/COS/PUB/FTC'], CT: ['Connecticut', 5, 'NHV/NLC/STM/HFD'], DE: ['Delaware', 1, 'WIL DOV'],
+  CO: ['Colorado', 8, 'DEN/LAJ/GJT GSC/COS/PUB TRI/FTC'], CT: ['Connecticut', 5, 'NHV/NLC/STM/HFD'], DE: ['Delaware', 1, 'WIL DOV'],
   FL: ['Florida', 28, 'JAX/SFA/ORL/LAK/TPA/SBG/WPB/MIA/PNS/TLH'], GA: ['Georgia', 14, 'ATL/MAC/SAV'], HI: ['Hawaii', 2, ''], ID: ['Idaho', 2, 'SPT/BOI PIH'],
-  IL: ['Illinois', 17, 'CHI/RFD/NPV/MLI/GBB/QCY/PIA/BNL/SPI/KKI/CHM/CDL'], IN: ['Indiana', 9, 'IND/SOB/LAF/FTW'], IA: ['Iowa', 4, 'DSM/OTM/OSC'],
-  KS: ['Kansas', 4, 'TOP/WIC NEW/HUT DDG'], KY: ['Kentucky', 6, 'LVL'], LA: ['Louisiana', 6, 'NOL/BTR/LFT LCH/SHV/MLU'], ME: ['Maine', 2, 'POR BRK'],
+  IL: ['Illinois', 17, 'CHI/RFD/NPV/MLI/GBB/QCY/PIA/BNL/SPI/KKI/CHM/CDL'], IN: ['Indiana', 9, 'IND/SOB/LAF/FTW'], IA: ['Iowa', 4, 'DSM/OTM/OSC/IOW DBQ'],
+  KS: ['Kansas', 4, 'TOP/WIC NEW/HUT DDG SLN HAY/FSC'], KY: ['Kentucky', 6, 'LVL'], LA: ['Louisiana', 6, 'NOL/BTR/LFT LCH/SHV/MLU'], ME: ['Maine', 2, 'POR BRK ROK/LEW BGR'],
   MD: ['Maryland', 8, 'BAL/CUM/BER'], MA: ['Massachusetts', 9, 'BOS/SPG/WOR/PIT/NHT'], MI: ['Michigan', 13, 'DET/KAL/BTL/JXN/ARB/PNT/LNS/FLN/PTH/HOM/GRR'],
-  MN: ['Minnesota', 8, 'MSP/WIN/DUL/SCD'], MS: ['Mississippi', 4, 'JAN MCB/MEI HBG/GUF/GWD'], MO: ['Missouri', 8, 'STL/KCY/JEF/SED/PBF/SJM/HNB LAP'],
+  MN: ['Minnesota', 8, 'MSP/WIN/DUL/SCD'], MS: ['Mississippi', 4, 'JAN MCB/MEI HBG/GUF/GWD'], MO: ['Missouri', 8, 'STL/KCY/JEF/SED/PBF/SJM/HNB LAP/JOP'],
   MT: ['Montana', 2, 'MSO WFH BZN/BIL GLN HAV SBY'], NE: ['Nebraska', 3, 'OMA/LNK/MCK'], NV: ['Nevada', 4, 'LVS/RNO WNN EKO'], NH: ['New Hampshire', 2, 'MAN DVR/CON'],
   NJ: ['New Jersey', 12, 'NWK/TRE'], NM: ['New Mexico', 3, 'ABQ/LMY RAT/GLP DEM'], NY: ['New York', 26, 'NYP/POU/ALB/SDY/SAR/FED/PLB/UCA/SYR/ROC/BUF/NFL/RON'],
   NC: ['North Carolina', 14, 'RGH/RMT WLN/SEL/GRO/SAL/CLT/GAS KMT/FAY/GLB/ILM/WSM/AVL/HAM'], ND: ['North Dakota', 1, 'FAR GFK MOT WTN BIS'],
-  OH: ['Ohio', 15, 'CLE/TOL/CIN/DAY/CBS/LIM'], OK: ['Oklahoma', 5, 'OKC/ADM/TUL'], OR: ['Oregon', 6, 'PDX/SLM/EUG/PEN KFS'],
+  OH: ['Ohio', 15, 'CLE/TOL/CIN/DAY/CBS/LIM FOS/AKR/YNG'], OK: ['Oklahoma', 5, 'OKC/ADM/TUL'], OR: ['Oregon', 6, 'PDX/SLM/EUG/PEN KFS'],
   PA: ['Pennsylvania', 17, 'PHL/LNC/HAR/ALT/JST/PGH/ERI/SCR/ESB/RDG/ALN'], RI: ['Rhode Island', 2, 'PVD'], SC: ['South Carolina', 7, 'CLB/FLO/CHS/GRV'],
-  SD: ['South Dakota', 1, 'SXF PIR RAP'], TN: ['Tennessee', 9, 'NSH/CHA/MEM'], TX: ['Texas', 38, 'LVW/DAL/FTX/TPL/AUS/SAS/HOS/DRT ALP/ELP/AMA'],
+  SD: ['South Dakota', 1, 'SXF PIR RAP'], TN: ['Tennessee', 9, 'NSH/CHA/MEM/KNX/BRI/COO'], TX: ['Texas', 38, 'LVW/DAL/FTX/TPL/AUS/SAS/HOS/DRT ALP/ELP/AMA/CLL'],
   UT: ['Utah', 4, 'SLC/HER/MIL'], VT: ['Vermont', 1, 'BTN BRA WRJ MPR SAB RUT BNV MNV'], VA: ['Virginia', 11, 'RVR/LOR/FBG/NPN WBG/PTB/NFK/CVS LYH/RNK/CBG BRI/STA'],
-  WA: ['Washington', 10, 'SEA/SPK/WEN/EVR/PSC/TAC/BEL'], WV: ['West Virginia', 2, 'WSS/CRW HUN'], WI: ['Wisconsin', 8, 'MKE/CBW/MDS/TOH/LSE EAU'], WY: ['Wyoming', 1, 'CYS CPR']
+  WA: ['Washington', 10, 'SEA/SPK/WEN ELN/YAK/EVR/PSC/TAC/BEL'], WV: ['West Virginia', 2, 'WSS CKB PKB/CRW HUN'], WI: ['Wisconsin', 8, 'MKE/CBW/MDS/TOH/LSE EAU/APP GBW'], WY: ['Wyoming', 1, 'CYS CPR']
 };
 
 // Where things are, as map stations. Routes and new-route projects use the map's own lines (RW.data.map.paths), plus

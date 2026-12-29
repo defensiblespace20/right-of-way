@@ -34,8 +34,8 @@ var s0 = E.newGame('mech');
 var ld = s0.routes.filter(function (r) { return r.line === 'LD' && r.active; });
 var slR = ld.reduce(function (a, r) { return a + r.B0 * (r.segs[1] ? r.segs[1].share : 0); }, 0), allR = ld.reduce(function (a, r) { return a + r.B0; }, 0);
 var slRev = ld.reduce(function (a, r) { return a + r.B0 * (r.segs[1] ? r.segs[1].share * r.segs[1].y0 : 0); }, 0), allRev = ld.reduce(function (a, r) { return a + r.B0 * r.y0; }, 0);
-check('LD sleeper share of riders is 15%', Math.abs(slR / allR - 0.15) < 0.005, (100 * slR / allR).toFixed(1) + '%');
-check('LD sleeper share of revenue is 38%', Math.abs(slRev / allRev - 0.38) < 0.01, (100 * slRev / allRev).toFixed(1) + '%');
+check('LD sleeper share of riders is 18% (2024)', Math.abs(slR / allR - 0.181) < 0.005, (100 * slR / allR).toFixed(1) + '%');
+check('LD sleeper share of revenue is 58% (2024)', Math.abs(slRev / allRev - 0.58) < 0.015, (100 * slRev / allRev).toFixed(1) + '%');
 var eb = route(base.s, 'empire-builder');
 console.log('     Empire Builder last quarter: coach', Math.round(eb.q.seg.coach.riders), 'of', Math.round(eb.q.seg.coach.demand), '| sleeper', Math.round(eb.q.seg.sleeper.riders), 'of', Math.round(eb.q.seg.sleeper.demand));
 
@@ -653,10 +653,10 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
 // new features 1: the FRA long-distance study network waits for Congress, then its routes open like any other
 (function () {
   var ld = RW.data.newRoutes.filter(function (pj) { return pj.ldNet; }), s0 = E.newGame('ld1');
-  check('Thirteen long-distance study routes start dormant', ld.length === 13 && ld.every(function (pj) { return s0.projects[pj.id].dormant && E.projectBlocked(s0, pj, 'host') && route(s0, pj.id) && !route(s0, pj.id).active; }));
+  check('All 18 long-distance projects start dormant', ld.length === 18 && ld.every(function (pj) { return s0.projects[pj.id].dormant && E.projectBlocked(s0, pj, 'host') && (pj.kind !== 'new' || route(s0, pj.id) && !route(s0, pj.id).active); }));
   var so = E.newGame('ld2'); so.corridor.ldNet.pending = { resolveTurn: 1, chance: 1 };
   so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers));
-  check('Funding the network wakes all thirteen and leaves Corridor ID alone', so.corridor.ldNet.open && ld.every(function (pj) { return !so.projects[pj.id].dormant; }) && !so.corridor.round2.open && RW.data.newRoutes.filter(function (pj) { return pj.round2; }).every(function (pj) { return so.projects[pj.id].dormant; }));
+  check('Funding the network wakes them all and leaves Corridor ID alone', so.corridor.ldNet.open && ld.every(function (pj) { return !so.projects[pj.id].dormant; }) && !so.corridor.round2.open && RW.data.newRoutes.filter(function (pj) { return pj.round2; }).every(function (pj) { return so.projects[pj.id].dormant; }));
   check('Study routes bid for money with better odds', E.fundChance(so, E.projectDef('pioneer'), 0) > E.fundChance(so, E.projectDef('atl-sav'), 0));
   var sq = E.newGame('ld3'), lv = E.clone(sq.levers); lv.initiatives.push({ type: 'ldNetwork' }); sq.inbox.forEach(function (e) { e.choice = 0; }); sq = E.resolveTurn(sq, lv);
   check('Asking Congress waits for an answer', sq.corridor.ldNet.pending && !sq.corridor.ldNet.open && E.roundBlocked(sq, 'ldNet'));
@@ -666,7 +666,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('The Pioneer opens as a daily long-distance train', so.projects.pioneer.open && p.active && p.rt === 1 && p.q && p.q.riders > 0, p.q ? Math.round(p.q.riders) + ' riders a quarter' : '');
   var old = E.newGame('ld4'); ld.forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.ldNet;
   old.routes = old.routes.filter(function (r) { return !RW.data.newRoutes.some(function (pj) { return pj.ldNet && pj.id === r.id; }); }); E.ensureProjects(old);
-  check('Old saves gain the study routes', old.corridor.ldNet && ld.every(function (pj) { return old.projects[pj.id] && old.projects[pj.id].dormant && !old.projects[pj.id].na && route(old, pj.id); }));
+  check('Old saves gain the study routes', old.corridor.ldNet && ld.every(function (pj) { return old.projects[pj.id] && old.projects[pj.id].dormant && !old.projects[pj.id].na && route(old, pj.kind === 'new' ? pj.id : pj.target); }));
 })();
 
 // new features 2: the Hudson Tunnel Project opens on its partners' schedule
@@ -1200,6 +1200,27 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var old = E.newGame('loco'), lvo = E.clone(old.levers); Object.keys(lvo.routes).forEach(function (id) { delete lvo.routes[id].loco; }); old.inbox.forEach(function (e) { e.choice = 0; });
   check('Levers from before the locomotive choice still run (whatever is free)', Math.abs(route(E.resolveTurn(old, lvo), 'cardinal').q.otp - o(mix)) < 1e-6);
 })();
+// Dec 29: trips run by Airo sets need no locomotive, except an electric set past the end of the wire
+(function () {
+  var s = E.newGame('airoloco'), n0 = E.locoPlan(s, s.levers).need, d0 = E.poolCheck(s, s.levers).dieselLoco.needed;
+  s.pools.amfleet1.parts.forEach(function (p) { if (p.airoType) p.units = 200; });
+  var lv = E.clone(s.levers), LP = E.locoPlan(s, lv), pc = E.poolCheck(s, lv);
+  check('Routes fully on Airo ask for no diesels; needs elsewhere stay', LP.need.vermonter < 0.01 && LP.need['empire-south'] < 0.01 && n0.vermonter > 1 && Math.abs(LP.need.cardinal - n0.cardinal) < 1e-9 && Math.abs(LP.need['heartland-flyer'] - n0['heartland-flyer']) < 1e-9, n0.vermonter.toFixed(2) + ' to ' + LP.need.vermonter.toFixed(2));
+  check('Airo sets free up locomotives in the pool', pc.dieselLoco.needed < d0 - 5, d0.toFixed(1) + ' to ' + pc.dieselLoco.needed.toFixed(1));
+  lv.routes.vermonter.airo = 'electric';
+  check('An electric Airo set still needs a diesel past the wire', Math.abs(E.locoPlan(s, lv).need.vermonter - n0.vermonter) < 1e-9);
+  s.inbox.forEach(function (e) { e.choice = 0; });
+  var t = E.resolveTurn(s, E.clone(s.levers));
+  check('Quarter runs with finite numbers after Airo takes over', !(t.nanLog && t.nanLog.length) && t.pools.dieselLoco.demand < s.pools.dieselLoco.demand0);
+  // an older save's coach and sleeper markets are re-split to the same figures a new game has
+  var a = E.newGame('fares'), b = E.clone(a), D = RW.data, S = D.sleeper, sl0 = S.riderShareLD, rv0 = S.revenueShareLD;
+  S.riderShareLD = S.old.riderShareLD; S.revenueShareLD = S.old.revenueShareLD; var o = E.newGame('fares'); S.riderShareLD = sl0; S.revenueShareLD = rv0;
+  o.routes.forEach(function (r) { delete r.fareYear; }); o.inbox.forEach(function (e) { e.choice = 0; }); b.inbox.forEach(function (e) { e.choice = 0; });
+  var x = E.resolveTurn(o, E.clone(o.levers)), y = E.resolveTurn(b, E.clone(b.levers)), g = function (z, k) { return route(z, 'lake-shore').segs[1][k]; };
+  check('An older save picks up the 2024 long-distance fares', Math.abs(g(x, 'share') - g(y, 'share')) < 1e-6 && Math.abs(g(x, 'y0') / g(y, 'y0') - 1) < 1e-6, g(x, 'y0').toFixed(0) + ' vs ' + g(y, 'y0').toFixed(0));
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/data/guide.js'), 'utf8'), ctx);
+  var U = D.updates; check('Game updates are dated, newest first, and the newest has an id', U.length > 15 && U[0].id && U.every(function (u, i) { return /^\d{4}-\d\d-\d\d$/.test(u.date) && u.title && u.text && (!i || u.date <= U[i - 1].date); }));
+})();
 // Dec 21: Airo comes in four types, bought and assigned separately; dual-mode sets skip engine changes
 (function () {
   var g = E.newGame('airo'), pts = g.pools.amfleet1.parts.filter(function (p) { return p.airoType; });
@@ -1353,6 +1374,36 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   check('Two projects on one route keep both rider gains', route(s, 'surfliner').extBase > 0 && E.rampMult(s, route(s, 'surfliner')) > 1.05, E.rampMult(s, route(s, 'surfliner')).toFixed(3));
   check('The Vermonter reaches Montreal', route(s, 'vermonter').miles === vm + 71);
   check('The game stays sound with every new route open', isFinite(s.bc) && isFinite(s.money.nn) && !s.nanLog);
+})();
+
+// December 29: 22 routes from the review of older studies
+(function () {
+  var D = RW.data, go = function (s) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, E.clone(s.levers)); };
+  var now = ['green-bay', 'rockland', 'pueblo', 'dal-hou', 'hou-sat', 'coast-daylight'];
+  var r2 = ['dubuque', 'iowa-city', 'omaha', 'det-holland', 'kc-tulsa', 'dal-mem', 'nash-bristol', 'por-montreal', 'sea-yak-spk', 'cheyenne-trinidad', 'cle-buf'];
+  var ld = ['hou-nyc', 'kc-denver', 'broadway', 'shenandoah', 'international'], all = now.concat(r2, ld);
+  var s = E.newGame('dec29', { difficulty: 'relaxed', endless: true });
+  check('Current Corridor ID picks are open from the start; the rest wait for a second round or the long-distance network',
+    now.every(function (id) { return !s.projects[id].dormant; }) && r2.concat(ld).every(function (id) { return s.projects[id].dormant; }) && r2.every(function (id) { return E.projectDef(id).round2; }) && ld.every(function (id) { return E.projectDef(id).ldNet; }));
+  check('Later stages wait for the stage before', /Colorado Connector/.test(E.projectBlocked(s, E.projectDef('pueblo'), 'plan')) && E.projectWaits(s, E.projectDef('omaha'))[0] === 'iowa-city' && E.projectWaits(s, E.projectDef('iowa-city'))[0] === 'quad-cities');
+  check('Every one of the 22 marks its estimates', all.every(function (id) { var p = E.projectDef(id); return p.src.indexOf('est') >= 0 && /estimate|assum|scaled/i.test(p.note); }));
+  // open them all, first stages first
+  all.concat(['quad-cities', 'front-range', 'rockford']).forEach(function (id) { var x = s.projects[id]; delete x.dormant; x.gates = { plan: true, host: true, fund: true }; x.buildEnd = 1; });
+  var dm = route(s, 'downeaster').miles, bw = route(s, 'blue-water').miles;
+  for (var t = 0; t < 30 && all.some(function (id) { return !s.projects[id].open; }); t++) s = go(s);
+  check('The December 29 routes all open', all.every(function (id) { return s.projects[id].open; }), all.filter(function (id) { return !s.projects[id].open; }).join(' '));
+  var bad = []; s = go(s);
+  all.forEach(function (id) { var p = E.projectDef(id), r = route(s, p.kind === 'new' ? id : p.target); if (!(r.active && r.q && r.q.riders > 0 && isFinite(r.q.riders))) bad.push(id); });
+  check('Each one carries riders once it opens', !bad.length, bad.join(' '));
+  var q = route(s, 'quad-cities'), f = route(s, 'front-range');
+  check('Stages add up: Quad Cities trains reach Omaha and Colorado trains reach Cheyenne and Trinidad', q.miles === 162 + 57 + 256 && f.miles === 70 + 119 + 138, q.miles + ' ' + f.miles);
+  check('A new route that is extended keeps its first riders and builds the added ones', E.rampMult({ turn: q.openedTurn + 8 }, q) > 2.1 && E.rampMult({ turn: q.openedTurn }, q) > 1.5, E.rampMult({ turn: q.openedTurn + 8 }, q).toFixed(2));
+  check('The Omaha stage doubles the round trips, and longer trains leave room for the added riders', q.rt === 4 && q.cars === 8 && q.q.demand < q.q.cap * 1.05 && f.cars === 6 && f.q.demand < f.q.cap, Math.round(q.q.demand) + ' of ' + Math.round(q.q.cap));
+  check('The Downeaster reaches Rockland and the Blue Water reaches Toronto', route(s, 'downeaster').miles === dm + 57 && route(s, 'blue-water').miles === bw + 183);
+  check('The game stays sound with all 22 open', isFinite(s.bc) && isFinite(s.money.nn) && !s.nanLog && !E.validateLevers(s, E.clone(s.levers)).filter(function (e) { return e.indexOf('Decide') !== 0; }).length);
+  // a game saved before today gains them
+  var old = E.newGame('dec29old'); all.forEach(function (id) { delete old.projects[id]; }); old.routes = old.routes.filter(function (r) { return all.indexOf(r.id) < 0; }); E.ensureProjects(old);
+  check('Saved games gain the 22 projects', all.every(function (id) { return old.projects[id] && !old.projects[id].na; }) && now.every(function (id) { return !old.projects[id].dormant; }) && route(old, 'green-bay') && !route(old, 'green-bay').active);
 })();
 
 // the board's plan rests on a three-year average
