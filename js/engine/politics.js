@@ -87,12 +87,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   // ---------- party effects ----------
-  // the level a stakeholder's relations drift toward
+  // the level a stakeholder's relations drift toward; finished projects raise it for appropriators
   function rest(s, k) {
     var p = s.politics;
-    if (!p) return 50;
+    if (!p) return 50 + (k === 'approps' ? E().projectRel(s) : 0);
     if (k === 'usdot') return X().usdot[p.president];
-    if (k === 'approps' || k === 'authorizers') return 50 + X().perChamber * ((p.house === 'D' ? 1 : -1) + (p.senate === 'D' ? 1 : -1));
+    if (k === 'approps' || k === 'authorizers') return 50 + X().perChamber * ((p.house === 'D' ? 1 : -1) + (p.senate === 'D' ? 1 : -1)) + (k === 'approps' ? E().projectRel(s) : 0);
     return 50;
   }
   function control(p) {

@@ -89,7 +89,7 @@
     var pcLeft = s.pc - E.sum(lv.initiatives, function (i) { return E.initPc(s, i); });
     var v = [
       ['Board confidence', s.bc.toFixed(0), s.bc < 30 ? 'bad' : s.bc >= E.difficultyOf(s).renew ? 'good' : ''],
-      ['Political capital', Math.floor(pcLeft), ''],
+      ['Political capital', Math.floor(pcLeft) + ' of ' + E.pcCap(s), ''],
       ['Initiative slots', slots + ' of ' + E.initSlots(state), ''],
       ['Last quarter result', h ? M(h.result) : '—', h ? cls(h.result - h.plan.result) : ''],
       ['Customer OTP', h ? h.otp.toFixed(1) + '%' : '—', h ? cls(h.otp - h.plan.otp) : ''],
@@ -307,7 +307,7 @@
     var CH = D.specials.charter.levels, chk = lv.charter || D.specials.charter['default'], chM = E.specialsMoney({ excursions: {}, nightSleeper: null, fareIndex: state.fareIndex, costIndex: state.costIndex, turn: state.turn }, lv, 0);
     out += '<h2>Charter and private-car program</h2><p class="muted">Charter trains and privately owned cars carried on long-distance trains. Set the rates, or suspend the program.</p><p><select data-charter="1">' + Object.keys(CH).map(function (k) { return '<option value="' + k + '"' + (chk === k ? ' selected' : '') + '>' + CH[k].name + '</option>'; }).join('') + '</select> <span class="small muted">' + esc(CH[chk].describe) + ' About $' + chM.rev.toFixed(1) + 'M a quarter in revenue against $' + chM.cost.toFixed(1) + 'M in costs' + (CH[chk].otp ? '; long-distance OTP ' + CH[chk].otp + ' point' : '') + '.</span></p>';
     out += '<h2>National timetable</h2><p class="muted">Round trips a day, schedule padding (percent of run time added), cars per train and on-board service. State routes are bought by their states under Section 209 (49 U.S.C. 24712): you can add service, but cuts need the state\'s agreement. "Max" is the number of round trips the track owners have agreed to; going past it takes a capacity deal (Infrastructure and capital tab). Freight railroads allow no extra trains without one. Food service: the choices depend on what each route serves today (no food, a café, or a dining car). Adding to it brings riders and rider goodwill but costs more; cutting it saves money but loses riders. Congress likes cuts on the NEC and long-distance trains; on state routes the state pays for the change and reacts instead.</p><p>State-owned corridor trains always run their state cars. The "+" box under Cars adds up to four Amtrak-owned cars behind them; those come out of Amtrak\'s own Amfleet I or Superliner pool, so they shorten trains elsewhere.</p><p class="muted">Fares are percent above or below the baseline fare path, which rises 2.5% a year. Elasticities: state routes −0.8, long-distance coach −0.7 (sleeper fares are in the long-distance table below). The box on each line\'s header row sets every route on that line at once.</p><p class="muted">The forecast plays the coming quarter at the levers you have set now, so it moves as you change them. It knows the season, trends, events already under way and your queued initiatives (deals that may be refused are left out), but not this quarter\'s luck or new events, and the planners\' own estimate is off by about 3% on the NEC, 4% on state routes and 5% on long-distance trains. "Load" is forecast demand against seats. Because demand varies from day to day and train to train, some trains sell out from about 75% to 80%; "Turned away" is the forecast of riders who could not get a seat.</p><p class="muted">Demand swings by season on each route, but seats do not. Routes that share a fleet pool draw on the same cars, so lengthening trains on a route at its peak (the game warns you when a change would take cars from other routes) (Auto Train and the Florida trains in winter, the western trains and the Downeaster in summer) and shortening them elsewhere moves seats to where they sell. "Season" compares the coming quarter\'s demand with the route\'s average quarter.</p>';
-    out += poolBanner() + spareCard();
+    out += poolBanner() + carNetBar() + spareCard();
     out += '<p class="small">Cars per train: <button class="ghost small" data-carsreset="quarter" title="Put every state and long-distance train back to the cars it ran last quarter">Undo this quarter\'s car changes</button> <button class="ghost small" data-carsreset="start" title="Put every state and long-distance train back to the consist it ran when the game began (cars, coaches, sleepers and equipment type). Check the fleet warning afterwards: retired or reassigned cars may no longer cover it.">Reset every train to its starting consist</button></p>';
     out += '<p class="small">Routes marked <strong>NEC</strong>, <strong>Empire</strong> or <strong>VA–NC</strong> also run on a shared corridor. This table sets their round trips, cars, fares and service, and "Max" is the ceiling off the corridor; routes that run only on shared corridors (the Virginia trains, the Carolinian and Piedmont) say "by segment", because each segment\'s ceiling limits them. Where each one starts or ends on the corridor, and the corridor slots it takes, are set on the Corridors tab, along with Acela, the Northeast Regional and Empire Service (whose round trips are set by service pattern there). <button class="ghost small" data-goto="nec">Open the Corridors tab</button></p>';
     out += timetableTable(s, ['SS', 'LD'], fc);
@@ -430,7 +430,7 @@
       out += '<td>' + (sq ? riders(sq.riders) : '') + '</td><td class="' + (sq && lostR > 0.03 * sq.demand ? 'warn' : '') + '">' + (sq && lostR > 0.03 * sq.demand ? riders(lostR) + ' riders, about ' + (lostM >= 10 ? M(lostM) : '$' + lostM.toFixed(1) + 'M') : '') + '</td></tr>';
     });
     if (soldOut.length) out += '<p class="warn small"><strong>Sleepers sold out last quarter</strong> on ' + soldOut.sort(function (a, b) { return b.m - a.m; }).slice(0, 5).map(function (z) { return esc(z.name) + ' (about ' + (z.m >= 10 ? M(z.m) : '$' + z.m.toFixed(1) + 'M') + ' turned away)'; }).join(', ') + '. More sleepers or a higher sleeper fare would earn more there.</p>';
-    out += '</table><p class="cite">Sleeper shares: NARP 2006 white paper (FY2004 data: 38.1% of long-distance ticket revenue, 24.7% of passenger-miles). Car-type split of the Superliner and Viewliner fleets and per-car capacity are estimates.</p></div>';
+    out += '</table><p class="small muted">Loads are averages over the quarter. Demand differs from one departure to the next, so the busiest trains sell out before the average reaches 100%: at an average load of 80% about 3 riders in 100 are turned away, and at 90% about 7.</p><p class="cite">Sleeper shares: Rail Passengers Association fact sheet, ' + D.sleeper.year + '. Car-type split of the Superliner and Viewliner fleets and per-car capacity are estimates.</p></div>';
     return out;
   }
 
@@ -739,13 +739,18 @@
       var fx = [];
       if (K.fx.rt) fx.push('+' + K.fx.rt + ' round trip' + (K.fx.rt > 1 ? 's' : '') + ' on the ceiling');
       if (K.fx.hostCut) fx.push('host delays −' + Math.round(K.fx.hostCut * 100) + '%');
-      if (K.fx.time) fx.push('trip ' + Math.round(K.fx.time * 100) + '% faster');
+      if (K.fx.time) fx.push('trip ' + Math.round(K.fx.time * 100) + '% faster' + (r.seg ? ' over this segment' : ''));
+      var sv = K.fx.time ? E.upgSavings(s, r, k) : null, svTxt = '';
+      if (sv && sv.routes.length) {
+        var tenth = function (v) { return v.toFixed(1); };
+        svTxt = '<div class="muted">' + (r.seg ? 'Whole trip faster: ' + esc(sv.routes.slice(0, 4).map(function (q) { return q.name + ' ' + tenth(100 * q.time) + '%'; }).join(', ')) + (sv.routes.length > 4 ? ' and ' + (sv.routes.length - 4) + ' more' : '') + '. ' : '') + 'Frees about ' + tenth(sv.cars) + ' cars and ' + tenth(sv.locos) + ' locomotives and saves about $' + tenth(sv.cost) + 'M a year.</div>';
+      }
       if (K.fx.otp) fx.push('OTP +' + K.fx.otp);
       if (K.fx.sat) fx.push('riders like the smoother trip');
       if (K.fx.cost) fx.push('route costs −' + Math.round(K.fx.cost * 100) + '%');
       var up = pcOf(s, { type: t, route: r.id });
       var act = qi >= 0 ? 'Queued <button class="ghost small" data-unqueue="' + qi + '">Remove</button>' : b ? '<span class="small muted">' + esc(b) + '</span>' : '<button data-upgq="' + t + '" data-upgr="' + r.id + '"' + up.title + (slots < 1 || pcLeft < up.pc ? ' disabled' : '') + '>Start (' + up.text + ')</button>';
-      out += '<tr><td style="text-align:left" title="' + esc(K.describe) + '">' + esc(K.name) + '</td><td>' + M(c) + (E.upgShared(s, r, k) && !E.upgDone(s, r.id, k) ? '<br><span class="small muted">' + esc(E.upgShared(s, r, k).name) + ' wire already paid for</span>' : '') + '</td><td>' + M(c * (1 - st)) + '</td><td>' + K.buildQ + ' quarters</td><td class="small" style="text-align:left">' + esc(fx.join('; ')) + '</td><td>' + act + '</td></tr>';
+      out += '<tr><td style="text-align:left" title="' + esc(K.describe) + '">' + esc(K.name) + '</td><td>' + M(c) + (E.upgShared(s, r, k) && !E.upgDone(s, r.id, k) ? '<br><span class="small muted">' + esc(E.upgShared(s, r, k).name) + ' wire already paid for</span>' : '') + '</td><td>' + M(c * (1 - st)) + '</td><td>' + K.buildQ + ' quarters</td><td class="small" style="text-align:left;white-space:normal;min-width:260px">' + esc(fx.join('; ')) + svTxt + '</td><td>' + act + '</td></tr>';
     });
     out += '</table><p class="small muted">' + (st > 0 ? r.sponsor + ' would pay ' + pct(st) + '. ' : r.line === 'LD' ? 'Long-distance upgrades are Amtrak\'s to pay for. ' : '') + 'Amtrak\'s share comes out of capital money in equal parts while the work goes on. Electrification is possible only on corridors next to existing wire or with a state electrification study: ' + X.electrifiable.map(function (id) { var q = state.routes.filter(function (z) { return z.id === id; })[0]; return q ? q.name : id; }).concat(cand.filter(function (q) { return q.seg && q.elec; }).map(function (q) { return q.name; })).join(', ') + '.</p>';
     var mine = Object.keys(s.upgrades || {}).map(function (k) { return s.upgrades[k]; }).concat((s.upgPending || []).map(function (a) { return { route: a.route, kind: a.kind, pending: a }; }));
@@ -803,7 +808,7 @@
       var v = m.id === 'board' ? s.bc : s.meters[m.id];
       out += '<tr><td>' + m.name + '</td><td>' + v.toFixed(0) + '</td><td style="width:40%"><div class="bar"><i style="width:' + v.toFixed(0) + '%"></i></div></td></tr>';
     });
-    out += '</table><p class="cite">Starting standings are game balance. Host ordering follows FRA\'s FY26 Q2 report: CN had the most host-caused delay per 10,000 train-miles, CPKC the least.</p></div>';
+    out += '</table><p class="small"><strong>OIG and press</strong> is your name with the Inspector General and reporters. A better one makes hostile hearings and headline OIG audits less likely; a worse one makes them more likely. Crises wear it down. Spending aimed at the public and the press, and an independent review (Initiatives tab), build it up.</p><p class="cite">Starting standings are game balance. Host ordering follows FRA\'s FY26 Q2 report: CN had the most host-caused delay per 10,000 train-miles, CPKC the least.</p></div>';
     out += cutCostsCard(s);
     return out;
   };
@@ -848,6 +853,7 @@
     return { pc: pc, text: pc + ' PC' + (pc < base ? ', was ' + base : ''), title: pc < base ? ' title="Costs less: it touches rail subcommittee members. ' + esc(RW.politics.memberText(RW.politics.members(s, RW.politics.initCodes(it)))) + '"' : '' };
   }
 
+  function pcNum(x) { return String(Math.round(x * 100) / 100); }
   // where political capital comes from, and the spending lever that buys more
   function pcCard(s) {
     var P = RW.data.params, G = P.govAffairs, TR = P.pcTrackRecord, inc = E.pcIncome(s, lv), x = E.govSpend(lv);
@@ -855,12 +861,17 @@
     parts.push(inc.exec ? '+' + inc.exec + ' from your Executive Vice President for Government Affairs' : 'nothing yet from a government affairs executive (hire one under Leadership below for +' + E.execDef('gov').pcQ + ')');
     parts.push('+' + inc.track.toFixed(1) + ' for your track record (of up to ' + TR.max + ')');
     parts.push('+' + inc.spend.toFixed(1) + ' from public and government affairs spending');
-    var out = '<div class="card"><h3>Political capital</h3><p class="small">You earn about <strong>' + inc.total.toFixed(1) + '</strong> a quarter: ' + parts.join(', ') + '. Unspent capital carries over, up to ' + P.politicalCapitalMax + '. When someone turns down a request, you get back ' + (P.refusalRefund === 0.5 ? 'half' : Math.round(100 * P.refusalRefund) + '%') + ' of what it cost.</p>';
+    parts.push('+' + pcNum(inc.projects) + ' from finished projects (of up to ' + P.projectPc.max + ')');
+    var K = P.projectPc, CG = P.pcCapGrowth, cap = E.pcCap(s), fin = E.finishedProjects(s), next = E.pcCapNext(s);
+    var out = '<div class="card"><h3>Political capital</h3><p class="small">You earn about <strong>' + inc.total.toFixed(1) + '</strong> a quarter: ' + parts.join(', ') + '. Unspent capital carries over, up to ' + cap + '. When someone turns down a request, you get back ' + (P.refusalRefund === 0.5 ? 'half' : Math.round(100 * P.refusalRefund) + '%') + ' of what it cost.</p>';
     out += '<ul class="small"><li><strong>Track record.</strong> A leader with a record of success carries more weight with Congress, USDOT and the states. Each quarter that board confidence is ' + TR.goodBc + ' or higher adds ' + TR.stepQ + ' a quarter to what you earn, up to +' + TR.max + ' after about ' + Math.round(TR.max / TR.stepQ) + ' quarters. Below ' + TR.badBc + ', it slips back by the same amount.</li>';
-    out += '<li><strong>Public and government affairs.</strong> Pay for lobbying, coalition work with mayors, states and business groups, and public campaigns. The money is an operating cost of the National Network, and returns shrink as you spend more. You get the political capital at the end of the quarter. Pick a focus: Congress (appropriators and authorizers), the administration (USDOT), states and localities (states and NEC partners) or the public and the press (riders).</li></ul>';
+    out += '<li><strong>Finished projects.</strong> Each one adds political capital every quarter for good: ' + K.mega + ' for a megaproject, ' + K.ld + ' for a long-distance route project, and ' + K.corridor + ' for a corridor route or a capacity project, up to ' + K.max + ' in all. Smaller corridor upgrades, such as sidings and 110 mph track, don\'t count. The same total raises the level that appropriator relations drift toward, now by ' + pcNum(E.projectRel(s)) + ' point' + (E.projectRel(s) === 1 ? '' : 's') + '.' + (fin.length ? '' : ' None finished yet.') + '</li>';
+    out += '<li><strong>The most you can hold.</strong> At the end of each fiscal year, board confidence of ' + CG.goodBc + ' or higher raises the limit by ' + CG.step + ', up to ' + CG.max + '. Below ' + CG.badBc + ', it falls by ' + CG.step + ', but never under ' + P.politicalCapitalMax + ', and you keep what you have already saved. The next change is at the end of ' + (s.info.fq === 4 ? 'this quarter' : E.turnInfo(s.turn + 4 - s.info.fq).label) + ': with confidence at ' + s.bc.toFixed(0) + ', the limit would ' + (next === cap ? 'stay at ' + cap : (next > cap ? 'rise' : 'fall') + ' to ' + next) + '.</li>';
+    out += '<li><strong>Public and government affairs.</strong> Pay for lobbying, coalition work with mayors, states and business groups, and public campaigns. The money is an operating cost of the National Network, and returns shrink as you spend more. You get the political capital at the end of the quarter. Pick a focus: Congress (appropriators and authorizers), the administration (USDOT), states and localities (states and NEC partners) or the public and the press (riders, and the OIG and press).</li></ul>';
     var fk = G.focus[lv.govFocus] ? lv.govFocus : 'congress', gm = G.meterMax * (1 - Math.exp(-x / G.meterScale));
     out += '<p class="small">Spend <input type="number" step="0.5" min="0" max="' + G.maxQ + '" data-govspend="1" value="' + x + '"> $M a quarter (up to ' + G.maxQ + '), focused on <select data-govfocus="1">' + Object.keys(G.focus).map(function (f) { return '<option value="' + f + '"' + (f === fk ? ' selected' : '') + '>' + esc(G.focus[f].name) + '</option>'; }).join('') + '</select>. Besides political capital, the focus group\'s relations rise ' + gm.toFixed(2) + ' a quarter at this level (at most ' + G.meterMax + '). <span class="muted">' + [1, 3, 6, G.maxQ].map(function (v) { return M(v) + ' buys ' + E.govPc(v).toFixed(1); }).join('; ') + ' a quarter.</span></p>';
-    return out + '<p class="cite">The track-record growth and the cost of buying political capital are game estimates.</p></div>';
+    if (fin.length) out += '<details><summary>Finished projects (' + fin.length + '), adding ' + pcNum(inc.projects) + ' a quarter' + (E.projectPcRaw(s) > K.max ? ', the most they can' : '') + '</summary><ul class="small">' + fin.map(function (x) { return '<li>' + esc(x.name) + ': +' + x.pc + '</li>'; }).join('') + '</ul></details>';
+    return out + '<p class="cite">The track-record growth, the cost of buying political capital, and what projects and successful years add are game estimates.</p></div>';
   }
   VIEWS.initiatives = function () {
     var s = state, out = '';
@@ -1930,6 +1941,8 @@
         (loco ? 'Trains on the routes that share it would be cancelled or delayed for want of power.' : 'Every train that draws on the pool would run about ' + short + '% shorter, so the extra seats come out of the other routes.') + '</p>' +
         '<p class="small">' + pc.routes.length + ' route' + (pc.routes.length === 1 ? '' : 's') + ' share it: ' + esc(others.slice(0, 8).join(', ')) + (others.length > 8 ? ' and ' + (others.length - 8) + ' more' : '') + '.</p>';
     });
+    var cn = hit.some(function (pc) { return !/loco/i.test(pc.id); }) ? carNet() : null;
+    if (cn) out += '<p class="small">All of this quarter\'s car changes together. ' + carNetText(cn) + '</p>';
     out += '<p class="small muted">To make room, shorten trains on another route that uses the pool, or add cars with stopgap cars, an order or life extension (Equipment management tab).</p>';
     out += '<div class="tourbtns"><button id="pw-keep" class="ghost">Keep the change</button> <button id="pw-undo" class="primary">Undo it</button></div>';
     box.innerHTML = out; box.hidden = false;
@@ -1967,6 +1980,35 @@
     if (!short.length && !tight.length) return '';
     return '<div class="poolbar">' + short.map(function (x) { return '<strong>' + esc(x.name) + '</strong> is about ' + (Math.round((1 - x.cover) * 100) || 1) + '% short: trains on its ' + x.routes.length + ' routes run shorter.'; }).join(' ') +
       (tight.length ? ' <span class="muted">No spare ' + tight.map(function (x) { return esc(x.name); }).join(', ') + ': one more car there takes seats from another route.</span>' : '') + ' <span class="muted">See the Fleet tab.</span></div>';
+  }
+  // cars come out of shared pools, so adding them to one train can shorten others: the riders gained and lost across
+  // every route from the car changes made this quarter
+  var CARKEYS = ['cars', 'coaches', 'sleepers', 'extra', 'extraType', 'family', 'baseEq', 'cab'];
+  function carNet() {
+    var was = state.levers && state.levers.routes, base = E.clone(lv), mine = {};
+    if (!was) return null;
+    Object.keys(base.routes).forEach(function (id) {
+      if (!was[id]) return;
+      CARKEYS.forEach(function (k) { if (String(base.routes[id][k] || 0) !== String(was[id][k] || 0)) { mine[id] = 1; base.routes[id][k] = was[id][k]; } });
+    });
+    if (!Object.keys(mine).length) return null;
+    var a = E.forecast(state, base), b = E.forecast(state, lv), o = { own: 0, other: 0, net: 0, lose: [] };
+    state.routes.forEach(function (r) {
+      if (!a[r.id] || !b[r.id]) return;
+      var d = b[r.id].riders - a[r.id].riders; o.net += b[r.id].net - a[r.id].net;
+      if (mine[r.id]) o.own += d; else { o.other += d; if (d < -50) o.lose.push({ name: r.name, d: d }); }
+    });
+    o.lose.sort(function (x, y) { return x.d - y.d; });
+    return o;
+  }
+  function carNetText(o) {
+    var n = function (v) { return (v < 0 ? '−' : '+') + riders(Math.abs(v)); }, tot = o.own + o.other;
+    return 'Riders next quarter: <strong>' + n(o.own) + '</strong> on the routes you changed, <strong>' + n(o.other) + '</strong> on the others, <strong class="' + (tot < 0 ? 'bad' : 'good') + '">' + n(tot) + '</strong> in all; route results ' + (o.net < 0 ? '−' : '+') + M(Math.abs(o.net)) + '.' +
+      (o.lose.length ? ' Losing most: ' + esc(o.lose.slice(0, 3).map(function (x) { return x.name + ' (' + n(x.d) + ')'; }).join(', ')) + '.' : '');
+  }
+  function carNetBar() {
+    var o = carNet(); if (!o) return '';
+    return '<div class="poolbar" id="carnet"><strong>This quarter\'s car changes.</strong> ' + carNetText(o) + (o.own + o.other < -500 ? ' <span class="muted">These cars earn more riders where they were.</span>' : '') + '</div>';
   }
   function num(el) { var v = parseFloat(el.value); return isNaN(v) ? 0 : v; }
   function bind() {

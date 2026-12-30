@@ -1221,6 +1221,28 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   vm.runInContext(fs.readFileSync(path.join(root, 'js/data/guide.js'), 'utf8'), ctx);
   var U = D.updates; check('Game updates are dated, newest first, and the newest has an id', U.length > 15 && U[0].id && U.every(function (u, i) { return /^\d{4}-\d\d-\d\d$/.test(u.date) && u.title && u.text && (!i || u.date <= U[i - 1].date); }));
 })();
+// Dec 30: faster track saves cars, locomotives and running costs; the OIG and press meter matters; the bill card shows its odds
+(function () {
+  var s = E.newGame('fast', { endless: true }), lv = E.clone(s.levers), D = RW.data;
+  check('No finished track work, no time saved', (E.trackTimes(s), s.routes.every(function (r) { return !r.fast; })));
+  var up = E.clone(s); up.upgrades = up.upgrades || {};
+  D.vanc.segments.forEach(function (g) { up.upgrades[g.id + ':speed'] = { route: g.id, kind: 'speed', done: true, doneTurn: 0 }; });
+  E.trackTimes(up);
+  var a = E.locoPlan(s, lv).need, b = E.locoPlan(up, lv).need;
+  check('Faster segments cut the locomotives long-distance and state trains need', b['silver-meteor'] < a['silver-meteor'] - 0.02 && b.carolinian < a.carolinian && Math.abs(b.cardinal - a.cardinal) < a.cardinal * 0.05 && b['heartland-flyer'] === a['heartland-flyer'], a['silver-meteor'].toFixed(2) + ' to ' + b['silver-meteor'].toFixed(2));
+  var run1 = function (z) { z = E.clone(z); z.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(z, E.clone(z.levers)); }, x = run1(s), y = run1(up);
+  check('Faster segments lower running costs', route(y, 'piedmont').q.cost < route(x, 'piedmont').q.cost * 0.995 && Math.abs(route(y, 'surfliner').q.cost / route(x, 'surfliner').q.cost - 1) < 0.005, route(x, 'piedmont').q.cost.toFixed(2) + ' to ' + route(y, 'piedmont').q.cost.toFixed(2));
+  var seg = E.clone(D.vanc.segments[0]); seg.seg = true;
+  var sv = E.upgSavings(s, seg, 'speed'), z0 = E.upgSavings(s, seg, 'sidings');
+  check('An upgrade lists the routes, equipment and money it saves', sv.routes.length > 3 && sv.cost > 0 && sv.locos > 0 && sv.cars > 0 && !z0.routes.length, sv.routes.length + ' routes, ' + sv.cars.toFixed(1) + ' cars, $' + sv.cost.toFixed(2) + 'M');
+  var hi = E.clone(s), lo = E.clone(s); hi.meters.oversight = 70; lo.meters.oversight = 30;
+  check('A better name with the OIG and press lowers the odds of audits and hostile hearings', RW.events.oigOdds(hi) < RW.events.oigOdds(s) && RW.events.oigOdds(lo) > RW.events.oigOdds(s) && RW.events.hearingOdds(hi) < RW.events.hearingOdds(lo));
+  var pub = E.clone(s), l2 = E.clone(s.levers), l0 = E.clone(s.levers); l2.govSpend = 10; l2.govFocus = 'public'; pub.inbox.forEach(function (e) { e.choice = 0; });
+  check('Public spending raises the OIG and press standing', E.resolveTurn(pub, l2).meters.oversight > E.resolveTurn(pub, l0).meters.oversight + 0.5);
+  var c1 = E.clone(s), c2 = E.clone(s); c1.meters.authorizers = 90; c2.meters.authorizers = 30; c1.meters.labor = c2.meters.labor = 50;
+  var k1 = RW.events.make(c1, 'reauth'), k2 = RW.events.make(c2, 'reauth');
+  check('The surface transportation bill shows the odds it uses', /51% chance/.test(k1.choices[0].detail) && /27% chance/.test(k2.choices[0].detail) && Math.abs(k1.ctx.chance - 0.51) < 1e-9);
+})();
 // Dec 21: Airo comes in four types, bought and assigned separately; dual-mode sets skip engine changes
 (function () {
   var g = E.newGame('airo'), pts = g.pools.amfleet1.parts.filter(function (p) { return p.airoType; });
@@ -1577,6 +1599,41 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var o3 = E.newGame('oldcard'); while (o3.turn < 8) o3 = go(o3); delete o3.politics;
   o3.inbox = o3.inbox.filter(function (e) { return e.id !== 'newAdmin'; }).concat([{ id: 'newAdmin', title: 'x', body: 'x', choices: [{ label: 'Noted' }], ctx: { friendly: true }, kind: 'info' }]);
   E.necEnsure(o3); check('An older save with its new-administration card still open follows the card', o3.politics.president === 'D' && go(o3).meters.usdot > 50);
+})();
+
+// Dec 30: finished projects and successful years build political capital
+(function () {
+  var p = RW.data.params, K = p.projectPc, G = p.pcCapGrowth;
+  function go(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); s.forecastMode = true; return E.resolveTurn(s, lv || E.clone(s.levers)); }
+  function mega(s, n) { s.megaprojects.slice(0, n).forEach(function (m) { m.done = true; m.doneTurn = 0; }); return s; }
+  function open(s, id) { var st = s.projects[id]; st.open = true; st.openedTurn = 0; }
+  var a = E.newGame('pcg'); check('Nothing counts as finished at the start', E.projectPc(a) === 0 && E.projectRel(a) === 0 && E.pcCap(a) === 60);
+  // the design's own example: two megaprojects, two long-distance routes and four corridor routes add 4
+  mega(a, 2); ['daily-cardinal', 'daily-sunset', 'nrv', 'quad-cities', 'peoria', 'br-nola'].forEach(function (id) { open(a, id); });
+  check('Two megaprojects, two long-distance and four corridor routes add 4 a quarter', E.projectPc(a) === 4 && E.pcIncome(a, a.levers).projects === 4, E.projectPc(a));
+  var id = RW.data.nec.capProjects[0].id; a.necProjects = a.necProjects || {}; a.necProjects[id] = { done: true, doneTurn: 0 };
+  check('A finished capacity project adds 0.25', E.projectPc(a) === 4.25);
+  a.upgrades = { 'hartford:s110': { route: 'hartford', kind: 's110', done: true, doneTurn: 0 }, 'hartford:siding': { route: 'hartford', kind: 'siding', done: true, doneTurn: 0 } };
+  check('Corridor upgrades do not count', E.projectPc(a) === 4.25);
+  mega(a, 10); check('The bonus stops at 6', E.projectPcRaw(a) > 6 && E.projectPc(a) === 6 && E.projectRel(a) === 6);
+  // both effects, through a quarter
+  var b = E.newGame('pcg'), c = mega(E.newGame('pcg'), 6), b1 = go(b), c1 = go(c);
+  check('Six finished megaprojects earn 6 more in a quarter', Math.abs(c1.pc - b1.pc - 6) < 1e-6, b1.pc.toFixed(2) + ' -> ' + c1.pc.toFixed(2));
+  check('They raise the level appropriators drift toward, not authorizers\'', RW.politics.rest(c, 'approps') === RW.politics.rest(b, 'approps') + 6 && RW.politics.rest(c, 'authorizers') === RW.politics.rest(b, 'authorizers'));
+  var d = E.newGame('pcg'); d.megaprojects[0].spent = d.megaprojects[0].budget - 1; var d1 = go(d);
+  check('A project that finishes this quarter pays from the next one', d1.megaprojects[0].done && Math.abs(d1.pc - b1.pc) < 1e-6 && E.projectPc(d1) === 1);
+  // the cap
+  function capAfter(cap, bc) { var s = E.newGame('cap2'); s.pcMax = cap; s.bc = bc; return E.pcCapNext(s); }
+  check('The cap rises 5 at 50 or higher, holds from 35 to 49, falls 5 below 35, and stays from 60 to 120', capAfter(60, 50) === 65 && capAfter(120, 90) === 120 && capAfter(80, 49) === 80 && capAfter(80, 35) === 80 && capAfter(80, 34) === 75 && capAfter(60, 10) === 60);
+  var y = E.newGame('capyr'), seen = []; for (var i = 0; i < 7; i++) { y = go(y); y.bc = 70; seen.push(E.pcCap(y)); }
+  check('The cap moves only when a fiscal year ends', seen.join() === '60,60,65,65,65,65,70', seen.join());
+  var h = E.newGame('held'); h.pc = 72; h.pcMax = 65; var h1 = go(h);
+  check('Capital held above a lowered cap is kept, but none is earned', h1.pc === 72, h1.pc);
+  h.pc = 64; check('Earning stops at the player\'s own cap', go(h).pc === 65);
+  h.pc = 72; h.rrifApps = [{ amount: 500, resolveTurn: 0, chance: 0 }]; check('A refund cannot add to capital above the cap', go(h).pc === 72);
+  // saves
+  var o = mega(E.newGame('oldpc'), 3); delete o.pcMax; o.megaprojects[0].doneTurn = undefined;
+  check('A save from before this counts finished projects and starts the cap at 60', E.projectPc(o) === 3 && E.pcCap(o) === 60 && go(o).pc > 0);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

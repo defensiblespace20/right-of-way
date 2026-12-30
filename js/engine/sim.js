@@ -93,7 +93,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       endless: !!opts.endless,
       assists: clone(opts.assists || {}),
       assistsUsed: {},
-      pc: 20,
+      pc: 20, pcMax: p.politicalCapitalMax,
       // the data describe the FY26 average (centered on April 2026); the first quarter played is centered on
       // February 2027, so demand, costs and fares start that far along their trends
       demandIndex: 1.03 * Math.pow(1 + p.trendGrowthAnnual, p.startLagYears),
@@ -306,7 +306,37 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function cycleDays(r, miles) {
     var C = P().fleet.cycle, m = miles === undefined ? r.miles : miles;
     if (!C) return m;
-    return (2 * m / C.mph[r.line] + 2 * C.turnH[r.line]) / 24;
+    return (2 * m / C.mph[r.line] * (1 - (r.fast || 0)) + 2 * C.turnH[r.line]) / 24;
+  }
+  // the share of each route's running time saved by finished track work (corridor upgrades, 110 mph and high-speed
+  // segments, NEC projects). Faster trains turn sooner, so the same timetable ties up fewer cars, locomotives and crew hours.
+  function trackTimes(s) {
+    var nec = s.megaprojects ? necTrip(s) : 0;
+    s.routes.forEach(function (r) {
+      var u = upgFx(s, r);
+      r.fast = clamp(Math.max(hsrSpeedup(s, r), u.speed) + u.time - (r.line === 'NEC' ? nec : 0), 0, 0.5);
+    });
+  }
+  // what one upgrade would save once built, on every route it touches (a route, or a corridor segment): the share
+  // of trip time, the cars and locomotives freed, and the running cost in $M a year
+  function upgSavings(s, r, kind) {
+    var t = UPG().kinds[kind].fx.time, p = P(), out = { routes: [], cars: 0, locos: 0, cost: 0 };
+    if (!(t > 0)) return out;
+    s.routes.forEach(function (q) {
+      if (!q.active || q.suspended) return;
+      var w = r.seg ? (routeSegShares(s, q)[r.id] || 0) : q.id === r.id ? 1 : 0;
+      if (!(w > 0.005) || !(q.rt > 0)) return;
+      var cut = t * w, days = 2 * q.miles / p.fleet.cycle.mph[q.line] / 24 * cut;
+      out.routes.push({ id: q.id, name: q.name, time: cut });
+      out.cost += q.cost0 * s.costIndex * (1 - p.fixedCostShare) * p.timeCostShare * q.rt * 2 * q.miles * 365 / q.trainMiles0 * cut;
+      q.pools.forEach(function (id) {
+        var pl = s.pools[id]; if (!pl || pl.group || !(pl.demand0 > 0) || CAB_POOLS.indexOf(id) >= 0) return;
+        var loco = id === 'dieselLoco' || id === 'elecLoco', AP = loco ? locoAiro(s, id) : null;
+        out[loco ? 'locos' : 'cars'] += q.rt * days * carsFrom(q, id) * (1 - ownEngines(AP, q)) * pl.supply0 / pl.demand0;
+      });
+    });
+    out.routes.sort(function (a, b) { return b.time - a.time; });
+    return out;
   }
   // what a pool's timetable ties up, in cars in service: each route's trainsets (cycle days times cars per
   // train) plus a fixed overhead set at game start for protect cars, seasonal extras and the like, so one
@@ -549,7 +579,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // a route as the levers being set would run it (round trips, cars, equipment)
   function atLevers(s, lv, r) {
     var x = lv.routes[r.id] || {}, q = { id: r.id, name: r.name, line: r.line, miles: r.miles, rt: +x.rt, cars: +x.cars || r.cars,
-      support: r.support, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
+      support: r.support, fast: r.fast, family: x.family || r.family, extra: +x.extra || 0, extraType: x.extraType || r.extraType, active: true };
     if (r.line === 'LD') { q.coaches = +x.coaches; q.sleepers = +x.sleepers; q.cars = q.coaches + q.sleepers + q.support; q.pools = routePools(q); }
     else { if (r.cab) { q.cab = D.cabCars.options[x.cab] ? x.cab : r.cab; q.cabK = r.cabK; } q.pools = elecPools(s, r, D.baseEquip[r.id] && D.baseEquip[r.id][x.baseEq] ? D.baseEquip[r.id][x.baseEq].pools.slice() : r.ownPools ? r.ownPools.slice() : r.pools.slice()); if (q.extra > 0 && extraPool(q)) q.pools.push(extraPool(q)); if (q.cab) q.pools = cabPools(q.pools, q.cab); }
     return q;
@@ -819,8 +849,32 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   function govPc(x) { var G = RW.data.params.govAffairs; return G.maxPc * (1 - Math.exp(-x / G.scale)); }
   // political capital earned in a quarter, by source
   function pcIncome(s, lv) {
-    var p = RW.data.params, o = { base: p.politicalCapitalPerQ, exec: execOn(s, 'gov') ? execDef('gov').pcQ : 0, track: s.pcTrack || 0, spend: govPc(govSpend(lv || s.levers)) };
-    o.total = o.base + o.exec + o.track + o.spend; return o;
+    var p = RW.data.params, o = { base: p.politicalCapitalPerQ, exec: execOn(s, 'gov') ? execDef('gov').pcQ : 0, track: s.pcTrack || 0, spend: govPc(govSpend(lv || s.levers)), projects: projectPc(s) };
+    o.total = o.base + o.exec + o.track + o.spend + o.projects; return o;
+  }
+  // the most political capital the player can bank; a save from before the cap could grow starts at the usual one
+  function pcCap(s) { return s.pcMax || P().politicalCapitalMax; }
+  // finished new routes, capacity projects and megaprojects, with the political capital each adds a quarter. One that
+  // finishes during a quarter counts from the next. Corridor upgrades are too small to count.
+  function finishedProjects(s) {
+    var K = P().projectPc, out = [], isIn = function (t) { return t === undefined || t <= s.turn; };
+    var add = function (kind, name) { out.push({ kind: kind, name: name, pc: K[kind] }); };
+    (s.megaprojects || []).forEach(function (m) { if (m.done && isIn(m.doneTurn)) add('mega', m.name); });
+    Object.keys(s.necProjects || {}).forEach(function (id) { var x = s.necProjects[id], d = necProjectDef(id); if (d && x.done && isIn(x.doneTurn)) add('capacity', d.name); });
+    (D.newRoutes || []).forEach(function (pj) {
+      var st = (s.projects || {})[pj.id]; if (!st || !st.open || !isIn(st.openedTurn)) return;
+      var r = projectRoute(s, pj); add(r && r.line === 'LD' ? 'ld' : 'corridor', pj.name);
+    });
+    return out;
+  }
+  function projectPcRaw(s) { return sum(finishedProjects(s), function (x) { return x.pc; }); }
+  function projectPc(s) { return Math.min(P().projectPc.max, projectPcRaw(s)); }
+  // how far finished projects raise the level appropriator relations drift toward
+  function projectRel(s) { var K = P().projectPc; return Math.min(K.relMax, K.relK * projectPc(s)); }
+  // the cap after a fiscal year that ended with this board confidence
+  function pcCapNext(s) {
+    var G = P().pcCapGrowth, cap = pcCap(s);
+    return s.bc >= G.goodBc ? Math.max(cap, Math.min(G.max, cap + G.step)) : s.bc < G.badBc ? Math.max(P().politicalCapitalMax, cap - G.step) : cap;
   }
   // political capital an initiative costs: most have a fixed cost; a proposed megaproject's depends on its size
   // before any discount, then less when the work touches the district or state of a rail subcommittee member
@@ -1053,6 +1107,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   function necEnsure(s) {
     ldFares(s);
+    if (s.levers) trackTimes(s);
     if (RW.politics) RW.politics.ensure(s);
     stateSplit(s); megaEnsure(s); cabEnsure(s); restoreEnsure(s); airoEnsure(s);
     if (RW.buses && s.levers) RW.buses.ensure(s, s.levers);
@@ -1468,6 +1523,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.inbox.forEach(function (e) { if (e.choice !== undefined) { RW.events.applyChoice(s, e, R); } });
     s.inbox = [];
     lv.initiatives.forEach(function (it) { stream('init|' + JSON.stringify(it)); var pcIt = initPc(s, it); it.paid = pcIt; RW.initiatives[it.type].apply(s, it, R); s.pc -= pcIt; });
+    var pcHeld = s.pc;   // capital already held stays even above a lowered cap
     lv.initiatives = [];
     renewPrograms(s, lv, R);
     stream('operations');
@@ -1909,7 +1965,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var consistF = 1 - p.carCostShare + p.carCostShare * carsEq(r) / r.carsEq0 * carRun;
       var svcCost = 1 + (svcFx(r).cost || 0);
       var staffK = r.line === 'LD' ? 1 + D.ldStaff.levels[r.staff || 0].cost : 1;
-      var cost = (r.cost0 / 4) * s.costIndex * (p.fixedCostShare + (1 - p.fixedCostShare) * tmQ / (r.trainMiles0 / 4) * consistF) * svcCost * otMult * (1 + 0.1 * Math.max(0, 1 - condF)) * (1 + shockSum(s, 'cost', r)) * (1 - ufx.cost) * (1 + (cabO.cost || 0)) * staffK;
+      var cost = (r.cost0 / 4) * s.costIndex * (p.fixedCostShare + (1 - p.fixedCostShare) * tmQ / (r.trainMiles0 / 4) * consistF * (1 - p.timeCostShare * (r.fast || 0))) * svcCost * otMult * (1 + 0.1 * Math.max(0, 1 - condF)) * (1 + shockSum(s, 'cost', r)) * (1 - ufx.cost) * (1 + (cabO.cost || 0)) * staffK;
       if (r.switching) cost += D.familySwitch.costOnce;
       if (domeOn(s, r)) cost += D.domes.perRoute * D.domes.upkeepQ * s.costIndex;
       // Section 209: on a state route the state pays the whole change in food service cost
@@ -2054,7 +2110,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var TR = p.pcTrackRecord, tr = s.pcTrack || 0;
     if (s.bc >= TR.goodBc) tr += TR.stepQ; else if (s.bc < TR.badBc) tr -= TR.stepQ;
     s.pcTrack = clamp(tr, 0, TR.max);
-    s.pc = Math.min(p.politicalCapitalMax, s.pc + pcIncome(s, lv).total);
+    // refunds and income stop at the cap; capital held above a cap that has since fallen is kept
+    var pcTop = pcCap(s);
+    s.pc = Math.min(Math.max(pcTop, pcHeld), s.pc);
+    s.pc = Math.max(s.pc, Math.min(pcTop, s.pc + pcIncome(s, lv).total));
+    pcHeld = s.pc;
     // labor contract cost: wage growth above the baseline already in cost inflation
     if (s.labor.status === 'settled' && s.turn < s.labor.settledTurn + D.labor.contractQ) s.costIndex *= 1 + p.workforce.laborShareOfCost * (s.labor.wage - D.labor.baseWage) / 4;
 
@@ -2124,7 +2184,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     s.history.push(rec);
     s.last = rec;
 
-    s.pc = Math.min(p.politicalCapitalMax, s.pc);   // refunds from refusals can land after the quarter's income
+    s.pc = Math.min(Math.max(pcTop, pcHeld), s.pc);   // refunds from refusals can land after the quarter's income
 
     // end conditions
     s.lowBcStreak = s.bc < 25 ? s.lowBcStreak + 1 : 0;
@@ -2143,6 +2203,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!s.over && !s.endless && s.turn >= D.scenario.turns) endOfTerm(s);
     if (!s.over && s.endless && s.turn > 0 && s.turn % D.scenario.turns === 0) termMilestone(s, R);
     if (!s.over) { stream('deck'); RW.events.queueScheduled(s); RW.events.drawRandom(s); }
+    trackTimes(s);
     if (!s.forecastMode) nanGuard(s, s0, lv);
     return s;
   }
@@ -2150,7 +2211,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   // board meter or OTP stuck at NaN for good. After each quarter, put back last quarter's value for any number in
   // the state that went bad (0 if it had none), and keep a short log of where it happened so a bug report
   // carries it (the Contact form adds s.nanLog to its footer).
-  var NUMPATH = /^((routes|pools|meters|money|crafts|fyAcc|plan|history\[last\]|last)\.|(bc|sogr|safety|ada|stationQ|pc|costIndex|fareIndex|teething|capGrowth)$)/;
+  var NUMPATH = /^((routes|pools|meters|money|crafts|fyAcc|plan|history\[last\]|last)\.|(bc|sogr|safety|ada|stationQ|pc|pcMax|costIndex|fareIndex|teething|capGrowth)$)/;
   function nanGuard(s, s0, lv) {
     var bad = [], lvBad = [];
     function walk(x, x0, path, out, fix) {
@@ -2324,8 +2385,11 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var done = s.megaprojects.filter(function (m) { return m.done; });
     var part = s.megaprojects.filter(function (m) { return m.phase1Done && m.benefit1; });
     var delay = p.sogrNecDelayPerPoint * (50 - s.sogr) + p.outageNecDelay[lv.outage] - sum(done, function (m) { return m.benefit.necDelay || 0; }) - sum(part, function (m) { return m.benefit1.necDelay || 0; });
-    var trip = sum(done, function (m) { return m.benefit.necTripTime || 0; }) + sum(Object.keys(s.necProjects || {}), function (id) { var x = s.necProjects[id], d = necProjectDef(id); return x.done && d && d.tripTime ? d.tripTime : 0; });
-    return { delay: delay, tripTime: trip };
+    return { delay: delay, tripTime: necTrip(s) };
+  }
+  // the change in NEC trip time from finished megaprojects and projects (negative is faster)
+  function necTrip(s) {
+    return sum(s.megaprojects.filter(function (m) { return m.done; }), function (m) { return m.benefit.necTripTime || 0; }) + sum(Object.keys(s.necProjects || {}), function (id) { var x = s.necProjects[id], d = necProjectDef(id); return x.done && d && d.tripTime ? d.tripTime : 0; });
   }
 
   function shockSum(s, type, r) {
@@ -2532,6 +2596,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     return out;
   }
   function newFiscalYear(s, R) {
+    var cap0 = pcCap(s); s.pcMax = pcCapNext(s);
+    if (s.pcMax !== cap0) R.notes.push('Political capital limit: ' + (s.pcMax > cap0 ? 'a successful year raises the most you can hold from ' : 'a poor year with the board lowers the most you can hold from ') + cap0 + ' to ' + s.pcMax + '.');
     var a = s.fyAcc;
     var scaleQ = 4 / Math.max(1, a.quarters);
     var otp = a.otpRiders / Math.max(1, a.riders);
@@ -3358,13 +3424,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     nextPlan: nextPlan, planYears: planYears,
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,
     cabShare: cabShare, cabConvBlocked: cabConvBlocked, cabConvApply: cabConvApply, cabEnsure: cabEnsure, carsFrom: carsFrom,
-    upgFx: upgFx, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgOwnerNames: upgOwnerNames, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
+    upgFx: upgFx, upgSavings: upgSavings, trackTimes: trackTimes, upgCost: upgCost, upgStateShare: upgStateShare, upgOwners: upgOwners, upgOwnerNames: upgOwnerNames, upgChance: upgChance, upgLag: upgLag, upgBlocked: upgBlocked, upgApply: upgApply, upgDone: upgDone, upgElectric: upgElectric,
     hashSeed: hashSeed, turnInfo: turnInfo, reportCard: reportCard, rand: rand, randn: randn, clamp: clamp, clone: clone, sum: sum,
     CRISES: CRISES, capacityDeal: capacityDeal, chargeCapital: chargeCapital, programValue: programValue, programDef: programDef,
     programBlocked: programBlocked, routeLever: routeLever, fmtRt: fmtRt, forecast: forecast,
     execDef: execDef, execOn: execOn, laborChance: laborChance,
     difficultyOf: difficultyOf, retire: retire, continueEndless: continueEndless, poolCheck: poolCheck, groupCover: groupCover, atLevers: atLevers, capKey: capKey, cycleDays: cycleDays, locoPlan: locoPlan, locoNeed: locoNeed, airoPlan: airoPlan, airoClass: airoClass, airoFit: airoFit, airoPick: airoPick, airoTime: airoTime, addTripCars: addTripCars, capName: capName, capDealRoute: capDealRoute, capUsed: capUsed, slotGroupOf: slotGroupOf, ensureSlotGroups: ensureSlotGroups,
-    cascSets: cascSets, projectWaits: projectWaits, builtLift: builtLift, orderGoodwill: orderGoodwill, orderMeters: orderMeters, recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, initPcBase: initPcBase, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, extraPool: extraPool, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
+    cascSets: cascSets, projectWaits: projectWaits, builtLift: builtLift, orderGoodwill: orderGoodwill, orderMeters: orderMeters, recentWorks: recentWorks, keptOldCost: keptOldCost, debtOutstanding: debtOutstanding, bondRate: bondRate, rrifChance: rrifChance, debtRoom: debtRoom, firstPayment: firstPayment, addDebt: addDebt, realEstateIncome: realEstateIncome, reprogramChance: reprogramChance, equipLeaseCost: equipLeaseCost, domeOn: domeOn, domesLeft: domesLeft, phasedOut: phasedOut, renewQ: renewQ, excursionDef: excursionDef, hsrSeg: hsrSeg, hsrChance: hsrChance, charterLevel: charterLevel, specialsMoney: specialsMoney, orderOpen: orderOpen, orderLeftQ: orderLeftQ, orderBlocked: orderBlocked, lineForKind: lineForKind, orderLabel: orderLabel, orderLines: orderLines, necLimit: necLimit, necRoom: necRoom, optOpen: optOpen, foodType: foodType, svcRange: svcRange, svcFx: svcFx, isInside: isInside, restTrains: restTrains, corrFit: corrFit, upgTarget: upgTarget, routeSegShares: routeSegShares, upgMiles: upgMiles, CORR: CORR, corrOf: corrOf, cLv: cLv, cEnds: cEnds, isProduct: isProduct, segCorr: segCorr, routeCorrs: routeCorrs, corrLevers: corrLevers, oMiles: oMiles, oOn: oOn, allProjects: allProjects, initPc: initPc, initPcBase: initPcBase, megaIdle: megaIdle, megaStartBlocked: megaStartBlocked, capBuilt: capBuilt, ldStaffDef: ldStaffDef, meterActDef: meterActDef, meterActBlocked: meterActBlocked, refreshDone: refreshDone, refreshCars: refreshCars, refreshCost: refreshCost, ldStateChance: ldStateChance, ldStateCands: ldStateCands, govSpend: govSpend, govPc: govPc, pcIncome: pcIncome, pcCap: pcCap, pcCapNext: pcCapNext, finishedProjects: finishedProjects, projectPc: projectPc, projectPcRaw: projectPcRaw, projectRel: projectRel, necProjectDef: necProjectDef, necProjectBlocked: necProjectBlocked, upgShared: upgShared, orderOpenOf: orderOpenOf, orderHeldLabel: orderHeldLabel, orderMix: orderMix, orderTotal: orderTotal, orderRate: orderRate, extraPool: extraPool, initSlots: initSlots, capitalHold: capitalHold, scrapPile: scrapPile, scrapValue: scrapValue,
     hireCap: hireCap, necSeg: necSeg, necUse: necUse, necLevers: necLevers, necEnsure: necEnsure, setAlloc: setAlloc, branchTrains: branchTrains, necAvg: necAvg, necMarketK: necMarketK, branchDef: branchDef, branchAlloc: branchAlloc, spanMiles: spanMiles, patMiles: patMiles, projectDef: projectDef, projectBlocked: projectBlocked, projectApply: projectApply, projectHost: projectHost, hostChance: hostChance, fundChance: fundChance,
     hostOfferCost: hostOfferCost, planCost: planCost, ensureProjects: ensureProjects, rampMult: rampMult, equipLift: equipLift, round2Chance: round2Chance, round2Blocked: round2Blocked, round2Apply: round2Apply, roundChance: roundChance, roundBlocked: roundBlocked, roundApply: roundApply
   };

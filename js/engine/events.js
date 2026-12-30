@@ -13,7 +13,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (!eff) return;
     var c = E().clamp;
     if (eff.bc) s.bcEventDelta = (s.bcEventDelta || 0) + eff.bc;
-    if (eff.pc) s.pc = c(s.pc + eff.pc, 0, RW.data.params.politicalCapitalMax);
+    if (eff.pc) s.pc = c(s.pc + eff.pc, 0, Math.max(s.pc, E().pcCap(s)));   // capital held above a lowered cap is kept
     ['reserve', 'nn', 'nec'].forEach(function (k) { if (eff[k]) s.money[k] += eff[k]; });
     if (eff.opCost) s.eventOpCost = (s.eventOpCost || 0) + eff.opCost;
     if (eff.rel) Object.keys(eff.rel).forEach(function (k) { s.meters[k] = c((s.meters[k] || 50) + eff.rel[k], 0, 100); });
@@ -153,15 +153,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { rel: { UP: 4, NS: 4 }, shocks: [{ type: 'hostDelay', key: 'UP', value: 1.12, quarters: 4 }, { type: 'hostDelay', key: 'NS', value: 1.08, quarters: 4 }], note: 'The STB approved the merger without passenger conditions.' }
     ] });
 
-  sched({ id: 'reauth', turns: [5], card: function () { return {
+  // the odds of a capital title are fixed when the card arrives, so the card shows the ones it uses
+  function capTitleOdds(s) { return E().clamp(0.35 + 0.004 * (s.meters.authorizers - 50) + 0.003 * (s.meters.labor - 50), 0.05, 0.95); }
+  sched({ id: 'reauth', turns: [5], setup: function (s) { return { chance: capTitleOdds(s) }; }, card: function (s, ctx) { return {
     title: 'Surface transportation reauthorization',
-    body: 'The House bill would authorize $31.1B for Amtrak over FY27 to FY31 but restores no advance appropriations. Senate negotiators are open to a multiyear capital title if someone spends the capital to get it.',
+    body: 'Congress is finishing the surface transportation bill, more than a year after the last law ran out. It would authorize $31.1B for Amtrak, counted from FY27 through FY31. That is a ceiling, not cash: appropriators still set each year\'s grants, and the bill has no advance appropriations like those in the 2021 infrastructure law. Senate negotiators are open to adding a multiyear capital title, which would bring money of its own, if someone spends the political capital to get it.',
     choices: [
-      { label: 'Lobby for a multiyear capital title', detail: '20 political capital. About a 35% chance of $1.2B a year of capital-only money from FY29 to FY31.' },
-      { label: 'Support the bill as written', detail: 'Authorizers +5. Annual grants drift up 3% a year.' }
+      { label: 'Lobby for a multiyear capital title', detail: '20 political capital. About a ' + Math.round(100 * (ctx && ctx.chance !== undefined ? ctx.chance : capTitleOdds(s))) + '% chance of $1.2B a year of capital-only money from FY29 to FY31 (better with authorizers and labor on your side). Either way, annual grants grow about 3 points faster a year.' },
+      { label: 'Support the bill as written', detail: 'Authorizers +5. Annual grants grow about 3 points faster a year. No capital title.' }
     ] }; },
     effects: [
-      function (s) { var p = 0.25 + 0.004 * (s.meters.authorizers - 50) + 0.003 * (s.meters.labor - 50) + 0.1; var win = E().rand(s) < p; return { pc: -20, flags: { advanceCapital: win, authBump: true }, note: win ? 'Congress included $1.2B a year of multiyear capital money for Amtrak, FY29 to FY31.' : 'The capital title was dropped in conference.' }; },
+      function (s, ctx) { var p = ctx && ctx.chance !== undefined ? ctx.chance : capTitleOdds(s); var win = E().rand(s) < p; return { pc: -20, flags: { advanceCapital: win, authBump: true }, note: win ? 'Congress included $1.2B a year of multiyear capital money for Amtrak, FY29 to FY31.' : 'The capital title was dropped in conference.' }; },
       { rel: { authorizers: 5 }, flags: { authBump: true } }
     ] });
 
@@ -183,7 +185,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var P = RW.politics, p = s.politics, on = p.houseSeats.filter(function (id) { return P.district(id).codes.length; });
     return 'The rail subcommittees have new members. House districts on the rail map: ' + (on.map(P.districtName).join('; ') || 'none') + '. Senate: ' + p.senateSeats.map(P.stateName).join(', ') + '. Projects that touch these places cost a little less political capital, and on-time congressional rides there win more with authorizers. The Hosts and partners tab lists the routes.';
   }
-  function congressDetail(s) { var P = RW.politics; return 'Appropriators and authorizers now drift toward ' + P.rest(s, 'approps') + '.'; }
+  function congressDetail(s) { var P = RW.politics; var a = P.rest(s, 'approps'), z = P.rest(s, 'authorizers'); return a === z ? 'Appropriators and authorizers now drift toward ' + a + '.' : 'Appropriators now drift toward ' + a + ' (finished projects help) and authorizers toward ' + z + '.'; }
   sched({ id: 'newAdmin', every: 8, kind: 'info', when: function (s) { return RW.politics.isPresidential(s.turn); },
     setup: function (s) { var p = s.politics; return { friendly: p.president === 'D', party: p.president, changed: !p.before || p.before.president !== p.president }; },
     card: function (s, ctx) { var p = s.politics, U = RW.data.politics.usdot[ctx.party]; return {
@@ -438,7 +440,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { shocks: [{ type: 'riders', value: 0.02, quarters: 2 }, { type: 'yield', value: 0.03, quarters: 2 }, { type: 'cost', value: 0.015, quarters: 2 }], rel: { riders: -3 } }
     ] });
 
-  card({ id: 'oig', weight: function (s) { return 0.1 + 0.03 * Object.keys(s.crises).filter(function (k) { return s.crises[k]; }).length; }, card: function () { return {
+  card({ id: 'oig', weight: oigOdds, card: function () { return {
     title: 'An OIG audit makes headlines',
     body: 'The Inspector General reports weak controls over Section 209 billing and overtime. Senators are quoting it.',
     choices: [
@@ -462,12 +464,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s) { var peb = E().rand(s) < 0.3; if (peb) s.costIndex *= 1.008; return { rel: { labor: -12 }, bc: peb ? -3 : 0, note: peb ? 'A Presidential Emergency Board recommended 3.5% a year; Congress adopted it.' : 'Mediation produced a 3% deal.' }; }
     ] });
 
-  // how likely a hostile hearing is: crises raise the odds; good relations with Congress and trains on time lower them
+  // how likely a hostile hearing is: crises raise the odds; good relations with Congress, a good name with the OIG and
+  // the press, and trains on time lower them
   function hearingOdds(s) {
     var X = RW.data.params.eventOdds, H = X.hearing, last = s.history[s.history.length - 1];
     var rel = (s.meters.authorizers + s.meters.approps) / 2, otp = last && isFinite(last.otp) ? last.otp : H.otpMid;
-    var k = E().clamp(1 - H.relK * (rel - H.relMid), H.min, H.max) * E().clamp(1 - H.otpK * (otp - H.otpMid), H.min, H.max);
+    var k = E().clamp(1 - H.relK * (rel - H.relMid), H.min, H.max) * E().clamp(1 - H.otpK * (otp - H.otpMid), H.min, H.max) * E().clamp(1 - H.pressK * (s.meters.oversight - 50), H.min, H.max);
     return (H.base + H.perCrisis * Object.keys(s.crises).filter(function (c) { return s.crises[c]; }).length) * k;
+  }
+  function oigOdds(s) {
+    var X = RW.data.params.eventOdds.oig;
+    return (X.base + X.perCrisis * Object.keys(s.crises).filter(function (k) { return s.crises[k]; }).length) * E().clamp(1 - X.k * (s.meters.oversight - X.mid), X.min, X.max);
   }
   card({ id: 'hearing', weight: hearingOdds, card: function () { return {
     title: 'A hostile oversight hearing',
@@ -1099,7 +1106,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       R.notes.push('Hired ' + name + ' as ' + d.title + '.');
     } };
 
-  RW.events = { hearingOdds: hearingOdds, queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED, make: function (s, id) { var d = find(id); return d ? inst(d, s, d.setup ? d.setup(s) : {}) : null; } };
+  RW.events = { hearingOdds: hearingOdds, oigOdds: oigOdds, queueScheduled: queueScheduled, drawRandom: drawRandom, applyChoice: applyChoice, newFiscalYearFunding: newFiscalYearFunding, apply: apply, DECK: DECK, SCHED: SCHED, make: function (s, id) { var d = find(id); return d ? inst(d, s, d.setup ? d.setup(s) : {}) : null; } };
 })(RW);
 
 if (typeof module !== 'undefined') module.exports = RW;

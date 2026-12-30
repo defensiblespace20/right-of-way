@@ -13,6 +13,7 @@ RW.data.params = {
   "costInflationAnnual": 0.03,                   // labor and materials
   "fareIndexAnnual": 0.025,                      // baseline fare path; the fare lever is relative to this
   "fixedCostShare": 0.35,                        // route cost that does not vary with train-miles
+  "timeCostShare": 0.35,                         // share of train-mile cost that follows hours rather than miles (train and onboard crews, fuel at idle, daily servicing); est
   "carCostShare": 0.3,                           // share of train-mile cost that scales with consist length (sleepers count 1.5 cars)
   "elasticity": {
     "freq": {"NEC": 0.6, "SS": 0.6, "LD": 0.9},
@@ -71,18 +72,27 @@ RW.data.params = {
   },
   "stateShareSwing": {"full": 0.08, "phase": 0.03, "absorb": 0.0},
   "politicalCapitalPerQ": 6,
-  "politicalCapitalMax": 60,
+  "politicalCapitalMax": 60,          // what a new leader can hold; it grows with successful years (pcCapGrowth)
+  // at the end of each fiscal year the cap rises by step when board confidence is goodBc or higher, up to max, and
+  // falls by step below badBc, never under politicalCapitalMax (game balance)
+  "pcCapGrowth": {"goodBc": 50, "badBc": 35, "step": 5, "max": 120},
+  // finished projects: political capital each adds every quarter for good, up to max in total, and how far the same
+  // total raises the level appropriator relations drift toward (relK points for each point, up to relMax). Corridor
+  // upgrades (sidings, 110 mph and so on) don't count. Game balance: if megaprojects finish too easily, cut relK first
+  "projectPc": {"corridor": 0.25, "capacity": 0.25, "ld": 0.5, "mega": 1, "max": 6, "relK": 1, "relMax": 6},
   // what moves the odds of some random events (game balance). At the midpoints the odds are what they always were
   "eventOdds": {
     "repair": {"mid": 50, "k": 0.02, "min": 0.4, "max": 1.6},   // East River tunnel fault, by NEC state of good repair
     // hostile oversight hearing: the average of appropriators and authorizers, and last quarter's on-time performance
-    "hearing": {"base": 0.07, "perCrisis": 0.03, "relMid": 50, "relK": 0.015, "otpMid": 75, "otpK": 0.02, "min": 0.4, "max": 1.6}
+    "hearing": {"base": 0.07, "perCrisis": 0.03, "relMid": 50, "relK": 0.015, "otpMid": 75, "otpK": 0.02, "pressK": 0.01, "min": 0.4, "max": 1.6},
+    // an OIG audit in the headlines: more likely when the OIG and the press already doubt you
+    "oig": {"base": 0.1, "perCrisis": 0.03, "mid": 50, "k": 0.02, "min": 0.4, "max": 1.6}
   },
   "refusalRefund": 0.5,   // share of an ask's political capital returned when the answer is no (game balance)
   "pcTrackRecord": {"goodBc": 50, "badBc": 35, "stepQ": 0.15, "max": 3},
   "govAffairs": {"maxQ": 10, "maxPc": 3, "scale": 3, "meterMax": 1, "meterScale": 4,
     "focus": {"congress": {"name": "Congress", "meters": ["approps", "authorizers"]}, "admin": {"name": "the administration (USDOT)", "meters": ["usdot"]},
-              "states": {"name": "states and localities", "meters": ["states", "necPartners"]}, "public": {"name": "the public and the press", "meters": ["riders"]}}},
+              "states": {"name": "states and localities", "meters": ["states", "necPartners"]}, "public": {"name": "the public and the press", "meters": ["riders", "oversight"]}}},
   "necExtra": {"maxQ": 500, "megaMaxK": 1},
   "necTransfer": {"pc": 6, "necPartners": -3, "approps": 1},
   "initiativeSlots": 5,
