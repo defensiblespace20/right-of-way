@@ -80,6 +80,10 @@ RW.data.params = {
   // total raises the level appropriator relations drift toward (relK points for each point, up to relMax). Corridor
   // upgrades (sidings, 110 mph and so on) don't count. Game balance: if megaprojects finish too easily, cut relK first
   "projectPc": {"corridor": 0.25, "capacity": 0.25, "ld": 0.5, "mega": 1, "max": 6, "relK": 1, "relMax": 6},
+  // what the result against plan does to board confidence: a point for each perPoint $M a quarter at January 2027's size,
+  // more as ticket revenue grows (up to maxScale times), at most max points. Once the last four quarters made profit $M,
+  // a shortfall counts profitCut as much (est, game balance)
+  "boardFinance": {"perPoint": 10, "perPointYear": 40, "max": 6, "maxScale": 4, "profit": 1000, "profitCut": 0.5},
   // what moves the odds of some random events (game balance). At the midpoints the odds are what they always were
   "eventOdds": {
     "repair": {"mid": 50, "k": 0.02, "min": 0.4, "max": 1.6},   // East River tunnel fault, by NEC state of good repair
@@ -106,9 +110,9 @@ RW.data.params = {
 // and a lower bar for renewal; Hard the reverse. All values are game balance, not data.
 RW.data.difficulty = {
   relaxed:  { name: 'Relaxed',  describe: 'Board confidence starts at 62; renewal at 58 or more; the board\'s plan starts lower and rises more gently.',
-              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.02, resultStep: 45, otpFloor: 74 },
+              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.015, resultStep: 30, otpFloor: 74 },
   standard: { name: 'Standard', describe: 'The game as calibrated: board confidence starts at 60; renewal at 60 or more.',
-              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.03, resultStep: 75, otpFloor: 76 },
+              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.025, resultStep: 60, otpFloor: 76 },
   hard:     { name: 'Hard',     describe: 'Board confidence starts at 57; renewal at 63 or more; the plan starts higher and climbs faster.',
-              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.035, resultStep: 90, otpFloor: 77 }
+              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.03, resultStep: 75, otpFloor: 77 }
 };

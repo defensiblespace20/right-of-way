@@ -279,3 +279,6 @@ details.netmap { margin: 14px 0; }
 @media (max-width: 900px) { .mapgrid { grid-template-columns: minmax(0, 1fr); } .mapinfo { max-height: none; } }
 @media (max-width: 600px) { #poolwarn { left: 10px; top: 10px; transform: none; width: auto; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px); overflow-y: auto; box-sizing: border-box; } }
 @media (max-width: 600px) { .mapbox { height: 300px; } }
+
+.trips th { white-space: normal; }
+@media (max-width: 600px) { .trips th, .trips td { padding-left: 4px; padding-right: 4px; } }

@@ -48,6 +48,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // Share of mean demand that can be carried when capacity is C and demand varies day to day and
   // train to train with coefficient of variation cv (expected value of min(D, C) for normal D).
+  // how much demand varies from train to train on a route. A train that everyone rides end to end (the Auto Train)
+  // is booked as one trip, so it varies less than a train that fills and empties along the way
+  function segCv(r, k) {
+    var X = D.seatCapRoutes && D.seatCapRoutes[r.id];
+    return X && X.cv ? X.cv : k === 'sleeper' ? D.sleeper.cv : P().demandCv[r.line];
+  }
   function servedShare(capOverDemand, cv) {
     var z = (capOverDemand - 1) / cv;
     var phi = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
@@ -91,6 +97,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       bc: DF.bcStart,
       difficulty: dif,
       endless: !!opts.endless,
+      tripModel: !!opts.tripModel,   // beta: riders come from the trip model (js/engine/network.js)
       assists: clone(opts.assists || {}),
       assistsUsed: {},
       pc: 20, pcMax: p.politicalCapitalMax,
@@ -191,8 +198,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var f = D.families[r.family], sig = Math.min(0.6, kS * r.berthRaw);
         var yc = r.y0 / (1 - sig + sig * rho);
         r.fareYear = SL.year;
-        r.segs = [{ k: 'coach', share: 1 - sig, y0: yc, head: head, cv: p.demandCv.LD, cars0: r.coaches, perCar0: f.coachSeats }];
-        if (r.sleepers > 0) r.segs.push({ k: 'sleeper', share: sig, y0: yc * rho, head: SL.headroom, cv: SL.cv, cars0: r.sleepers, perCar0: f.sleeperBerths });
+        r.segs = [{ k: 'coach', share: 1 - sig, y0: yc, head: head, cv: segCv(r, 'coach'), cars0: r.coaches, perCar0: f.coachSeats }];
+        if (r.sleepers > 0) r.segs.push({ k: 'sleeper', share: sig, y0: yc * rho, head: SL.headroom, cv: segCv(r, 'sleeper'), cars0: r.sleepers, perCar0: f.sleeperBerths });
       }
       // observed riders are what was carried; scale demand up by the spill the baseline already had
       var seas = r.season || p.seasonRiders, peak = Math.max.apply(null, seas);
@@ -319,8 +326,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
   // what one upgrade would save once built, on every route it touches (a route, or a corridor segment): the share
   // of trip time, the cars and locomotives freed, and the running cost in $M a year
+  function lastFq(s) { return turnInfo(Math.max(0, s.turn - 1)).fq - 1; }
   function upgSavings(s, r, kind) {
-    var t = UPG().kinds[kind].fx.time, p = P(), out = { routes: [], cars: 0, locos: 0, cost: 0 };
+    var t = UPG().kinds[kind].fx.time, p = P(), out = { routes: [], cars: 0, locos: 0, cost: 0, riders: 0, fares: 0 };
     if (!(t > 0)) return out;
     s.routes.forEach(function (q) {
       if (!q.active || q.suspended) return;
@@ -328,6 +336,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (!(w > 0.005) || !(q.rt > 0)) return;
       var cut = t * w, days = 2 * q.miles / p.fleet.cycle.mph[q.line] / 24 * cut;
       out.routes.push({ id: q.id, name: q.name, time: cut });
+      // more people ride a faster train, as far as there are seats: a year at last quarter's demand
+      if (q.q && q.q.seg) Object.keys(q.q.seg).forEach(function (k) {
+        var g = q.q.seg[k]; if (!(g.demand > 0) || !(g.cap > 0) || !(g.riders > 0)) return;
+        var up = 1 + p.elasticity.tripTime[q.line] * cut, cv = segCv(q, k);
+        var more = Math.max(0, g.demand * (up * servedShare(g.cap / (g.demand * up), cv) - servedShare(g.cap / g.demand, cv)));
+        var yr = more / (q.season || p.seasonRiders)[lastFq(s)];
+        out.riders += yr; out.fares += yr * g.rev * 1e6 / g.riders / 1e6;
+      });
       out.cost += q.cost0 * s.costIndex * (1 - p.fixedCostShare) * p.timeCostShare * q.rt * 2 * q.miles * 365 / q.trainMiles0 * cut;
       q.pools.forEach(function (id) {
         var pl = s.pools[id]; if (!pl || pl.group || !(pl.demand0 > 0) || CAB_POOLS.indexOf(id) >= 0) return;
@@ -1440,6 +1456,13 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   function poolObj(s, id) { return s.pools[id] || s.groups[id]; }
+  // Seats on the trains against the start of the game. Spare units stay in the yard until the timetable uses them, so
+  // a pool with more than it needs adds nothing to its trains (units: supply against need); one that is short runs
+  // them shorter. Newer cars with more seats still count.
+  function seatsRun(units, seats) {
+    var enough = 1 / P().fleet.spareRatio;
+    return units > enough ? seats * Math.max(enough, Math.min(1, units)) / units : seats;
+  }
   // Pools that share one service (Acela I and II) are combined into a group the routes draw on.
   function updateGroups(s, init) {
     var groups = {};
@@ -1452,6 +1475,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       x.demand = poolDemand(s, g);
       if (init) { x.supply0 = x.supply; x.seats0 = x.seats; x.demand0 = x.demand; }
       x.ratio = (x.supply / x.supply0) / Math.max(0.01, x.demand / x.demand0);
+      // the Acela alone uses its sets, so spare ones take no seats from another route: they still ease its loads
       x.seatRatio = (x.seats / x.seats0) / Math.max(0.01, x.demand / x.demand0);
       x.factor = Math.min(1, (x.supply / x.supply0) * P().fleet.spareRatio);
       x.availability = x.supply / Math.max(1, sum(x.parts, partUnits));
@@ -1808,7 +1832,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       if (pl.group) { pl.ratio = pl.seatRatio = 1; pl.factor = 1; }
       else {
         pl.ratio = (pl.supply / pl.supply0) / Math.max(0.01, pl.demand / pl.demand0);
-        pl.seatRatio = (pl.seats / pl.seats0) / Math.max(0.01, pl.demand / pl.demand0);
+        pl.seatRatio = seatsRun(pl.ratio, (pl.seats / pl.seats0) / Math.max(0.01, pl.demand / pl.demand0));
         // trips are lost only when cars are out of service (availability), not when the timetable asks for
         // more cars than the pool holds: then trains run short, which seatRatio already captures
         pl.factor = Math.min(1, (pl.supply / pl.supply0) * p.fleet.spareRatio);
@@ -1829,6 +1853,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var nec = necEffects(s, lv);
     // connecting buses: this quarter's network, and the train riders it adds or takes away
     var BQ = RW.buses ? RW.buses.quarter(s, lv, R) : { lift: {}, amtrakDelta: 0 };
+    // connections between trains, and trains that serve the same places, against the starting network
+    var NQ = RW.network ? RW.network.quarter(s) : { lift: {} };
     var hostMult = {};
     Object.keys(s.hosts).forEach(function (h) {
       var inc = +lv.incentives[h] || 0;
@@ -1842,7 +1868,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     function z() { return { riders: 0, rev: 0, cost: 0, statePay: 0, otpW: 0, demand: 0, push: { host: 0, amtrak: 0, third: 0, pad: 0, noise: 0 } }; }
     var stateShare = s.stateShare0 + p.stateShareSwing[lv.trueUp];
     var otMult = 1 + p.workforce.laborShareOfCost * p.workforce.otPremium * Math.max(0, otExcess);
-    var riderPush = { trend: 0, fares: 0, freq: 0, otp: 0, time: 0, capacity: 0, service: 0, onboard: 0, marketing: 0, shocks: 0, buses: 0 };
+    var riderPush = { trend: 0, fares: 0, freq: 0, otp: 0, time: 0, capacity: 0, service: 0, onboard: 0, marketing: 0, shocks: 0, buses: 0, network: 0 };
     var SV = D.service, LP = locoPlan(s), AP = D.airo ? airoPlan(s) : null;
 
     s.routes.forEach(function (r) {
@@ -1925,7 +1951,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var tSvc = (1 + svcRiders(r, g.k)) * ldRiderK(s, r, g.k);
         var mk = programEffect(s, r, g.k);
         var noiseG = s.forecastMode ? 0 : randn(s) * (g.k === 'sleeper' ? p.demandNoiseSd.sleeper : p.demandNoiseSd[r.line]);
-        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * (1 + 0.0005 * ((s.stationQ === undefined ? 50 : s.stationQ) - 50)) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * equipLift(s, r) * delivered * domeLift(s, r) * (1 + ufx.sat) * (1 + (BQ.lift[r.id] || 0)) * Math.max(0.5, 1 + noiseG);
+        var dG = r.R0 * g.share * g.dScale * Sr * (s.demandIndex / 1.03) * (1 + 0.0005 * ((s.stationQ === undefined ? 50 : s.stationQ) - 50)) * tFreq * tFareG * tOtp * tTime * tShock * tSvc * (1 + mk.riders) * rampMult(s, r) * equipLift(s, r) * delivered * domeLift(s, r) * (1 + ufx.sat) * (1 + (BQ.lift[r.id] || 0)) * (1 + (NQ.lift[r.id] || 0)) * Math.max(0.5, 1 + noiseG);
         var carsK, seatPools;
         if (g.k === 'all') {
           carsK = fixedSets ? 1 : r.cars / r.cars0;
@@ -1947,7 +1973,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         var cG = r.B0 * g.share * peak * g.head * (r.rt / Math.max(0.01, r.rtStart)) * milesK * carsK * seatR * delivered * s.capGrowth;
         var scR = D.seatCapRoutes && D.seatCapRoutes[r.id];
         if (scR && g.k !== 'all') cG = nCars * per * r.rt * 2 * DAYS_Q * Math.min(1, seatR) * delivered * (scR[g.k] || 1);
-        var rG = dG > 0 && cG > 0 ? dG * servedShare(cG / dG, g.cv) : 0;
+        var rG = dG > 0 && cG > 0 ? dG * servedShare(cG / dG, segCv(r, g.k)) : 0;
         var util = dG / Math.max(1, cG);
         var scMax = g.k === 'sleeper' ? D.sleeper.scarcityYieldMax : p.scarcityYieldMax;
         var scarcity = util > 0.9 ? Math.min(scMax, (g.k === 'sleeper' ? 0.6 : 0.3) * (util - 0.9)) : 0;
@@ -1990,6 +2016,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       riderPush.onboard += base * wSvc;
       riderPush.marketing += base * wMkt;
       riderPush.buses += base * (BQ.lift[r.id] || 0);
+      riderPush.network += base * (NQ.lift[r.id] || 0);
       riderPush.capacity += riders - demand;
     });
     if (D.nec && lv.nec) CORR().forEach(function (C) { necSpill(s, lv, lines, riderPush, C); });
@@ -2097,7 +2124,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var baselineSeasonAdj = s.baselineRevenueAnnual * (Sq - 0.25) * (s.demandIndex / 1.03) + p.planResultSeason[fq - 1];
     var planQResult = s.plan.result / 4 + baselineSeasonAdj;
     var otpTerm = clamp(0.5 * (sysOtp - s.plan.otp), -5, 5);
-    var finTerm = clamp((opResult - planQResult) / 10, -6, 6);
+    // money is judged against the size of the railroad: a point is worth more dollars as ticket revenue grows, and
+    // falling short of plan costs less when the last four quarters made a large profit
+    var BF = p.boardFinance;
+    s.finScale = clamp((lines.NEC.rev + lines.SS.rev + lines.LD.rev) / Math.max(1, s.baselineRevenueAnnual * Sq), 1, BF.maxScale);
+    var yearResult = opResult + sum(s.history.slice(-3), function (h) { return h.result; });
+    s.finSoft = s.history.length >= 3 && yearResult >= BF.profit;
+    var finTerm = clamp((opResult - planQResult) / (BF.perPoint * s.finScale), -BF.max, BF.max);
+    if (finTerm < 0 && s.finSoft) finTerm *= BF.profitCut;
     var ridTerm = clamp(40 * riderGap, -4, 4);
     var crisisTerm = -1.5 * nCrises;
     var dotTerm = 0.03 * (m.usdot - 50);
@@ -2363,7 +2397,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var f = { otp: r.q.otp, seg: {} }, dem = 0, rid = 0, cap = 0;
       Object.keys(r.q.seg).forEach(function (k) {
         var g = r.q.seg[k], err = s0.fcErr ? s0.fcErr[k === 'sleeper' ? r.id + ':sleeper' : r.id] || 0 : 0;
-        var d = g.demand * (1 + err), cv = k === 'sleeper' ? D.sleeper.cv : P().demandCv[r.line];
+        var d = g.demand * (1 + err), cv = segCv(r, k);
         var ri = d > 0 && g.cap > 0 ? d * servedShare(g.cap / d, cv) : 0;
         f.seg[k] = { demand: d, cap: g.cap, riders: ri, rev: g.riders > 0 ? g.rev * ri / g.riders : 0 };
         dem += d; rid += ri; cap += g.cap;
@@ -3121,6 +3155,9 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       miss.forEach(function (pj) { var r = routeOf(fresh, pj.id); if (r) s.routes.push(clone(r)); });
     }
     capRepair(s);
+    // the Atlanta to Charlotte line was drawn with diesels until December 2026; a save that has not opened it yet takes the wire
+    var ac = routeOf(s, 'atl-clt');
+    if (ac && !ac.active) ['pools', 'ownPools'].forEach(function (k) { if (ac[k]) ac[k] = ac[k].map(function (id) { return id === 'dieselLoco' ? 'elecLoco' : id; }); });
     (D.newRoutes || []).forEach(function (pj) {
       var st = s.projects[pj.id];
       if (!st) s.projects[pj.id] = projectState(s, pj);
@@ -3419,7 +3456,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
   }
 
   RW.engine = {
-    orderRepace: orderRepace, ohUnits: ohUnits, stateSplit: stateSplit,
+    orderRepace: orderRepace, segCv: segCv, ohUnits: ohUnits, stateSplit: stateSplit,
     refused: refused,
     nextPlan: nextPlan, planYears: planYears,
     newGame: newGame, resolveTurn: resolveTurn, validateLevers: validateLevers, defaultLevers: defaultLevers,

@@ -77,7 +77,7 @@ RW.data.ldState = {
 
 // routes whose riders all ride end to end (no one gets on or off along the way), so seats can't turn over:
 // capacity is the seats and berths actually run, times the share that can be sold (a room is not always full)
-RW.data.seatCapRoutes = { 'auto-train': { coach: 1, sleeper: 0.8 } };
+RW.data.seatCapRoutes = { 'auto-train': { coach: 1, sleeper: 0.8, cv: 0.1 } };   // cv: train-to-train variation in demand (est), in place of the long-distance 0.3
 RW.data.sleeper = {
   "riderShareLD": 0.181,       // share of long-distance riders in sleepers
   "revenueShareLD": 0.58,      // share of long-distance ticket revenue from sleepers

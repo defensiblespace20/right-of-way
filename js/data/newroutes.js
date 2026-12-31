@@ -172,9 +172,9 @@ RW.data.newRoutes = [
     src: ['nc-cid', 'est'], note: 'Miles, rider gain and capital are estimates. Older saves, where the Piedmont is still part of the Carolinian and Piedmont, cannot build it.' },
   { id: 'atl-clt', name: 'Atlanta to Charlotte high-speed rail', kind: 'new', addOld: true, hostName: 'the landowners along a new line', sponsor: 'Georgia and North Carolina', connects: 'Corridor ID step 1 (Southeast High Speed Rail)',
     equip: 'sponsor', done: [], build: 40, capital: 15000, planCost: 12, pace: { plan: 0.02, host: 0.03, fund: 0.002 },
-    route: { id: 'atl-clt', name: 'Atlanta–Charlotte', line: 'SS', sponsor: 'Georgia and North Carolina', hosts: { AMTK: 1.0 }, miles: 274, rt: 12, rt0: 12, pools: ['stateNC', 'dieselLoco'], cars: 8, riders25: 3000000, otp26: [92, 92] },
+    route: { id: 'atl-clt', name: 'Atlanta–Charlotte', line: 'SS', sponsor: 'Georgia and North Carolina', hosts: { AMTK: 1.0 }, miles: 274, rt: 12, rt0: 12, pools: ['stateNC', 'elecLoco'], cars: 8, riders25: 3000000, otp26: [92, 92] },
     status: 'Georgia\'s 2021 Tier 1 study chose a new 274-mile Greenfield line from Charlotte Gateway Station to Atlanta\'s airport, built for up to 220 mph: about two hours end to end, and more than 6 million riders a year by 2050. A Tier 2 study and almost all of the money are still to come.',
-    src: ['atl-clt-hsr', 'nc-cid', 'est'], note: 'Capital, round trips and opening-year riders are estimates (the 6 million is the 2050 forecast). Running on its own new track, it needs no freight host, only land.' },
+    src: ['atl-clt-hsr', 'nc-cid', 'est'], note: 'Capital, round trips and opening-year riders are estimates (the 6 million is the 2050 forecast). Running on its own new track, it needs no freight host, only land. It is electric from the start, with the wire in its capital cost and electric locomotives pulling state cars.' },
   { id: 'hiawatha-west', name: 'Hiawatha West: Chicago to Madison via Milwaukee', kind: 'new', addOld: true, hostName: 'CPKC and the Wisconsin and Southern', sponsor: 'Wisconsin (WisDOT)', connects: 'CRISI grant, October 2026',
     equip: 'sponsor', done: ['fund'], build: 10, capital: 273, planCost: 2, pace: { plan: 0.05, host: 0.03, fund: 0.02 },
     route: { id: 'hiawatha-west', name: 'Hiawatha West (Madison)', line: 'SS', sponsor: 'Wisconsin and Illinois', hosts: { CPKC: 0.63, COMM: 0.37 }, miles: 165, rt: 2, rt0: 2, pools: ['state'], cars: 5, riders25: 260000, otp26: [85, 85] },
@@ -218,7 +218,7 @@ RW.data.newRoutes = [
 
   { id: 'va-bristol', name: 'Northeast Regional to Bristol (beyond Christiansburg)', kind: 'extend', target: 'va-roanoke', requires: 'nrv', sponsor: 'Virginia (VPRA)', connects: 'Corridor ID (Washington to Bristol)',
     addMiles: 115, riderGain: 0.04, equip: 'sponsor', done: [], build: 12, capital: 535, planCost: 3, pace: { plan: 0.04, host: 0.02, fund: 0.01 },
-    status: 'Virginia\'s 2021 Bristol Extension Study found one daily round trip would carry 9,700 to 15,500 riders a year in 2030 and cost $535M to $1.5B to build (the high end with a tunnel), on Norfolk Southern. It can start only once the Christiansburg extension is open.',
+    status: 'Virginia\'s 2021 Bristol Extension Study found one daily round trip would carry 9,700 to 15,500 riders a year in 2030 and cost $535M to $1.5B to build (the high end with a tunnel), on Norfolk Southern. It can start only once the Christiansburg extension is open. If Tennessee\'s Nashville to Bristol line opens too, the two trains bring each other riders.',
     src: ['va-bristol', 'cid-pipeline', 'est'], note: 'Added miles are an estimate; the cost is the study\'s low end.' },
 
   // ---- Connects US routes FRA did not select for Corridor ID (December 2023). Dormant until a second round opens.
@@ -471,6 +471,11 @@ RW.data.newRoutes = [
     route: { id: 'kc-tulsa', name: 'Kansas City–Tulsa', line: 'SS', sponsor: 'Kansas, Missouri and Oklahoma', hosts: { BNSF: 1.0 }, miles: 263, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 140000, otp26: [78, 78] },
     status: 'Tulsa has never had an Amtrak train. Kansas studied it in 2000 and thought the towns on the way too small to support it.',
     src: ['kansas-2000', 'est'], note: 'Capital is the 2000 study\'s $66M for 79 mph, without stations, raised to 2026 prices. The study had four round trips and 130,000 riders; the 140,000 for two is an estimate from today\'s Heartland Flyer and Missouri River Runner.' },
+  { id: 'okc-tulsa', name: 'Oklahoma City to Tulsa at 125 mph', kind: 'new', addOld: true, hostName: 'BNSF and the landowners along a new line', sponsor: 'Oklahoma (ODOT)', connects: 'Not in Corridor ID; part of the federal South Central high-speed corridor',
+    equip: 'sponsor', done: [], build: 24, capital: 2000, planCost: 6, pace: { plan: 0.03, host: 0.02, fund: 0.005 },
+    route: { id: 'okc-tulsa', name: 'Oklahoma City–Tulsa', line: 'SS', sponsor: 'Oklahoma', hosts: { AMTK: 0.77, BNSF: 0.23 }, miles: 111, rt: 4, rt0: 4, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 200000, otp26: [86, 86] },
+    status: 'Oklahoma\'s 2002 study drew 85 miles of new track between the two cities, with existing lines at each end: 69 minutes at 125 mph with diesel trains, against about an hour and three quarters by turnpike.',
+    src: ['okc-tulsa-2002', 'okc-tulsa-2009', 'est'], note: 'Miles, time and four round trips are the study\'s. Its $863M was in 2002 dollars, trains included; the $2B is an estimate, close to the $1.99B Oklahoma asked for in 2009 for a line beside the turnpike. The study has no ridership forecast: the 200,000 is an estimate scaled from the Piedmont.' },
   { id: 'dal-mem', name: 'Dallas to Memphis via Texarkana and Little Rock', kind: 'new', addOld: true, round2: true, sponsor: 'Arkansas and Texas', connects: 'Not selected for Corridor ID',
     equip: 'sponsor', done: [], build: 10, capital: 241, planCost: 4, pace: { plan: 0.03, host: 0.015, fund: 0.01 },
     route: { id: 'dal-mem', name: 'Dallas–Memphis', line: 'SS', sponsor: 'Arkansas, Texas and Tennessee', hosts: { UP: 1.0 }, miles: 490, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 89000, otp26: [74, 74] },
@@ -479,7 +484,7 @@ RW.data.newRoutes = [
   { id: 'nash-bristol', name: 'Nashville to Bristol via Cookeville and Knoxville', kind: 'new', addOld: true, round2: true, hostName: 'Norfolk Southern and the Nashville and Eastern', sponsor: 'Tennessee (TDOT)', connects: 'Not selected for Corridor ID',
     equip: 'sponsor', done: [], build: 16, capital: 1400, planCost: 5, pace: { plan: 0.03, host: 0.02, fund: 0.006 },
     route: { id: 'nash-bristol', name: 'East Tennessee', line: 'SS', sponsor: 'Tennessee', hosts: { NS: 0.6, SHORT: 0.4 }, miles: 320, rt: 2, rt0: 2, pools: ['amfleet1', 'dieselLoco'], cars: 5, riders25: 180000, otp26: [76, 76] },
-    status: 'Follows I-40 and I-81 across East Tennessee, one of four corridors in the state\'s 2005 plan. Part of the old line between Cookeville and Knoxville is gone and would have to be rebuilt.',
+    status: 'Follows I-40 and I-81 across East Tennessee, one of four corridors in the state\'s 2005 plan. Part of the old line between Cookeville and Knoxville is gone and would have to be rebuilt. If Virginia\'s trains reach Bristol too, the two bring each other riders.',
     src: ['tn-rail-2005', 'tn-tacir', 'est'], note: 'The state plan gives no cost for this line alone. Capital assumes about 55 miles rebuilt from scratch and lighter work elsewhere. The plan\'s 134,700 riders predate 2010, so the 180,000 is an estimate. Miles, round trips and hosts are estimates too.' },
   { id: 'por-montreal', name: 'Portland, Maine, to Montreal via Lewiston and Sherbrooke', kind: 'new', addOld: true, round2: true, hostName: 'the St. Lawrence and Atlantic, CN and CSX', sponsor: 'Maine (NNEPRA), with Quebec', connects: 'Not selected for Corridor ID',
     equip: 'sponsor', done: [], build: 14, capital: 1000, planCost: 4, pace: { plan: 0.035, host: 0.03, fund: 0.008 },
@@ -558,8 +563,17 @@ RW.data.newRouteRegions = [
   ['northeast', 'Northeast', ['inland', 'berkshire-flyer', 'scranton', 'long-island', 'reading', 'nh-capitol', 'allentown', 'diamond-state', 'green-mountain', 'vt-montreal', 'por-montreal', 'rockland']],
   ['southeast', 'Virginia, the Carolinas and the Southeast', ['nrv', 'va-bristol', 'commonwealth', 's-line', 'nc-wilmington', 'nc-asheville', 'nc-winston', 'nc-fayetteville', 'nc-kings-mountain', 'atl-clt', 'atl-sav', 'atl-mgm', 'atl-mem', 'fl-corridor', 'nash-bristol']],
   ['midwest', 'Midwest', ['quad-cities', 'peoria', 'rockford', 'hiawatha-west', 'eau-claire', 'mke-msp', 'nlx', 'chi-cin', 'chi-lvl', 'midwest-connect', 'three-c', 'cle-det', 'pgh-cle', 'windsor', 'hannibal', 'st-joseph', 'green-bay', 'dubuque', 'iowa-city', 'omaha', 'det-holland', 'cle-buf']],
-  ['south', 'Texas, the Gulf and the Plains', ['br-nola', 'i20', 'tx-i35', 'hf-newton', 'kc-tulsa', 'dal-mem', 'dal-hou', 'hou-sat']],
+  ['south', 'Texas, the Gulf and the Plains', ['br-nola', 'i20', 'tx-i35', 'hf-newton', 'okc-tulsa', 'kc-tulsa', 'dal-mem', 'dal-hou', 'hou-sat']],
   ['west', 'California and the West', ['front-range', 'phx-tucson', 'la-vegas', 'la-phx', 'coachella', 'san-ysidro', 'lossan-double', 'pueblo', 'cheyenne-trinidad', 'sea-yak-spk', 'coast-daylight']],
   ['long', 'Long distance', ['north-coast', 'daily-cardinal', 'daily-sunset', 'pioneer', 'desert-wind', 'chi-miami', 'dal-nyc', 'dal-miami', 'den-hou', 'phx-msp', 'sat-msp', 'sf-dal', 'det-nola', 'dal-atl', 'den-msp', 'elp-bil', 'hou-nyc', 'kc-denver', 'broadway', 'shenandoah', 'international']]
 ];
 RW.data.newRouteRegions.forEach(function (g) { RW.data.newRoutes.forEach(function (pj) { if (g[2].indexOf(pj.id) >= 0) pj.region = g[0]; }); });
+
+// where each of today's state routes is listed on the National timetable (new routes use their project's region)
+RW.data.routeRegions = {
+  northeast: ['downeaster', 'empire-south', 'empire-west', 'maple-leaf', 'adirondack', 'ethan-allen', 'vermonter', 'hartford', 'keystone', 'pennsylvanian'],
+  southeast: ['va-newport-news', 'va-norfolk', 'va-richmond', 'va-roanoke', 'carolinian', 'piedmont', 'carolinian-piedmont'],
+  midwest: ['wolverine', 'blue-water', 'pere-marquette', 'hiawatha', 'lincoln', 'illini-saluki', 'il-zephyr', 'missouri', 'borealis'],
+  south: ['mardi-gras', 'heartland-flyer'],
+  west: ['surfliner', 'capitol-corridor', 'gold-runner', 'cascades']
+};

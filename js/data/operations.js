@@ -158,8 +158,8 @@ RW.data.acelaLengthen = {"pc": 3, "costPer": 15, "seats": 533, "perQ": 2, "first
 RW.data.scrapSale = { pc: 1, perCar: 0.025, perLoco: 0.1, locoPools: ['dieselLoco', 'elecLoco'], min: 20, stored0: { cars: 100, locos: 10 } };
 RW.data.phaseOut = {"pc": 3, "years": 5, "pools": ["slCoach", "slSleeper", "slSupport"], "needs": ["ldFleet", "viaFleet"], "meters": {"riders": -3, "authorizers": -2}};
 
-// VIA Rail Canada's long-distance fleet order, which Amtrak may join once (a random event)
-RW.data.viaOrder = {"weight": 0.03, "fromTurn": 4,
+// VIA Rail Canada's long-distance fleet order, which Amtrak may join once: offered in one quarter between these two
+RW.data.viaOrder = {"fromTurn": 4, "toTurn": 13,
   "src": ["est", "VIA Rail Canada is replacing its long-distance fleet. Whether Amtrak could join the order, and on what terms, is a game assumption."]};
 
 RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "board": 2}, "goodwill": {"perTranche": 0.3, "cap": 2.5},

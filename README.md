@@ -27,6 +27,8 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `js/engine/sim.js` | Turn resolution: workforce, fleet, service, OTP, riders, revenue, cost, money, infrastructure, board |
 | `js/data/politics.js` | Election odds, party effects, House and Senate seats, and which stations each district, project and segment touches |
 | `js/engine/politics.js` | Elections, control of Congress, and the rail subcommittees' discounts and ride bonuses |
+| `js/engine/network.js` | Connections between trains, trains that compete, and the trip model beta |
+| `js/data/travel.js`, `js/data/network-rules.js`, `js/data/network.js` | Travel between places by every means, the network's coefficients, and tables worked out from both |
 | `js/engine/events.js` | Scheduled events, the random deck and the initiatives |
 | `js/engine/assists.js` | The optional assists: fares, cars per train, crew hiring and overhauls set from the forecast |
 | `js/data/contact.js` | Where the Contact us form sends messages: a form-delivery service key (the owner's email address is held by the service, not in this code) |
@@ -37,6 +39,8 @@ If your browser blocks local files, run `python3 -m http.server` in this folder 
 | `tools/run-sim.js` | Headless test: `node tools/run-sim.js 20 default` plays 20 seeds to the end |
 | `tools/balance.js` | Balance harness: plays many seeds with seven play styles, including one that uses every assist (`node tools/balance.js 60 all`; `DIFF=relaxed` or `DIFF=hard` sets the difficulty) and prints how often each is renewed |
 | `tools/test-mechanics.js` | Checks each operations mechanic against a default run: `node tools/test-mechanics.js` |
+| `tools/build-network.js` | Remakes `js/data/network.js`. Run it after changing a route's riders, trains or map path, or adding a route |
+| `tools/build-travel.py` | Remakes `js/data/travel.js` from the federal files listed at its top |
 | `tools/dump-data.js`, `tools/build_workbook.py` | Rebuild `docs/right-of-way-data-workbook.xlsx` (needs Node and Python with openpyxl) |
 | `docs/` | The data workbook for review |
 

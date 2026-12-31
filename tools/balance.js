@@ -19,7 +19,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine, D = RW.data;
@@ -29,6 +29,8 @@ if (process.env.INVPARTS) RW.assists.INV.parts = process.env.INVPARTS.split(',')
 // RELK=0 PROJPC=0 turn off the lift to appropriators or the political capital from finished projects
 if (process.env.RELK !== undefined && D.params.projectPc) D.params.projectPc.relK = +process.env.RELK;
 if (process.env.PROJPC !== undefined && D.params.projectPc) D.params.projectPc.max = +process.env.PROJPC;
+// NONET=1 turns off connections and overlap between routes; TRIP=1 plays the trip model beta
+if (process.env.NONET) RW.network = null;
 var n = +(process.argv[2] || 40);
 var all = ['passive', 'random', 'operator', 'austerity', 'spender', 'careless', 'assisted', 'builder'];
 var strats = !process.argv[3] || process.argv[3] === 'all' ? all : process.argv[3].split(',');
@@ -138,7 +140,7 @@ var BOTS = { builder: builder, operator: operator, austerity: austerity, spender
 var SEEN = {};
 function play(seed, strat) {
   var as = {}; if (strat === 'assisted') (process.env.ASSISTS || 'yield,inventory,crews,maint').split(',').forEach(function (k) { as[k] = 1; });
-  var s = E.newGame(seed, { difficulty: process.env.DIFF, assists: as, endless: !!process.env.ENDLESS });
+  var s = E.newGame(seed, { tripModel: !!process.env.TRIP, difficulty: process.env.DIFF, assists: as, endless: !!process.env.ENDLESS });
   var maxQ = +(process.env.ENDLESS || 0) || 999;
   while (!s.over && s.turn < maxQ) {
     var lv = E.clone(s.levers);

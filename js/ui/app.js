@@ -21,7 +21,7 @@
   // ---------- save and load ----------
   // assists rewrite their levers from the start-of-quarter levers and the forecast, so running them again is harmless
   function assistRun(full) { if (state && !state.over && A.any(state)) A.apply(state, lv, { light: !full }); }
-  function prefs() { try { var x = JSON.parse(localStorage.getItem(PREFS_KEY)); if (x) return { difficulty: x.difficulty || 'standard', assists: x.assists || {}, endless: !!x.endless }; } catch (e) { } return { difficulty: 'standard', assists: {}, endless: false }; }
+  function prefs() { try { var x = JSON.parse(localStorage.getItem(PREFS_KEY)); if (x) return { difficulty: x.difficulty || 'standard', assists: x.assists || {}, endless: !!x.endless, tripModel: !!x.tripModel }; } catch (e) { } return { difficulty: 'standard', assists: {}, endless: false, tripModel: false }; }
   function savePrefs(x) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(x)); } catch (e) { } }
   function save() { assistRun(); try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: state, lv: lv })); } catch (e) { /* storage full or blocked */ } }
   function load() {
@@ -31,7 +31,7 @@
   function randomSeed() { return String(Math.floor(Math.random() * 900000) + 100000); }
   function newGame(seed) {
     var pf = prefs();
-    state = E.newGame(seed || randomSeed(), { difficulty: pf.difficulty, assists: pf.assists, endless: pf.endless });
+    state = E.newGame(seed || randomSeed(), { difficulty: pf.difficulty, assists: pf.assists, endless: pf.endless, tripModel: pf.tripModel });
     lv = E.clone(state.levers);
     assistRun(true);
     RW.map.reset(); tab = 'briefing'; showStart(false); save(); render();
@@ -50,7 +50,7 @@
     out += '<div class="startopts">';
     if (has) {
       var g = state.over ? 'Your last game has ended (' + esc((ENDNAME[state.over.reason] || 'over').toLowerCase()) + '). See how it went.'
-        : state.info.label + ', ' + qLabel(state) + ' · board confidence ' + state.bc.toFixed(0) + ' · ' + E.difficultyOf(state).name + ' · seed ' + esc(state.seed);
+        : state.info.label + ', ' + qLabel(state) + ' · board confidence ' + state.bc.toFixed(0) + ' · ' + E.difficultyOf(state).name + (state.tripModel ? ' · trip model (beta)' : '') + ' · seed ' + esc(state.seed);
       out += '<div class="startopt"><button class="primary" id="st-resume">' + (state.over ? 'View the last game' : 'Resume your game') + '</button><span class="small muted">' + g + '</span></div>';
     }
     out += '<div class="startopt"><button' + (has ? '' : ' class="primary"') + ' id="st-random">New game</button><span class="small muted">A random seed.' + (has ? ' Replaces your saved game.' : '') + '</span></div>';
@@ -60,6 +60,8 @@
     out += '<div class="optrow"><span>Difficulty</span>' + Object.keys(D.difficulty).map(function (k) { return '<label title="' + esc(D.difficulty[k].describe) + '"><input type="radio" name="st-diff" value="' + k + '"' + (pf.difficulty === k ? ' checked' : '') + '> ' + D.difficulty[k].name + '</label>'; }).join('') + '</div>';
     out += '<div class="small muted" id="st-diffdesc">' + esc((D.difficulty[pf.difficulty] || D.difficulty.standard).describe) + '</div>';
     out += '<div class="optrow"><span>Length</span><label title="Five years, then the board decides on your contract"><input type="radio" name="st-len" value="term"' + (pf.endless ? '' : ' checked') + '> One term (20 quarters)</label><label title="No contract review: play until the board fires you, Congress takes over, or you retire"><input type="radio" name="st-len" value="endless"' + (pf.endless ? ' checked' : '') + '> Endless</label></div>';
+    out += '<div class="optrow"><span>Ridership</span><label title="Each route\'s riders start from its real ridership and move with your decisions, connections and competing trains"><input type="radio" name="st-model" value="standard"' + (pf.tripModel ? '' : ' checked') + '> Standard</label><label title="Travelers between each pair of cities choose among the trains and connections you run"><input type="radio" name="st-model" value="trips"' + (pf.tripModel ? ' checked' : '') + '> Trip model <span class="newstag">Beta</span></label></div>';
+    out += '<div class="small muted">The trip model estimates travel between about 270 places and works out which trains people would take. It shows where your riders are going. It is still being tested, and the choice lasts for the whole game.</div>';
     out += '<div class="optrow"><span>Assists</span>' + A.list.map(function (a) { return '<label title="' + esc(a.describe) + '"><input type="checkbox" data-stassist="' + a.id + '"' + (pf.assists[a.id] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div></div>';
     out += '<div class="startopt"><button id="st-tour">Guided tour</button><span class="small muted">Eighteen short steps through the tabs' + (has ? ', on your current game' : ', on a new game') + '. It changes nothing.</span></div>';
     out += '<div class="startopt"><button id="st-faq">Frequently asked questions</button><span class="small muted">How to win, what the board wants, and how the main levers work.</span></div>';
@@ -74,6 +76,7 @@
     $('#st-tour').onclick = function () { if (!state) newGame(randomSeed()); else { showStart(false); render(); } startTour(); };
     document.querySelectorAll('[name="st-diff"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.difficulty = el.value; savePrefs(x); $('#st-diffdesc').textContent = D.difficulty[el.value].describe; }; });
     document.querySelectorAll('[name="st-len"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.endless = el.value === 'endless'; savePrefs(x); }; });
+    document.querySelectorAll('[name="st-model"]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.tripModel = el.value === 'trips'; savePrefs(x); }; });
     document.querySelectorAll('[data-stassist]').forEach(function (el) { el.onchange = function () { var x = prefs(); x.assists[el.dataset.stassist] = el.checked ? 1 : 0; savePrefs(x); }; });
     bindContact('sc');
     $('#st-contact').onclick = function () { var b = $('#st-contactbox'); b.hidden = !b.hidden; if (!b.hidden) b.scrollIntoView({ behavior: 'smooth' }); };
@@ -173,8 +176,13 @@
     if (ta) ta.addEventListener('click', function () { tipsSeen.all = 1; saveTips(); render(); });
   }
 
+  // the board removes a president after two straight quarters below 25: say so while there is still a quarter to act
+  function briefFiring() {
+    if (state.over || !(state.lowBcStreak >= 1)) return '';
+    return '<div class="crisis" id="firewarn"><strong>The board is close to removing you.</strong><br><span class="small">Confidence ended last quarter at ' + state.bc.toFixed(0) + '. If it is still below 25 when this quarter ends, you are fired and the game is over. "What moved board confidence" below shows what is pulling it down.</span></div>';
+  }
   VIEWS.briefing = function () {
-    var s = state, h = s.last, out = briefEndless() + briefAssists() + RW.map.html(keepOpen.briefMap !== false);
+    var s = state, h = s.last, out = briefFiring() + briefEndless() + briefAssists() + RW.map.html(keepOpen.briefMap !== false);
     out += '<div class="grid"><div>';
     // crises
     var active = Object.keys(s.crises).filter(function (k) { return s.crises[k]; });
@@ -218,7 +226,7 @@
         out += '<tr><td>' + c[1] + '</td>' + ['NEC', 'SS', 'LD'].map(function (k) { var v = h.otpPush[k][c[0]]; return '<td class="' + cls(v) + '">' + sgn(v) + '</td>'; }).join('') + '</tr>';
       });
       out += '</table></div>';
-      out += '<h3>What pushed ridership, against FY26 levels for the same season</h3><div class="card">' + pushes(h.riderPush, { trend: 'Underlying demand growth', fares: 'Fares', freq: 'Frequency changes', otp: 'Reliability', time: 'Trip time (padding, NEC projects)', capacity: 'Turned away for lack of seats', service: 'Cancelled trains', onboard: 'On-board service levels', marketing: 'Marketing and partnerships', buses: 'Connecting buses', shocks: 'Events' }, 1 / 1000, 'k') + '</div>';
+      out += '<h3>What pushed ridership, against FY26 levels for the same season</h3><div class="card">' + pushes(h.riderPush, { trend: 'Underlying demand growth', fares: 'Fares', freq: 'Frequency changes', otp: 'Reliability', time: 'Trip time (padding, NEC projects)', capacity: 'Turned away for lack of seats', service: 'Cancelled trains', onboard: 'On-board service levels', marketing: 'Marketing and partnerships', buses: 'Connecting buses', network: 'Connections between trains, and trains that compete', shocks: 'Events' }, 1 / 1000, 'k') + '</div>';
       if (h.notes.length || h.newCrises.length || h.clearedCrises.length) {
         out += '<h3>Notes</h3><ul class="notes">';
         h.newCrises.forEach(function (k) { out += '<li class="bad">New crisis: ' + E.CRISES[k].name + '</li>'; });
@@ -310,13 +318,36 @@
     out += poolBanner() + carNetBar() + spareCard();
     out += '<p class="small">Cars per train: <button class="ghost small" data-carsreset="quarter" title="Put every state and long-distance train back to the cars it ran last quarter">Undo this quarter\'s car changes</button> <button class="ghost small" data-carsreset="start" title="Put every state and long-distance train back to the consist it ran when the game began (cars, coaches, sleepers and equipment type). Check the fleet warning afterwards: retired or reassigned cars may no longer cover it.">Reset every train to its starting consist</button></p>';
     out += '<p class="small">Routes marked <strong>NEC</strong>, <strong>Empire</strong> or <strong>VA–NC</strong> also run on a shared corridor. This table sets their round trips, cars, fares and service, and "Max" is the ceiling off the corridor; routes that run only on shared corridors (the Virginia trains, the Carolinian and Piedmont) say "by segment", because each segment\'s ceiling limits them. Where each one starts or ends on the corridor, and the corridor slots it takes, are set on the Corridors tab, along with Acela, the Northeast Regional and Empire Service (whose round trips are set by service pattern there). <button class="ghost small" data-goto="nec">Open the Corridors tab</button></p>';
+    out += '<p class="small"><label><input type="checkbox" data-ttregions="1"' + (ttRegions ? ' checked' : '') + '> Group state routes by region</label> <span class="muted">A route that crosses regions is listed once, under its main one.</span></p>';
     out += timetableTable(s, ['SS', 'LD'], fc);
     out += viewLdEquipment();
+    if (s.tripModel) out += viewTrips(s);
     return out;
   };
 
+  // trip model (beta): where a route's riders are going
+  var tripRoute = 'empire-builder';
+  function viewTrips(s) {
+    var rs = s.routes.filter(function (r) { return r.active && !r.suspended && D.networkRules.skip.indexOf(r.id) < 0; });
+    if (!rs.some(function (r) { return r.id === tripRoute; })) tripRoute = rs[0].id;
+    var x = RW.network.pairs(s, tripRoute, 12), out = '<h2 id="trips">Where riders are going <span class="newstag">Beta</span></h2><p class="muted">The trip model\'s estimate of the busiest trips on a route, both directions, at this quarter\'s trains, fares and recent reliability.</p>';
+    out += '<p><select data-triproute="1" aria-label="Route">' + rs.map(function (r) { return '<option value="' + r.id + '"' + (r.id === tripRoute ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select></p>';
+    if (!x || !x.list.length) return out + '<p class="small muted">No estimate for this route.</p>';
+    out += '<div class="card"><table class="trips"><tr><th>Between</th><th>Riders a year</th><th>Changing trains</th><th>Share of all travel</th></tr>' + x.list.map(function (p) {
+      var sh = 100 * p.n / Math.max(1, p.travel);
+      return '<tr><td>' + esc(p.aName) + ' and ' + esc(p.bName) + '</td><td>' + (Math.round(p.n / 100) * 100).toLocaleString() + '</td><td>' + (p.change / p.n >= 0.005 ? Math.round(100 * p.change / p.n) + '%' : '') + '</td><td>' + (sh < 0.1 ? 'under 0.1' : sh.toFixed(1)) + '%</td></tr>';
+    }).join('') + '</table></div><p class="small muted">' + Math.round(100 * x.change / Math.max(1, x.total)) + '% of this route\'s riders change to or from another train. Trips to Canada are not estimated, and share of all travel counts this route only.</p>';
+    return out;
+  }
+
+  var ttRegions = true;
+  function routeRegion(r) {
+    var out = null; Object.keys(D.routeRegions).forEach(function (k) { if (D.routeRegions[k].indexOf(r.id) >= 0) out = k; });
+    if (!out) D.newRoutes.forEach(function (pj) { if (pj.kind === 'new' && pj.id === r.id) out = pj.region; });
+    return out;
+  }
   function timetableTable(s, lines, fc, only) {
-    var out = '';
+    var out = '', byReg = !only && ttRegions;
     var PC = E.poolCheck(s, lv);
     // click a column heading to sort the routes in each group by it (again to reverse; a third time for the usual order)
     var sh = function (key, label, cls) { var on = ttSort.key === key; return '<th class="sortable' + (on ? ' sorted' : '') + (cls ? ' ' + cls : '') + '" data-ttsort="' + key + '" title="Sort by ' + label.toLowerCase() + '">' + label + (on ? (ttSort.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; };
@@ -341,7 +372,19 @@
       var inLine = s.routes.filter(function (r) { return r.line === line && (r.active || (s.restoreAt !== null && r.restorable)) && (!only || only.indexOf(r.id) >= 0); });
       if (!inLine.length) return;
       out += '<tr class="group"><td colspan="6">' + LINE[line] + '</td><td><input type="number" step="1" min="-20" max="30" data-linefare="' + line + '"' + lock('yield') + ' placeholder="all" title="Set every ' + LINE[line] + ' route to this fare"></td><td colspan="7"></td></tr>';
-      sortRoutes(inLine).forEach(function (r) {
+      var rows = sortRoutes(inLine), heads = {};
+      // state routes under their region; one that crosses regions is listed once, under its main one
+      if (line === 'SS' && byReg) {
+        var regs = D.newRouteRegions.filter(function (g) { return g[0] !== 'long'; }), sorted = [];
+        regs.forEach(function (g) {
+          var mine = rows.filter(function (r) { return routeRegion(r) === g[0]; });
+          if (mine.length) heads[mine[0].id] = g[1] + ' (' + mine.length + ')';
+          sorted = sorted.concat(mine);
+        });
+        rows = sorted.concat(rows.filter(function (r) { return sorted.indexOf(r) < 0; }));
+      }
+      rows.forEach(function (r) {
+        if (heads[r.id]) out += '<tr class="group subgroup"><td colspan="14">' + esc(heads[r.id]) + '</td></tr>';
         var x = lv.routes[r.id], q = r.q;
         var hosts = Object.keys(r.hosts).filter(function (h) { return r.hosts[h] >= 0.1; }).map(function (h) { return h === 'AMTK' ? 'Amtrak' : h === 'COMM' ? 'commuter' : h === 'SHORT' ? 'regional' : h; }).join(', ');
         var lost = q ? q.demand - q.riders : 0;
@@ -599,6 +642,8 @@
     var rt = function (n) { return '+' + n + ' round trip' + (n > 1 ? 's' : '') + ' a day'; };
     var faster = function (tt) { return 'NEC trips about ' + Math.round(-tt * 1000) / 10 + '% faster'; };
     var bar = function (f) { return '<div class="bar"><i style="width:' + (f * 100).toFixed(0) + '%"></i></div>'; };
+    // paid in equal quarterly parts, so it stays on budget
+    var capPaid = function (p, st) { var per = st.total / p.buildQ, left = Math.max(0, p.buildQ - (st.paidQ || 0)); return M(per * (st.paidQ || 0)) + ' of ' + M(st.total) + ' paid' + (left ? '; ' + M(per) + ' a quarter for ' + left + ' more' : '') + '. '; };
     var queued = function (type, key, val) { var qi = -1; lv.initiatives.forEach(function (it, i) { if (it.type === type && it[key] === val) qi = i; }); return qi; };
     var segOfMega = function (m) { var C0 = null; D.corridors.some(function (C) { if (C.megaSeg && C.megaSeg[m.id]) { C0 = C.megaSeg[m.id]; return true; } return false; }); return C0 || 'nec-all'; };
     // rows per segment: { live: [], ready: [], blocked: [], done: [] }
@@ -629,7 +674,7 @@
       var gain = [p.add ? rt(p.add) : '', p.tripTime ? faster(p.tripTime) : '', !p.add && !p.tripTime ? esc(p.effect || '') : ''].filter(Boolean).join('; ');
       var kind = p.tripTime && !p.add ? 'Speed project' : 'Capacity project', cost = M(st ? st.total : p.cost * s.costIndex);
       if (st && st.done) { put(p.seg, 'done', row(name, kind, gain, cost, 'finished', '<span class="good">built</span>')); return; }
-      if (st) { var f = E.clamp((s.turn - st.start) / Math.max(1, st.end - st.start), 0, 1); put(p.seg, 'live', row(name, kind, gain, cost, bar(f) + 'building, done ' + E.turnInfo(st.end).label, '')); return; }
+      if (st) { var f = E.clamp((s.turn - st.start) / Math.max(1, st.end - st.start), 0, 1); put(p.seg, 'live', row(name, kind, gain, cost, bar(f) + capPaid(p, st) + 'Done ' + E.turnInfo(st.end).label + '.', '')); return; }
       var qi = queued('necProject', 'project', p.id);
       if (qi >= 0) { put(p.seg, 'ready', row(name, kind, gain, cost, p.buildQ + ' quarters', 'Queued <button class="ghost small" data-unqueue="' + qi + '">Remove</button>')); return; }
       var b = E.necProjectBlocked(s, p.id);
@@ -739,11 +784,11 @@
       var fx = [];
       if (K.fx.rt) fx.push('+' + K.fx.rt + ' round trip' + (K.fx.rt > 1 ? 's' : '') + ' on the ceiling');
       if (K.fx.hostCut) fx.push('host delays −' + Math.round(K.fx.hostCut * 100) + '%');
-      if (K.fx.time) fx.push('trip ' + Math.round(K.fx.time * 100) + '% faster' + (r.seg ? ' over this segment' : ''));
+      if (K.fx.time) fx.push((r.seg ? 'about ' + Math.round(K.fx.time * 100) + '% less time over this segment' : 'about ' + Math.round(K.fx.time * 100) + '% off the whole trip') + (k === 'speed' ? ' (110 mph on half of it)' : ''));
       var sv = K.fx.time ? E.upgSavings(s, r, k) : null, svTxt = '';
       if (sv && sv.routes.length) {
         var tenth = function (v) { return v.toFixed(1); };
-        svTxt = '<div class="muted">' + (r.seg ? 'Whole trip faster: ' + esc(sv.routes.slice(0, 4).map(function (q) { return q.name + ' ' + tenth(100 * q.time) + '%'; }).join(', ')) + (sv.routes.length > 4 ? ' and ' + (sv.routes.length - 4) + ' more' : '') + '. ' : '') + 'Frees about ' + tenth(sv.cars) + ' cars and ' + tenth(sv.locos) + ' locomotives and saves about $' + tenth(sv.cost) + 'M a year.</div>';
+        svTxt = '<div class="muted">' + (r.seg ? 'Off the whole trip: ' + esc(sv.routes.slice(0, 4).map(function (q) { return q.name + ' ' + tenth(100 * q.time) + '%'; }).join(', ')) + (sv.routes.length > 4 ? ' and ' + (sv.routes.length - 4) + ' more' : '') + '. ' : '') + 'Frees about ' + tenth(sv.cars) + ' cars and ' + tenth(sv.locos) + ' locomotives and saves about $' + tenth(sv.cost) + 'M a year, over every daily trip.' + (sv.riders >= 50 ? ' Brings about <strong>' + riders(sv.riders) + '</strong> more riders and $' + tenth(sv.fares) + 'M in fares a year, on today\'s trains.' : '') + '</div>';
       }
       if (K.fx.otp) fx.push('OTP +' + K.fx.otp);
       if (K.fx.sat) fx.push('riders like the smoother trip');
@@ -1054,10 +1099,19 @@
     return pj.src.filter(function (k) { return D.sources[k] && D.sources[k].url; }).map(function (k) { return '<a href="' + esc(D.sources[k].url) + '" target="_blank" rel="noopener">' + esc(D.sources[k].title) + '</a>'; }).join('; ');
   }
   function nrGate(done, label, extra) { return '<span class="nrgate ' + (done ? 'ok' : '') + '">' + (done ? '✓ ' : '○ ') + label + (extra ? ' <em>' + esc(extra) + '</em>' : '') + '</span>'; }
+  // what a project would do to the trains already running: riders who change trains, and riders it would take
+  function nrNetwork(s, pj) {
+    var o = RW.network.outlook(s, pj); if (!o || (!o.gain.length && !o.lose.length)) return '';
+    function k(n) { return (n >= 9500 ? Math.round(n / 1000) : (n / 1000).toFixed(1)) + 'k'; }
+    function list(a) { return a.slice(0, 3).map(function (x) { return esc(x.name) + ' ' + k(x.n); }).join(', ') + (a.length > 3 ? ' and ' + (a.length - 3) + ' more' : ''); }
+    return '<p class="small nrnet">' + (o.gain.length ? 'Connections would bring other trains about <span class="good">' + k(o.up) + ' riders</span> a year (' + list(o.gain) + '). ' : '') +
+      (o.lose.length ? 'It would take about <span class="bad">' + k(o.down) + ' riders</span> a year from trains that serve the same places (' + list(o.lose) + ').' : '') + '</p>';
+  }
   function nrCard(s, pj, slots, pcLeft) {
     var st = s.projects[pj.id], X = D.newRouteRules, h = E.projectHost(s, pj), out = '<div class="card nrcard"><h3>' + esc(pj.name) + '</h3>';
     out += '<p class="small muted">' + esc(pj.connects) + '. Sponsor: ' + esc(pj.sponsor) + '. ' + esc(nrFacts(s, pj)) + '. ' + esc(nrCost(pj)) + '.</p>';
     var building = st.buildEnd !== null && !st.open;
+    if (!st.open && !st.na) out += nrNetwork(s, pj);
     out += '<div class="nrgates">' + nrGate(st.gates.plan, 'Service plan', st.planUntil !== null ? 'Amtrak-paid, done ' + E.turnInfo(st.planUntil).label : '') +
       nrGate(st.gates.host, 'Host deal (' + h.name + ')', st.pending.host ? 'answer ' + E.turnInfo(st.pending.host.resolveTurn).label : '') +
       nrGate(st.gates.fund, 'Funding', st.pending.fund ? 'decision ' + E.turnInfo(st.pending.fund.resolveTurn).label : '') +
@@ -1855,7 +1909,7 @@
       var ctx = '';
       if (state && el('ctx') && el('ctx').checked) {
         var on = A.list.filter(function (a) { return A.on(state, a.id); }).map(function (a) { return a.short; });
-        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (' + qLabel(state) + ')') + ', difficulty ' + E.difficultyOf(state).name + (state.endless ? ', endless mode' : '') + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.' + (state.nanLog && state.nanLog.length ? ' Repaired values: ' + state.nanLog.map(function (x) { return 'q' + x.turn + ' ' + x.paths.concat(x.levers || []).join(' ') + (x.n > x.paths.length ? ' (+' + (x.n - x.paths.length) + ')' : ''); }).join('; ') + '.' : '');
+        ctx = '\n\n---\nSeed ' + state.seed + ', ' + (state.over ? 'game over' : state.info.label + ' (' + qLabel(state) + ')') + ', difficulty ' + E.difficultyOf(state).name + (state.endless ? ', endless mode' : '') + (state.tripModel ? ', trip model beta' : '') + ', assists: ' + (on.length ? on.join(', ') : 'none') + '.' + (state.nanLog && state.nanLog.length ? ' Repaired values: ' + state.nanLog.map(function (x) { return 'q' + x.turn + ' ' + x.paths.concat(x.levers || []).join(' ') + (x.n > x.paths.length ? ' (+' + (x.n - x.paths.length) + ')' : ''); }).join('; ') + '.' : '');
       }
       var topic = el('topic').value, name = el('name').value.trim(), C = D.contact, url, body, headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
       if (C.provider === 'formspree') { url = 'https://formspree.io/f/' + encodeURIComponent(C.key); body = { _subject: 'Right of Way: ' + topic, name: name, email: email, topic: topic, message: msg + ctx }; }
@@ -1874,6 +1928,7 @@
 
   VIEWS.about = function () {
     var out = '<h2>About the model</h2><p>Right of Way simulates Amtrak route by route, one fiscal quarter at a time. Starting values come from Amtrak and FRA reports; where no public number exists the data files say so and give the estimate\'s reasoning. Coefficients the model assumes live in <code>js/data/params.js</code>.</p>';
+    out += '<h3>Connections and competing trains</h3><p>Today\'s ridership already includes people who change trains, so only changes from the starting network count. A new or more frequent route brings riders to the trains it meets, late trains cost their neighbors some of those riders, and two routes between the same places share some riders. The amounts are estimates, tied to the connecting trips FRA reported for FY25. Seats are still counted for each route as a whole, not segment by segment.</p><p>The trip model, a beta option for a new game, goes further: it starts from federal estimates of all travel between about 270 places and lets travelers choose among your trains and connections. Each route is still tied to its real ridership.</p>';
     out += '<h3>Sources</h3><ul class="notes">';
     Object.keys(D.sources).forEach(function (k) { var x = D.sources[k]; if (!x.url) return; out += '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + '</a> <span class="muted small">(opened ' + x.accessed + ')</span></li>'; });
     out += '</ul><h3>What this build leaves out</h3><p>The backcast test against FY2019 to FY2025 results, and new routes beyond the restorations listed. Real institutions appear by name; people are fictional or role-titled.</p><h3>Disclaimer</h3><p>Right of Way is an unofficial fan simulation. It is not affiliated with, endorsed by or sponsored by Amtrak (the National Railroad Passenger Corporation) or any other organization it names. Amtrak and its service names are trademarks of their owners and are used here only to describe the real railroad the game models. Figures marked "est" are game estimates, not official data.</p><p><button id="tips-reset">Show first-game tips again</button></p>';
@@ -1887,7 +1942,7 @@
     out += '<h3>Legacy report card</h3><div class="card"><table><tr><th>Area</th><th>Where you left it</th><th>Grade</th></tr>';
     E.reportCard(s).forEach(function (g) { out += '<tr><td>' + g.name + '</td><td>' + g.value + '</td><td><span class="grade">' + g.grade + '</span></td></tr>'; });
     var used = A.list.filter(function (a) { return s.assistsUsed && s.assistsUsed[a.id]; }).map(function (a) { return a.short; });
-    out += '</table><p class="small">Difficulty: ' + E.difficultyOf(s).name + '. Assists used: ' + (used.length ? esc(used.join(', ')) : 'none') + (s.endless ? '. Endless mode' : '') + '. Seed ' + esc(s.seed) + '.</p></div><p><button' + (s.over.reason === 'renewed' ? '' : ' class="primary"') + ' id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
+    out += '</table><p class="small">Difficulty: ' + E.difficultyOf(s).name + '. Assists used: ' + (used.length ? esc(used.join(', ')) : 'none') + (s.endless ? '. Endless mode' : '') + (s.tripModel ? '. Trip model (beta)' : '') + '. Seed ' + esc(s.seed) + '.</p></div><p><button' + (s.over.reason === 'renewed' ? '' : ' class="primary"') + ' id="btn-again">Play again</button> <button data-goto="history">See the history</button></p>';
     return out;
   }
 
@@ -1957,7 +2012,7 @@
     var pc = E.poolCheck(state, lv), ids = Object.keys(pc).filter(function (id) { return id !== 'airo' && (!only || only.indexOf(id) >= 0); });
     if (!ids.length) return '';
     var out = '<details class="spare" open><summary><strong>Spare equipment this quarter</strong> <span class="small muted">' + ids.map(function (id) { var x = pc[id], n = Math.floor(x.spare + 1e-6); return n < 0 ? '<span class="bad">' + esc(shortPool(x.name)) + ' short ' + -n + '</span>' : esc(shortPool(x.name)) + ' ' + n; }).join(' · ') + '</span></summary>';
-    out += '<p class="small muted">Cars in service after maintenance and breakdowns, against what your timetable needs. Spare cars can lengthen trains on any route that uses the same pool; the Cars box on each route shows how many one more car per train takes, which depends on how many trains a day it runs and how far.</p>';
+    out += '<p class="small muted">Cars in service after maintenance and breakdowns, against what your timetable needs. Spare cars carry no one until you add them to a train, and adding them takes nothing from other routes while any are left. They can lengthen trains on any route that uses the same pool; the Cars box on each route shows how many one more car per train takes, which depends on how many trains a day it runs and how far.</p>';
     out += '<table><tr><th>Pool</th><th>In service</th><th>Timetable needs</th><th>Spare</th><th>Routes that share it</th></tr>';
     ids.forEach(function (id) {
       var x = pc[id], n = Math.floor(x.spare + 1e-6);
@@ -2106,6 +2161,8 @@
       if (lv.initiatives.some(function (x) { return x.type === it.type && x.route === it.route; })) return;
       lv.initiatives.push(it); save(); render();
     }); });
+    main.querySelectorAll('[data-ttregions]').forEach(function (el) { el.addEventListener('change', function () { ttRegions = el.checked; render(); }); });
+    main.querySelectorAll('[data-triproute]').forEach(function (el) { el.addEventListener('change', function () { tripRoute = el.value; render(); }); });
     main.querySelectorAll('[data-ttsort]').forEach(function (el) { el.addEventListener('click', function () {
       var k = el.dataset.ttsort;
       // first click: the natural order for that column (names A to Z, numbers largest first); second reverses; third clears

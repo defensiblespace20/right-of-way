@@ -526,15 +526,17 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { note: 'Amtrak passed on the trackage rights.' }
     ] });
   // VIA Rail Canada is replacing its long-distance fleet: Amtrak can join the order (once)
-  card({ id: 'viaOrder', once: true, weight: function (s) { var V = RW.data.viaOrder; return s.turn >= V.fromTurn && !s.orders.some(function (o) { return o.kind === 'ldFleet' || o.kind === 'viaFleet'; }) ? V.weight : 0; }, card: function (s) {
-    var O = RW.data.orders.viaFleet;
+  // the quarter it comes, fixed by the seed, so every game sees it once
+  function viaTurn(s) { var V = RW.data.viaOrder; return V.fromTurn + E().hashSeed(s.seed + '|via') % (V.toTurn - V.fromTurn + 1); }
+  card({ id: 'viaOrder', once: true, weight: function (s) { return s.turn >= viaTurn(s) && !s.orders.some(function (o) { return o.kind === 'viaFleet'; }) ? 1 : 0; }, card: function (s) {
+    var O = RW.data.orders.viaFleet, own = s.orders.some(function (o) { return o.kind === 'ldFleet'; });
     return {
     title: 'Join VIA Rail\'s long-distance car order?',
-    body: 'VIA Rail Canada is buying a new long-distance fleet and has offered to let Amtrak add cars to its order. Joining means taking VIA\'s design as it is, but the builder\'s line is already set up, so cars come sooner and a little cheaper than a design of Amtrak\'s own.',
+    body: 'VIA Rail Canada is buying a new long-distance fleet and has offered to let Amtrak add cars to its order. Joining means taking VIA\'s design as it is, but the builder\'s line is already set up, so cars come sooner and a little cheaper than a design of Amtrak\'s own.' + (own ? ' These cars would come on top of the long-distance order Amtrak already has.' : ''),
     choices: [
       { label: 'Join with two tranches', detail: E().orderLabel('viaFleet', 2) + ' for about $' + Math.round(E().orderTotal('viaFleet', 2)) + 'M; first cars in ' + O.firstQ + ' quarters (Amtrak\'s own design takes 14). Authorizers −1 (a foreign design), USDOT +2.' },
       { label: 'Join with one tranche', detail: E().orderLabel('viaFleet', 1) + ' for about $' + Math.round(E().orderTotal('viaFleet', 1)) + 'M. Same terms.' },
-      { label: 'Decline', detail: 'Amtrak keeps the option of its own design.' }
+      { label: 'Decline', detail: own ? 'Amtrak\'s own long-distance order goes on as planned.' : 'Amtrak keeps the option of its own design.' }
     ] }; },
     effects: [
       function (s, ctx, R) { placeOrder(s, 'viaFleet', 2, R || { notes: [] }, 1, { authorizers: -1, usdot: 2 }, 'joining VIA Rail\'s order'); return {}; },
@@ -609,7 +611,8 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     var fyLabel = 'FY' + String(last.fy).slice(2);
     var d = 0;
     d += E().clamp((last.otp - plan.otp) * 1.0, -5, 5);
-    d += E().clamp((last.result - plan.result) / 40, -6, 6);
+    var BF = RW.data.params.boardFinance, fin = E().clamp((last.result - plan.result) / (BF.perPointYear * (s.finScale || 1)), -BF.max, BF.max);
+    d += fin < 0 && last.result >= BF.profit ? fin * BF.profitCut : fin;
     d += E().clamp((last.riders / plan.riders - 1) * 100, -4, 4);
     d = Math.round(d);
     s.pendingReview = { id: 'boardReview', kind: 'info', title: 'Board review: ' + fyLabel + ' results', ctx: { bc: d },

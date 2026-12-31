@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/ui/map.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js', 'js/ui/map.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -152,7 +152,7 @@ check('Added cars raise Lincoln Service seats', lc.q.cap > lb.q.cap * 1.2, Math.
 // 12. orders and life extension
 var od = run(9, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'order', kind: 'airoOption' }); });
 var opt = od.s.pools.amfleet1.parts.filter(function (p) { return p.id === 'airoOpt'; })[0];
-check('Airo option sets arrive after six quarters', opt && opt.units > 0 && od.s.history[5] && od.s.orders.length === 1, opt ? opt.units + ' sets by quarter 9' : 'none');
+check('Airo option sets arrive after six quarters', opt && opt.units > 0 && od.s.history[5] && od.s.orders.filter(function (o) { return o.kind === 'airoOption'; }).length === 1, opt ? opt.units + ' sets by quarter 9' : 'none');
 var le = run(5, function (s, lv, t) { if (t === 0) lv.initiatives.push({ type: 'lifeExt', pool: 'slSleeper' }); });
 var b5 = run(5);
 check('Life extension raises Superliner sleeper condition', le.s.pools.slSleeper.condition > b5.s.pools.slSleeper.condition, b5.s.pools.slSleeper.condition.toFixed(3) + ' -> ' + le.s.pools.slSleeper.condition.toFixed(3));
@@ -661,7 +661,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var sq = E.newGame('ld3'), lv = E.clone(sq.levers); lv.initiatives.push({ type: 'ldNetwork' }); sq.inbox.forEach(function (e) { e.choice = 0; }); sq = E.resolveTurn(sq, lv);
   check('Asking Congress waits for an answer', sq.corridor.ldNet.pending && !sq.corridor.ldNet.open && E.roundBlocked(sq, 'ldNet'));
   so.projects.pioneer.gates = { plan: true, host: true, fund: true };
-  for (var t = 0; t < 20 && !so.over; t++) { so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers)); }
+  for (var t = 0; t < 20 && !so.over; t++) { so.bc = 60; so.inbox.forEach(function (e) { e.choice = 0; }); so = E.resolveTurn(so, E.clone(so.levers)); }
   var p = route(so, 'pioneer');
   check('The Pioneer opens as a daily long-distance train', so.projects.pioneer.open && p.active && p.rt === 1 && p.q && p.q.riders > 0, p.q ? Math.round(p.q.riders) + ' riders a quarter' : '');
   var old = E.newGame('ld4'); ld.forEach(function (pj) { delete old.projects[pj.id]; }); delete old.corridor.ldNet;
@@ -1634,6 +1634,88 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   // saves
   var o = mega(E.newGame('oldpc'), 3); delete o.pcMax; o.megaprojects[0].doneTurn = undefined;
   check('A save from before this counts finished projects and starts the cap at 60', E.projectPc(o) === 3 && E.pcCap(o) === 60 && go(o).pc > 0);
+})();
+
+// December 31: spare cars, the Auto Train, upgrade gains, the board's money score, VIA, Bristol, wire and Oklahoma
+(function () {
+  var D = RW.data, go = function (s, f) { s = E.clone(s); s.inbox.forEach(function (e) { e.choice = 0; }); var lv = E.clone(s.levers); if (f) f(lv); return E.resolveTurn(s, lv); };
+  var s = E.newGame('spare', { endless: true });
+  s.pools.amfleet1.parts[0].units += 150;
+  s = go(s);
+  var fc = function (f) { var lv = E.clone(s.levers); if (f) f(lv); return E.forecast(s, lv); };
+  var a = fc(), b = fc(function (lv) { lv.routes.surfliner.extra = 4; lv.routes.surfliner.extraType = 'amfleet'; });
+  var others = E.sum(s.routes.filter(function (r) { return r.active && r.id !== 'surfliner'; }), function (r) { return b[r.id].riders - a[r.id].riders; });
+  check('Spare cars put on one route take no riders from the others', E.poolCheck(s, s.levers).amfleet1.spare > 50 && Math.abs(others) < 100 && b.surfliner.cap > a.surfliner.cap * 1.2, Math.round(others));
+  var sh = E.clone(s); sh.pools.amfleet1.parts.forEach(function (p) { p.units = Math.round(p.units * 0.4); });
+  var short1 = go(sh);
+  check('A pool that is short still runs shorter trains', route(short1, 'ner').q.cap < route(go(s), 'ner').q.cap * 0.8);
+  check('The Auto Train loses few riders at 80% full and other long-distance trains keep their swing', E.segCv(route(s, 'auto-train'), 'coach') === 0.1 && E.segCv(route(s, 'crescent'), 'coach') === D.params.demandCv.LD);
+  var sv = E.upgSavings(s, route(s, 'surfliner'), 'speed'), z = E.clone(s); z.upgrades = { 'surfliner:speed': { route: 'surfliner', kind: 'speed', done: true } };
+  var got = 0, z0 = s, z1 = z; for (var t = 0; t < 4; t++) { z0 = go(z0); z1 = go(z1); got += route(z1, 'surfliner').q.riders - route(z0, 'surfliner').q.riders; }
+  check('An upgrade\'s stated rider gain is close to what the game then gives', sv.riders > 0 && Math.abs(got / sv.riders - 1) < 0.3, Math.round(sv.riders) + ' stated, ' + Math.round(got) + ' in play');
+  // the board's money score
+  var g0 = go(s); check('At today\'s size a point of confidence is still about $10M', g0.finScale < 1.25, g0.finScale.toFixed(2));
+  var big = E.clone(s); big.baselineRevenueAnnual /= 2; big.plan.result = 4000; var small = E.clone(s); small.plan.result = 0;
+  check('A railroad twice the size gets twice the room', go(big).finScale > 1.7 * g0.finScale);
+  var rich = E.clone(s); while (rich.history.length < 3) rich.history.push(E.clone(rich.history[0])); rich.history.forEach(function (h) { h.result = 900; }); rich.plan.result = 9000; var poor = E.clone(rich); poor.history.forEach(function (h) { h.result = 0; });
+  check('A shortfall costs half once a year earns $1B', Math.abs(go(rich).last.bcTerms.finance + 3) < 1e-9 && Math.abs(go(poor).last.bcTerms.finance + 6) < 1e-9);
+  // VIA
+  var seen = 0; for (var i = 0; i < 6; i++) { var v = E.newGame('viaw' + i, { difficulty: 'relaxed', endless: true }), hit = 0; for (t = 0; t < 14; t++) { if (v.inbox.some(function (e) { return e.id === 'viaOrder'; })) hit++; v.bc = 80; v.money.reserve = 3000; v.inbox.forEach(function (e) { e.choice = e.id === 'viaOrder' ? 2 : 0; }); v = E.resolveTurn(v, E.clone(v.levers)); } if (hit === 1) seen++; }
+  check('The VIA offer comes once in the first three and a half years of every game', seen === 6, seen + ' of 6');
+  // Bristol
+  var n = E.newGame('bri', { endless: true }); ['va-bristol', 'nash-bristol'].forEach(function (id) { n.projects[id].open = true; n.projects[id].openedTurn = 0; }); n.turn = 20;
+  function join(id) { return RW.network.quarter(n).parts[id].join; }
+  var lone = join('va-roanoke'); route(n, 'nash-bristol').active = true; route(n, 'nash-bristol').openedTurn = 0;
+  check('Trains that meet at Bristol bring each other riders, once both run', join('va-roanoke') > lone + 0.002 && join('nash-bristol') > 0.002, (100 * (join('va-roanoke') - lone)).toFixed(1) + '% and ' + (100 * join('nash-bristol')).toFixed(1) + '%');
+  // regions
+  var none = E.newGame('reg').routes.filter(function (r) { return r.line === 'SS' && !Object.keys(D.routeRegions).some(function (k) { return D.routeRegions[k].indexOf(r.id) >= 0; }) && !D.newRoutes.some(function (p) { return p.id === r.id && p.region; }); });
+  check('Every state route has a region on the timetable', !none.length, none.map(function (r) { return r.id; }).join(' '));
+  // new lines
+  var o = E.newGame('okc', { difficulty: 'relaxed', endless: true });
+  check('Atlanta to Charlotte is electric', route(o, 'atl-clt').pools.indexOf('elecLoco') >= 0 && E.upgElectric(route(o, 'atl-clt')));
+  var old = E.clone(o); route(old, 'atl-clt').pools = ['stateNC', 'dieselLoco']; old.routes = old.routes.filter(function (r) { return r.id !== 'okc-tulsa'; }); delete old.projects['okc-tulsa'];
+  old = go(old); E.ensureProjects(old);
+  check('An older save gets the wire and the Oklahoma line', route(old, 'atl-clt').pools.join() === 'stateNC,elecLoco' && !!route(old, 'okc-tulsa') && !!old.projects['okc-tulsa']);
+  ['atl-clt', 'okc-tulsa'].forEach(function (id) { o.projects[id].gates = { plan: true, host: true, fund: true }; o.projects[id].buildEnd = 1; });
+  for (t = 0; t < 10; t++) { o.bc = 80; o.money.reserve = 3000; o = go(o); }
+  check('Both new lines open and carry riders', ['atl-clt', 'okc-tulsa'].every(function (id) { return route(o, id).active && route(o, id).q.riders > 0; }), Math.round(route(o, 'okc-tulsa').q.riders) + ' a quarter to Tulsa');
+  check('The electric line comes with its own locomotives', o.pools.elecLoco.parts.some(function (p) { return p.id === 'nr-atl-clt'; }) && E.poolCheck(o, o.levers).elecLoco.cover > 0.95, E.poolCheck(o, o.levers).elecLoco.cover.toFixed(2));
+})();
+
+// --- connections between trains, competing trains and the trip model (Dec 31) ---
+(function () {
+  var NW = RW.network, D = RW.data;
+  function go(s) { s = E.clone(s); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, E.clone(s.levers)); }
+  function lift(s, id) { return NW.quarter(s).lift[id] || 0; }
+  function open(s, id) { var r = route(s, id); r.active = true; r.openedTurn = -20; return r; }
+  [false, true].forEach(function (trip) {
+    var nm = trip ? 'Trip model: ' : 'Tables: ', s = E.newGame('net', { tripModel: trip, endless: true }), L = NW.quarter(s).lift;
+    check(nm + 'the starting network changes no route', Object.keys(L).every(function (k) { return Math.abs(L[k]) < 1e-6; }));
+    var a = E.clone(s); open(a, 'midwest-connect');
+    check(nm + 'a new route brings riders to trains it meets', lift(a, 'pennsylvanian') > 0.02 && lift(a, 'lincoln') > 0.003, (100 * lift(a, 'pennsylvanian')).toFixed(1) + '%');
+    check(nm + 'and none to trains far away', Math.abs(lift(a, 'cascades')) < 0.002 && Math.abs(lift(a, 'surfliner')) < 0.002);
+    var b = E.clone(s); open(b, 'north-coast');
+    check(nm + 'a second train on the same line takes riders from the first', lift(b, 'empire-builder') < -0.03, (100 * lift(b, 'empire-builder')).toFixed(1) + '%');
+    var c = E.clone(s); route(c, 'hiawatha').active = false;
+    check(nm + 'cutting a route costs trains that met it and helps its rival', lift(c, 'lincoln') < -0.005 && lift(c, 'borealis') > 0.05);
+    var d = E.clone(s); route(d, 'lincoln').rt *= 2;
+    check(nm + 'more trains on one route help its neighbors', lift(d, 'wolverine') > 0.001);
+    var e = E.clone(s); e.routes.forEach(function (r) { if (r.id === 'lincoln') r.q = { otp: r.otp0 - 40 }; });
+    check(nm + 'late trains cost their neighbors riders', lift(e, 'wolverine') < -0.0005, (100 * lift(e, 'wolverine')).toFixed(2) + '%');
+    var f = E.clone(s); f.routes.forEach(function (r) { if (r.restorable) r.active = true; if (r.id === 'floridian') { r.active = false; r.rt = 0; } });
+    check(nm + 'splitting the Floridian in two is not a loss to its neighbors', Math.abs(lift(f, 'lincoln')) < 1e-6);
+    var o = NW.outlook(s, D.newRoutes.filter(function (p) { return p.id === 'hiawatha-west'; })[0]);
+    check(nm + 'the New routes card shows gains and losses', o.gain.length > 2 && o.lose[0].id === 'hiawatha', Math.round(o.up) + ' up, ' + Math.round(o.down) + ' down');
+    var x = s; for (var t = 0; t < 4; t++) { x.bc = 80; x.money.reserve = 3000; x = go(x); }
+    check(nm + 'four quarters play with sound numbers', x.routes.every(function (r) { return !r.active || !r.q || isFinite(r.q.riders); }) && isFinite(x.last.riderPush.network) && !(x.nanLog && x.nanLog.length), Math.round(x.last.riderPush.network) + ' riders');
+  });
+  var p = NW.pairs(E.newGame('net', { tripModel: true }), 'empire-builder', 5);
+  check('The trip model names the Empire Builder\'s busiest trip', p.list[0].a === 'CHI' && p.list[0].b === 'MSP', p.list[0].aName + ' to ' + p.list[0].bName);
+  var N = NW.build(), A = N.R.map(function (r) { return D.network.appeal[r.id]; }), y = NW.evaluate(N, A, D.network.m, N.R.map(function (r) { return r.kind === 'now' ? 1 : 0; }));
+  check('The trip model carries every route\'s real ridership', N.R.every(function (r, i) { return r.kind !== 'now' || Math.abs(y.rid[i] / r.riders - 1) < 0.01; }));
+  var missing = D.routes.concat((D.newRoutes || []).filter(function (q) { return q.kind === 'new'; })).filter(function (r) { return D.networkRules.skip.indexOf(r.id) < 0 && (!NW.linesOf(r.id).length || !(D.network.appeal[r.id] > 0)); });
+  check('Every route is in the network model (rerun tools/build-network.js if not)', !missing.length, missing.map(function (r) { return r.id; }).join(' '));
+  var old = E.newGame('oldsave'); delete old.tripModel; check('A save from before the network model plays on', go(old).last.riders > 0);
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

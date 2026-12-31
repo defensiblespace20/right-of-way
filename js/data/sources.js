@@ -205,6 +205,8 @@ RW.data.sources = {
   "omaha-rod": {"title": "FRA, Iowa and Illinois: Chicago to Council Bluffs and Omaha, record of decision (2013)", "url": "https://iowadot.gov/media/1803/download?inline", "accessed": "2026-12-29"},
   "coast2coast-2016": {"title": "Michigan Coast-to-Coast passenger rail study, executive summary (2016)", "url": "https://environmentalcouncil.org/wp-content/uploads/2024/06/Executive-Summary-Coast-to-Coast-Rail-study-2016.pdf", "accessed": "2026-12-29"},
   "coast2coast-detnews": {"title": "Detroit News: study of a Detroit to Grand Rapids train (Feb. 2016)", "url": "https://www.detroitnews.com/story/news/local/michigan/2016/02/22/study-mph-detroit-gr-rail-make-profit/80761258/", "accessed": "2026-12-29"},
+  "okc-tulsa-2002": {"title": "Oklahoma DOT: Oklahoma City to Tulsa High-Speed Rail Corridor Cost Study (Carter & Burgess, 2002)", "url": "https://www.odot.org/recovery/hs_rail/fra-final-app/prelim/cost-study.pdf", "accessed": "2026-12-31"},
+  "okc-tulsa-2009": {"title": "Oklahoma DOT: high-speed rail pre-application to FRA (2009)", "url": "https://www.odot.org/meetings/a2009/090914/final_pre_app_okla_hsr.pdf", "accessed": "2026-12-31"},
   "kansas-2000": {"title": "Kansas DOT: Kansas Rail Feasibility Study, executive report (2000)", "url": "https://rosap.ntl.bts.gov/view/dot/18112/dot_18112_DS1.pdf", "accessed": "2026-12-29"},
   "ardot-2020": {"title": "Arkansas DOT: High Speed Passenger Rail Study, executive summary (2020)", "url": "https://media.ark.org/ardot/FINAL-High-Speed-Passenger-Rail-Study-Executive-Summary.pdf", "accessed": "2026-12-29"},
   "tn-rail-2005": {"title": "Tennessee DOT: Long-Range Transportation Plan, modal needs (2005)", "url": "https://rosap.ntl.bts.gov/view/dot/16430/dot_16430_DS1.pdf", "accessed": "2026-12-29"},
@@ -220,5 +222,9 @@ RW.data.sources = {
   "ld-study-2024": {"title": "FRA: Daily Long-Distance Service Study, interim report to Congress (2024)", "url": "https://clone.railwayage.com/wp-content/uploads/2024/03/FRA-Interim-Report-to-Congress-1.16.24.pdf", "accessed": "2026-12-29"},
   "wiki-shenandoah": {"title": "Wikipedia: Shenandoah (Amtrak train)", "url": "https://en.wikipedia.org/wiki/Shenandoah_(Amtrak_train)", "accessed": "2026-12-29"},
   "north-bend": {"title": "Wikipedia: North Bend Rail Trail", "url": "https://en.wikipedia.org/wiki/North_Bend_Rail_Trail", "accessed": "2026-12-29"},
-  "wiki-international": {"title": "Wikipedia: International (Amtrak train)", "url": "https://en.wikipedia.org/wiki/International_(Amtrak_train)", "accessed": "2026-12-29"}
+  "wiki-international": {"title": "Wikipedia: International (Amtrak train)", "url": "https://en.wikipedia.org/wiki/International_(Amtrak_train)", "accessed": "2026-12-29"},
+  "nhts-od": {"title": "Federal Highway Administration (2022): 2022 NextGen NHTS National Passenger OD Data, U.S. Department of Transportation, Washington, DC", "url": "https://nhts.ornl.gov/od/", "accessed": "2026-12-31"},
+  "fhwa-taf": {"title": "Federal Highway Administration: Traveler Analysis Framework, long-distance passenger tables (2008)", "url": "https://www.fhwa.dot.gov/policyinformation/analysisframework/01.cfm", "accessed": "2026-12-31"},
+  "fra-connectivity-fy25": {"title": "FRA: connecting riders by kind of service, FY25", "url": "https://railroads.dot.gov/elibrary/fy26-q1-public-benefits-fy25-connectivity-metric", "accessed": "2026-12-31"},
+  "rpa-route-sheets": {"title": "Rail Passengers Association: route fact sheets, 2024 (trip lengths; Empire Builder shown)", "url": "https://www.railpassengers.org/site/assets/files/3441/25.pdf", "accessed": "2026-12-31"}
 };

@@ -415,6 +415,7 @@ RW.data.map = {
     "iowa-city": ["MLI IOW"],
     "omaha": ["IOW DSM OMA"],
     "det-holland": ["DET ARB LNS GRR HOM"],
+    "okc-tulsa": ["OKC TUL"],
     "kc-tulsa": ["KCY FSC JOP TUL"],
     "dal-mem": ["DAL LVW TXA LRK MEM"],
     "nash-bristol": ["NSH COO KNX BRI"],

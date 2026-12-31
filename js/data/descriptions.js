@@ -215,6 +215,8 @@ var NEWINFO = {
     "desc": "Trains north from Milwaukee through the Fox Valley to Green Bay, a string of cities with no passenger train today."},
   "det-holland": {"cities": ["Detroit", "Ann Arbor", "Lansing", "Grand Rapids", "Holland"],
     "desc": "Across Michigan from one side to the other, linking Detroit, the state capital and Grand Rapids for the first time in the Amtrak era."},
+  "okc-tulsa": {"cities": ["Oklahoma City", "Tulsa"],
+    "desc": "A 125 mph line between Oklahoma's two largest cities, 69 minutes end to end on mostly new track."},
   "kc-tulsa": {"cities": ["Kansas City", "Fort Scott", "Joplin", "Tulsa"],
     "desc": "Trains south along the Kansas and Missouri line to Tulsa, the largest Oklahoma city with no passenger train."},
   "dal-mem": {"cities": ["Dallas", "Longview", "Texarkana", "Little Rock", "Memphis"],
