@@ -8,7 +8,7 @@ RW.data.networkRules = {
   freq: { NEC: 0.6, SS: 0.6, LD: 0.9 },            // riders against trains, as in params.js
   nest: 0.75,                                      // how far trains between the same places compete: 1 would add up, 0 would share a fixed total (est)
   wait: 4, detour: 1.6,                            // hours lost changing trains at one train a day; the longest way round worth taking
-  skip: ['auto-train', 'long-island', 'berkshire-flyer', 'capitol-limited', 'silver-star'],
+  skip: ['auto-train', 'long-island', 'berkshire-flyer'],
   meetFreq: 0.5, meetOtp: 0.006,                   // connecting riders against the other route's trains, and per point of its on-time performance (est)
   maxGain: 0.35, maxLoss: 0.4                      // the most connections, or other trains, can add to or take from one route's riders
 };

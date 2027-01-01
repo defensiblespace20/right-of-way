@@ -139,6 +139,13 @@
   function quarter(s, lv, R) {
     ensure(s, lv);
     var bs = s.bus;
+    // the buses that stand in for trains during Long Bridge construction end when it opens; Virginia keeps the money
+    if (s.turn > RW.data.virginia2030.openTurn) bs.order.filter(function (id) { return (defOf(id) || {}).until === 'longBridge'; }).forEach(function (id) {
+      var b = bs.routes[id], net = Math.max(0, (calc(s, null).routes[id] || {}).net || 0) * 4 * bs.ci0 / s.costIndex;
+      if (b.status !== 'ended') R.notes.push('Long Bridge is open, so the temporary ' + lab(b) + ' bus has ended.');
+      bs.budgets[b.funder] = Math.max(0.05, Math.round((bs.budgets[b.funder] - net * (1 + B().budgetHeadroom)) * 100) / 100);
+      bs.order.splice(bs.order.indexOf(id), 1); delete bs.routes[id]; delete bs.floor[id]; delete lv.bus[id];
+    });
     bs.order.forEach(function (id) { var b = bs.routes[id]; if (lv.bus[id] !== undefined) b.rt = clamp(Math.round(+lv.bus[id] || 0), 0, B().maxRt(b.rt0)); });
     bs.pending = bs.pending.filter(function (p) {
       if (s.turn < p.turn) return true;

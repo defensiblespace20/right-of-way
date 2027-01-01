@@ -210,6 +210,11 @@ details.segbox > summary strong { color: var(--midnight); min-width: 15em; }
 details.segbox table { margin-top: 4px; width: 100%; table-layout: fixed; }
 details.segbox td, details.segbox th { vertical-align: top; white-space: normal; overflow-wrap: break-word; }
 details.segbox td select { max-width: 100%; }
+tr.hasthru > td { border-bottom: 0; }
+tr.thrurow > td { padding-top: 0; }
+.thrulines { max-width: min(1060px, calc(100vw - 72px)); border-left: 3px solid var(--line); padding-left: 10px; margin: 0 0 4px 8px; }
+.thruline { margin: 3px 0; white-space: normal; line-height: 1.6; } .thruline button { margin-right: 4px; }
+.thruhead { font-size: 13px; font-weight: 600; } .thrubox { font-size: 13px; margin-right: 8px; white-space: nowrap; } .thrubox input[type=number] { width: 52px; text-align: right; }
 /* wide tables that turn into one card per row on a phone: each cell shows its column's name from data-l */
 @media (max-width: 760px) {
   header#topbar { position: relative; } /* pinned, it would cover a third of a phone's screen */
@@ -282,3 +287,5 @@ details.netmap { margin: 14px 0; }
 
 .trips th { white-space: normal; }
 @media (max-width: 600px) { .trips th, .trips td { padding-left: 4px; padding-right: 4px; } }
+.carlock { display: inline-block; margin-left: 4px; white-space: nowrap; color: var(--muted); }
+.congtag { font-size: 0.72rem; font-weight: 700; padding: 0 0.3rem; margin-left: 0.15rem; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; display: inline-block; line-height: 1.4; }

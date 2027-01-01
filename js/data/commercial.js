@@ -8,11 +8,16 @@ RW.data.families = {
   "single":  {"name": "Single-level (Amfleet II and Viewliner)", "coach": "amfleet2", "sleeper": "vlSleeper", "support": "vlSupport",
               "coachSeats": 59, "sleeperBerths": 30},
   "bilevel": {"name": "Bilevel (Superliner)", "coach": "slCoach", "sleeper": "slSleeper", "support": "slSupport",
-              "coachSeats": 74, "sleeperBerths": 44}
+              "coachSeats": 74, "sleeperBerths": 44},
+  // six-car dual-mode sets, which Amtrak plans for the Palmetto. They come from the eastern corridors' Amfleet I and Airo
+  // pool, carry their own cafe and need no diner or baggage car; the seat gain over Amfleet is in the pool (seatsFactor)
+  "airo":    {"name": "Airo (six-car dual-mode sets)", "coach": "amfleet1", "sleeper": null, "support": null,
+              "coachSeats": 59, "sleeperBerths": 0, "coaches": 6, "fromTurn": 16, "routes": ["palmetto"]}
 };
+RW.data.familiesSrc = {"airo": ["airo-types", "wiki-palmetto", "est", "Amtrak plans Airo sets for the Palmetto, the only long-distance train on its list; it has no sleepers. The start in early 2031, after the six-car sets for the corridor routes, is an estimate"]};
 RW.data.familySwitch = {"deliveredDip": 0.08, "costOnce": 1.5};
 RW.data.compat = [
-  {"equipment": "Superliner (bilevel)", "where": "Western long-distance routes, Auto Train, City of New Orleans, Capitol Limited, Floridian, Heartland Flyer",
+  {"equipment": "Superliner (bilevel)", "where": "Western long-distance routes, Auto Train, City of New Orleans, Capitol Limited, Floridian, Heartland Flyer, Borealis",
    "not": "Any route into New York Penn or Boston (Silver Meteor, Palmetto, Crescent, Cardinal, Lake Shore Limited, Silver Star)",
    "why": "At 16 ft 2 in, Superliners do not clear the Hudson River tunnels, the Baltimore tunnels or the NEC's overhead wire."},
   {"equipment": "Amfleet II and Viewliner (single-level)", "where": "Any long-distance route",
@@ -22,8 +27,8 @@ RW.data.compat = [
    "why": "Electric high-speed trainsets built for the NEC's power and platforms."},
   {"equipment": "ACS-64 electric locomotives", "where": "NEC and Keystone", "not": "Unelectrified routes",
    "why": "Need overhead wire."},
-  {"equipment": "Amfleet I and Airo NEC sets", "where": "Northeast Regional and eastern state routes", "not": "Long distance, Midwest and West",
-   "why": "Short-haul coaches with no sleeping or full dining space; Airo sets are assigned to eastern corridor contracts."},
+  {"equipment": "Amfleet I and Airo NEC sets", "where": "Northeast Regional and eastern state routes; the Palmetto on Airo from 2031", "not": "Other long-distance trains, Midwest and West",
+   "why": "Short-haul coaches with no sleeping or full dining space (the Palmetto is a day train with no sleepers); Airo sets are assigned to eastern corridor contracts."},
   {"equipment": "State-owned fleets", "where": "The owning states' routes", "not": "Other routes",
    "why": "California, Washington, Illinois and partner states own these cars and locomotives."},
   {"equipment": "Stopgap cars (leased commuter coaches, reactivated or used cars)", "where": "Corridor pools (Amfleet I and state fleets)", "not": "Long distance and Acela",
@@ -137,7 +142,8 @@ RW.data.service = {
 // Routes that run on the same track share one ceiling: slots can go to any of them, and one deal raises it for all.
 // state routes that can change the equipment they run on (the first option is today's)
 RW.data.baseEquip = {
-  "heartland-flyer": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "single": {"name": "Amfleet I and Airo cars", "pools": ["amfleet1", "dieselLoco"]}}
+  "heartland-flyer": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "single": {"name": "Amfleet I and Airo cars", "pools": ["amfleet1", "dieselLoco"]}},
+  "borealis": {"superliner": {"name": "Superliner coaches", "pools": ["slCoach", "dieselLoco"]}, "state": {"name": "Midwest state cars", "pools": ["state"]}}
 };
 // Cab cars on Amtrak-equipped push-pull corridors. Each route picks how its trains are driven back the other way:
 // from a cab car (a Metroliner cab coach, which also carries passengers, or a cab unit, which does not), with a
@@ -174,7 +180,7 @@ RW.data.airo = {
   routes: {
     'vermonter': ['branch', 'New Haven', 15], 'pennsylvanian': ['branch', 'Harrisburg', 15],
     'va-richmond': ['branch', 'Washington', 20], 'va-newport-news': ['branch', 'Washington', 20], 'va-norfolk': ['branch', 'Washington', 20], 'va-roanoke': ['branch', 'Washington', 20],
-    'carolinian': ['branch', 'Washington', 20], 'carolinian-piedmont': ['branch', 'Washington', 20],
+    'carolinian': ['branch', 'Washington', 20], 'palmetto': ['branch', 'Washington', 20], 'carolinian-piedmont': ['branch', 'Washington', 20],
     'empire-south': ['tunnel', 'Croton-Harmon', 15], 'empire-west': ['tunnel', 'Croton-Harmon', 15], 'maple-leaf': ['tunnel', 'Croton-Harmon', 15],
     'adirondack': ['tunnel', 'Croton-Harmon', 15], 'ethan-allen': ['tunnel', 'Croton-Harmon', 15], 'berkshire-flyer': ['tunnel', 'Croton-Harmon', 15], 'green-mountain': ['tunnel', 'Croton-Harmon', 15]
   },

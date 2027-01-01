@@ -22,16 +22,20 @@ x = ev(now, true); c = split(x);
 var base = x; N.m = null; ev(now); fit = false;
 console.log('worst miss', Math.max.apply(null, R.map(function (r, i) { return now[i] ? Math.abs(x.rid[i] / r.riders - 1) : 0; })).toExponential(1), 'connecting trips', JSON.stringify(c, function (k, v) { return typeof v === 'number' ? Math.round(v) : v; }), 'M', JSON.stringify(M));
 R.forEach(function (r, i) {
-  if (r.kind === 'now' || r.kind === 'ext') return;
+  if (r.kind === 'now' || r.kind === 'ext' || r.kind === 'split') return;
   var g = now.slice(); g[i] = 1; A[i] = 0.01;
   for (var t = 0; t < 40; t++) { var y = ev(g); A[i] *= Math.min(5, Math.max(0.2, Math.pow(r.riders / Math.max(1, y.rid[i]), 1.3))); }
 });
+// the Capitol Limited and Silver Star, together, in a network without the Floridian
+var duo = R.filter(function (r) { return r.kind === 'split'; }), flo = byId.floridian.i, now2 = now.slice(); now2[flo] = 0; duo.forEach(function (r) { now2[r.i] = 1; A[r.i] = 0.01; });
+for (it = 0; it < 60; it++) { var y0 = ev(now2); duo.forEach(function (r) { A[r.i] *= Math.min(5, Math.max(0.2, Math.pow(r.riders / Math.max(1, y0.rid[r.i]), 1.3))); }); }
 R.forEach(function (r, i) { if (r.kind === 'ext') A[i] = A[byId[r.target].i]; });
 // tables: change[a|b] = people a year who change between the two; draw[r][q] = share of r's own riders who would use q instead
 var change = {}, draw = {}, MINC = 300, MIND = 0.002;
 function dirRid(y, i) { return y.rid[i] - y.con[i]; }
 function pair(y, i, j) { return y.pairs[Math.min(i, j) * 1000 + Math.max(i, j)] || 0; }
 R.forEach(function (r, i) {
+  if (r.kind === 'split') return;
   var g = now.slice(), y, z; g[i] = 1; y = r.kind === 'now' ? base : ev(g, true); var h = g.slice(); h[i] = 0; z = r.kind === 'now' ? ev(h, true) : base;
   R.forEach(function (q, j) {
     if (!now[j] || i === j) return;
@@ -41,7 +45,24 @@ R.forEach(function (r, i) {
     if (r.kind !== 'now') { var g2 = g.slice(); g2[j] = 0; }
   });
 });
-var off = R.filter(function (r) { return !now[r.i]; });
+// the same for the two trains that replace the Floridian, and for the Floridian beside them
+(function () {
+  var base2 = ev(now2, true), all3 = now2.slice(); all3[flo] = 1;
+  var share = function (y, z, i) { return 1 - dirRid(y, i) / Math.max(1, dirRid(z, i)); }, put = function (q, r, d) { if (d > MIND) (draw[q] = draw[q] || {})[r] = d; };
+  var less = function (g, i) { var h = g.slice(); h[i] = 0; return ev(h); };
+  duo.forEach(function (r) {
+    var z = less(now2, r.i);
+    R.forEach(function (q) { if (!now2[q.i] || q === r) return; var ch = pair(base2, r.i, q.i); if (ch >= MINC) change[r.i < q.i ? r.id + '|' + q.id : q.id + '|' + r.id] = ch; put(q.id, r.id, share(base2, z, q.i)); });
+  });
+  R.forEach(function (q) { if (!now2[q.i] || q.kind === 'split') return; var z = less(now2, q.i); duo.forEach(function (r) { put(r.id, q.id, share(base2, z, r.i)); }); });
+  var y3 = ev(all3); duo.forEach(function (r) { put('floridian', r.id, share(y3, less(all3, r.i), flo)); put(r.id, 'floridian', share(y3, base2, r.i)); });
+  R.forEach(function (r) {
+    if (r.kind !== 'new' && r.kind !== 'ext') return;
+    var g = now2.slice(); g[r.i] = 1; var y = ev(g, true);
+    duo.forEach(function (q) { var ch = pair(y, r.i, q.i); if (ch >= MINC) change[r.id + '|' + q.id] = Math.min(ch, 0.3 * q.riders); if (r.kind === 'new') put(q.id, r.id, share(y, base2, q.i)); });
+  });
+})();
+var off = R.filter(function (r) { return !now[r.i] && r.kind !== 'split'; });
 off.forEach(function (r, a) {
   off.slice(a + 1).forEach(function (q) {
     var hub = Object.keys(r.at).some(function (k) { return q.at[k]; }); if (!hub || r.target === q.id || q.target === r.id) return;

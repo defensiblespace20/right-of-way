@@ -32,7 +32,7 @@ RW.data.routeInfo = {
   "va-norfolk": {"cities": ["New York", "Washington", "Richmond", "Petersburg", "Norfolk"],
     "desc": "Northeast Regional trains to Hampton Roads over Norfolk Southern track, one of Virginia's growth routes."},
   "va-richmond": {"cities": ["New York", "Washington", "Alexandria", "Richmond"],
-    "desc": "Northeast Regional trains that turn at Richmond, on the corridor Virginia is buying and double-tracking."},
+    "desc": "Northeast Regional trains that turn at Richmond. Virginia dropped them in January 2026 to make room for Long Bridge construction and plans to bring them back, with more, once the bridge opens about 2030; until then the Newport News and Norfolk trains and express buses serve Richmond."},
   "va-roanoke": {"cities": ["New York", "Washington", "Manassas", "Charlottesville", "Lynchburg", "Roanoke"],
     "desc": "Northeast Regional trains into the Blue Ridge, extended to Roanoke in 2017 and growing."},
   "mardi-gras": {"cities": ["New Orleans", "Bay St. Louis", "Gulfport", "Biloxi", "Pascagoula", "Mobile"],

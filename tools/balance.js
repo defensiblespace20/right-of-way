@@ -19,7 +19,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/data/through.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js', 'js/engine/through.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine, D = RW.data;
@@ -59,7 +59,7 @@ function operator(s, lv) {
       var pool = s.pools[r.pools[0]] || s.groups[r.pools[0]], room = pool && pool.ratio > 1.0;
       if (load > 0.85 && room && x.cars < r.cars0 + 3) x.cars += 1;
       else if (load < 0.5 && x.cars > Math.max(2, r.cars0 - 2)) x.cars -= 1;
-      if (D.corridorOptions[r.id]) { x.extra = load > 0.9 && s.pools.amfleet1.ratio > 1.0 ? Math.min(D.corridorEquip.max, (x.extra || 0) + 1) : load < 0.6 ? Math.max(0, (x.extra || 0) - 1) : x.extra || 0; }
+      if (E.corrOpts(r)) { x.extra = load > 0.9 && s.pools.amfleet1.ratio > 1.0 ? Math.min(D.corridorEquip.max, (x.extra || 0) + 1) : load < 0.6 ? Math.max(0, (x.extra || 0) - 1) : x.extra || 0; }
     }
     if (off('fares')) return;
     if (r.line === 'LD' && r.segs) {

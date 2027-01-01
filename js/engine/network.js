@@ -58,7 +58,9 @@
   // the routes the model knows: today's, restorable and new ones, and the longer lines that extensions make (ids 'x:project')
   function defs() {
     var o = [], add = function (id, r, k) { if (P().skip.indexOf(id) < 0) o.push({ id: id, line: r.line, rt0: r.rt0 || r.rt, riders: (D.riders26 && D.riders26[id]) || r.riders25, kind: k, lines: linesOf(id) }); };
-    D.routes.forEach(function (r) { add(r.id, r, 'now'); });
+    D.routes.forEach(function (r) { add(r.id, r, r.opensWith ? 'new' : 'now'); });
+    // the two trains that replace the Floridian: worked out in a network that has them and not it
+    D.restorable.forEach(function (r) { add(r.id, r, 'split'); });
     (D.newRoutes || []).forEach(function (p) { if (p.kind === 'new') add(p.id, p.route, 'new'); });
     var by = {}; o.forEach(function (x) { by[x.id] = x; });
     (D.newRoutes || []).forEach(function (p) {
@@ -151,16 +153,18 @@
   // ---- in the game ----
   function route(s, id) { return s.routes.filter(function (r) { return r.id === id; })[0]; }
   function runs(r) { return !!r && r.active && !r.suspended && r.rt > 0; }
-  function restored(s) { return s.routes.some(function (r) { return r.restorable && r.active; }); }   // the Floridian split back in two: same trains, so no change
+  function restored(s) { return s.routes.some(function (r) { return r.restorable && r.active; }); }
+  // The starting riders of every other route already count one train a day over the Chicago to Washington and Washington to Florida
+  // lines, so their starting network is whichever is running: the Floridian, or the Capitol Limited and Silver Star. A Floridian
+  // that runs alongside those two is an added train. The Floridian's own riders are always measured against the network without them.
   function ramp(s, opened) { if (opened === undefined || opened === null) return 1; var X = D.newRouteRules; return X.ramp0 + (1 - X.ramp0) * Math.max(0, Math.min(1, (s.turn - opened + 1) / X.rampQ)); }
   // each route as its neighbors see it: trains against the starting (or planned) number, how far it has built up, and last quarter's reliability
   function look(s) {
     var o = {}, back = restored(s);
     s.routes.forEach(function (r) {
       if (P().skip.indexOf(r.id) >= 0) return;
-      if (r.id === 'floridian' && back) { o[r.id] = { r: r, f: 1, late: 0, start: 1 }; return; }
       var otp = r.q && r.q.otp ? r.q.otp : r.otp0;
-      o[r.id] = { r: r, f: runs(r) ? r.rt / r.rt0 : 0, ramp: r.newRoute ? ramp(s, r.openedTurn) : 1, late: otp - r.otp0, start: r.newRoute ? 0 : r.rtStart / r.rt0 };
+      o[r.id] = { r: r, f: runs(r) ? r.rt / r.rt0 : 0, ramp: r.newRoute ? ramp(s, r.openedTurn) : 1, late: otp - r.otp0, start: r.newRoute || r.opensWith || (r.id === 'floridian' ? back : r.restorable && !back) ? 0 : r.rtStart / r.rt0 };
     });
     (D.newRoutes || []).forEach(function (p) {
       var st = p.kind === 'extend' && s.projects && s.projects[p.id], t = st && st.open && o[p.target];
@@ -169,7 +173,8 @@
     return o;
   }
   function meet(x) { return x && x.f ? Math.pow(x.f, P().meetFreq) * (x.ramp === undefined ? 1 : x.ramp) * Math.max(0.3, 1 + P().meetOtp * x.late) : 0; }
-  function meet0(x) { return x && x.start ? Math.pow(x.start, P().meetFreq) : 0; }
+  function floStart(id, x) { return id === 'floridian' ? (x.r.id === 'floridian' ? 1 : x.r.restorable ? 0 : x.start) : x.start; }
+  function meet0(x, id) { var v = x ? floStart(id, x) : 0; return v ? Math.pow(v, P().meetFreq) : 0; }
 
   // the tables by route: who it trades connecting riders with
   var NEAR = null;
@@ -182,10 +187,10 @@
   function tables(s, L) {
     var out = {}, W = D.network.draw;
     Object.keys(L).forEach(function (id) {
-      var x = L[id], r = x.r; if (!x.f || !r.R0 || (id === 'floridian' && !r.active)) return;
+      var x = L[id], r = x.r; if (!x.f || !r.R0) return;
       var t = target(id), c = 0, k = 1;
-      (near()[id] || []).forEach(function (n) { var q = L[n[0]]; if (q) c += n[1] * (meet(q) - meet0(q)) * (id === t ? 1 : x.ramp); });
-      if (id === t) Object.keys(W[id] || {}).forEach(function (q) { var y = L[q]; if (!y) return; var f = function (v) { return 1 - W[id][q] * (v < 1 ? Math.pow(v, 0.8) : Math.pow(v, 0.25)); }; k *= f(y.f * (y.ramp === undefined ? 1 : y.ramp)) / f(y.start); });
+      (near()[id] || []).forEach(function (n) { var q = L[n[0]]; if (q) c += n[1] * (meet(q) - meet0(q, id)) * (id === t ? 1 : x.ramp); });
+      if (id === t) Object.keys(W[id] || {}).forEach(function (q) { var y = L[q]; if (!y) return; var f = function (v) { return 1 - W[id][q] * (v < 1 ? Math.pow(v, 0.8) : Math.pow(v, 0.25)); }; k *= f(y.f * (y.ramp === undefined ? 1 : y.ramp)) / f(floStart(id, y)); });
       var o = out[t] = out[t] || { join: 0, draw: 0 }; o.join += c / r.R0; o.draw += k - 1;
     });
     return out;
@@ -206,17 +211,17 @@
     Object.keys(L).forEach(function (id) { var i = N.at[id]; if (i !== undefined && L[id].f) g[i] = Math.pow(own(L[id]), 1 / P().freq[L[id].r.line]); });
     return g;
   }
-  function starting(N, s, L, plus) {   // riders in the starting network, with one planned route added if it was not there
-    if (REF[plus || '']) return REF[plus || ''];
-    var g = new Float64Array(N.R.length); Object.keys(L).forEach(function (id) { var x = L[id], i = N.at[id]; if (i !== undefined && x.start) g[i] = Math.pow(x.start, D.params.elasticity.freq[x.r.line] / P().freq[x.r.line]); });
+  function starting(N, s, L, plus, id) {   // riders in the starting network, with one planned route added if it was not there
+    var key = (plus || '') + '|' + (id === 'floridian' || !restored(s) ? 'floridian' : 'split'); if (REF[key]) return REF[key];
+    var g = new Float64Array(N.R.length); Object.keys(L).forEach(function (k) { var x = L[k], i = N.at[k], v = floStart(id, x); if (i !== undefined && v) g[i] = Math.pow(v, D.params.elasticity.freq[x.r.line] / P().freq[x.r.line]); });
     if (plus) g[N.at[plus]] = 1;
-    return (REF[plus || ''] = evaluate(N, N.A, N.M, g));
+    return (REF[key] = evaluate(N, N.A, N.M, g));
   }
   function trips(s, L) {
     var N = model(), g = pulls(N, L), y = evaluate(N, N.A, N.M, g), out = {};
     Object.keys(L).forEach(function (id) {
-      var x = L[id], i = N.at[id]; if (!x.f || i === undefined || id !== target(id) || (id === 'floridian' && !x.r.active)) return;
-      var ref = starting(N, s, L, x.start ? null : id), f0 = x.start ? Math.pow(x.start, D.params.elasticity.freq[x.r.line]) : 1, k = Math.max(1, ref.rid[i]);
+      var x = L[id], i = N.at[id]; if (!x.f || i === undefined || id !== target(id)) return;
+      var x0 = floStart(id, x), ref = starting(N, s, L, x0 ? null : id, id), f0 = x0 ? Math.pow(x0, D.params.elasticity.freq[x.r.line]) : 1, k = Math.max(1, ref.rid[i]);
       var solo = own(x) / f0;
       out[id] = { join: (y.con[i] / solo - ref.con[i]) / k, draw: ((y.rid[i] - y.con[i]) / solo - (ref.rid[i] - ref.con[i])) / k };
     });
@@ -232,7 +237,21 @@
   function quarter(s) {
     var o = parts(s, look(s)), lift = {};
     Object.keys(o).forEach(function (id) { lift[id] = Math.max(-0.6, o[id].join + o[id].draw); });
-    return { lift: lift, parts: o };
+    return { lift: lift, parts: o, connect: connecting(s) };
+  }
+  // people a year who change between trains, now and in the network as it started. Each one rides two trains, so the
+  // routes' counts are halved
+  function connecting(s) {
+    var L = look(s), now = 0, was = 0, N, y;
+    if (s.tripModel) {
+      N = model(); y = evaluate(N, N.A, N.M, pulls(N, L));
+      Object.keys(L).forEach(function (id) { var i = N.at[id]; if (i !== undefined && L[id].f) now += y.con[i]; });
+      y = starting(N, s, L); Object.keys(L).forEach(function (id) { var i = N.at[id]; if (i !== undefined) was += y.con[i]; });
+    } else Object.keys(L).forEach(function (id) {
+      var x = L[id];
+      (near()[id] || []).forEach(function (n) { var q = L[n[0]]; if (!q) return; if (x.f) now += n[1] * meet(q) * own(x); if (floStart(id, x)) was += n[1] * meet0(q, id); });
+    });
+    return { now: Math.round(now / 2), was: Math.round(was / 2) };
   }
   // what opening a project would do to the trains running now, once it has built up: [{ id, n }] riders a year, gains and losses apart
   function outlook(s, pj) {

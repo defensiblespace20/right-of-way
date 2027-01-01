@@ -514,6 +514,8 @@ RW.data.map = {
     "sf39": ["SNA INO"],
     "sf4": ["LAX SBA"],
     "va47": ["NPN NFK VAB"],
+    "valb": ["WAS RVR"],
+    "vahr": ["WAS NPN NFK VAB"],
     "okhf": ["OKC WIC NEW"],
     "orpe": ["PDX EUG"],
     "orpt": ["PDX AST","EUG BND BOI","KFS BND"],

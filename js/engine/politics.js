@@ -122,6 +122,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
     if (it.type === 'necProject') return one(L.projects[it.project]);
     if (it.type === 'startMega') return one(L.megas[it.id]);
     if (it.type === 'restore') return split([].concat(routeCodes('capitol-limited'), routeCodes('silver-star')));
+    if (it.type === 'chiFla') { var cm = RW.data.chicagoFlorida.modes[it.to]; return cm ? split([].concat.apply([], cm.routes.map(routeCodes))) : []; }
     if (it.type === 'hsr') { var h = RW.data.specials.hsr.segments.filter(function (x) { return x.id === it.segment; })[0]; return h ? routeCodes(h.route) : []; }
     if (it.type === 'nrPlan' || it.type === 'nrHost' || it.type === 'nrFund') { var pj = RW.data.newRoutes.filter(function (x) { return x.id === it.project; })[0]; return pj ? projectCodes(pj) : []; }
     return null;

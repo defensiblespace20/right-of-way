@@ -75,8 +75,9 @@ RW.data.fleet = [
     ]},
   {"id": "amfleet1", "name": "Amfleet I and Airo (eastern corridors)", "unitLabel": "car-equivalents", "parts": [
       {"id": "amfleet", "name": "Amfleet I cars", "units": 447, "age": 51, "avail": 0.85},
-      {"id": "airoDual", "name": "Airo dual-mode sets (B1 and B2; 6 car-equivalents each)", "airoType": "dual", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 58, "perQuarter": 2.5, "startTurn": 3, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
-      {"id": "airoBattery", "name": "Airo diesel-battery sets (C; 6 car-equivalents each)", "airoType": "battery", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 17, "perQuarter": 1, "startTurn": 7, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
+      {"id": "airoDual", "name": "Airo 8-car dual-mode sets (B2; 8 car-equivalents each)", "airoType": "dual", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 8, "target": 32, "perQuarter": 1.5, "startTurn": 3, "age": 0, "avail": 0.93, "seatsFactor": 1.1, "setCost": 34},
+      {"id": "airoDual6", "name": "Airo 6-car dual-mode sets (B1; 6 car-equivalents each)", "airoType": "dual", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 26, "perQuarter": 1.5, "startTurn": 8, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
+      {"id": "airoBattery", "name": "Airo diesel-battery sets (C; 6 car-equivalents each)", "airoType": "battery", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 6, "target": 17, "perQuarter": 1, "startTurn": 15, "age": 0, "avail": 0.93, "seatsFactor": 1.1},
       {"id": "airoElec", "name": "Airo 10-car electric sets (10 car-equivalents each)", "airoType": "electric", "delayKey": "airoNec", "baseAiro": true, "units": 0, "unitsPerSet": 10, "target": 8, "perQuarter": 1, "startTurn": 16, "age": 0, "avail": 0.93, "seatsFactor": 1.1, "setCost": 45}
     ]},
   {"id": "airo", "name": "Airo Cascades trainsets", "unitLabel": "trainsets", "parts": [
@@ -134,11 +135,13 @@ RW.data.fleetSrc = {
   "carTypes": ["est", "Superliner (405 cars) and Viewliner (172 cars) totals from wiki-rolling-stock; the split into coaches, sleepers and diners, lounges and baggage is estimated from the series listed there"],
   "acela1": ["est", "Acela I retires one set a quarter once 20 NextGen sets are in service, unless the player keeps sets for surge capacity. Kept sets cost $2.5M a quarter each above normal upkeep and wear 1.2 points of condition a quarter (parts scarcity); both figures are estimates"],
   "units": ["wiki-rolling-stock", "Counts and build years as listed in late 2026; 17th NextGen Acela per inquirer-oct26; ALC-42 79 of 125 delivered in February 2026 (amtrak-ld-fleet)"],
+  "airoLengths": ["airo-8car", "Amtrak, November 2026: Northeast Regional Airo sets grow to eight cars"],
   "airo": ["amtrak-airo", "83 Airo trainsets planned; Cascades 8 sets, Northeast Regional revenue service in 2027"],
   "avail": ["est", "Availability by pool chosen so consist fulfillment starts near 94% (board-dec25: 91% FY25, 96% October 2025)"],
   "airoNec": ["est", "75 NEC and eastern sets at 3 a quarter from Q1 FY28 (Northeast Regional service late 2027; other eastern routes 2029 and 2030); each set counted as 6 Amfleet car-equivalents with 10% more seats"],
-  "airoDual": ["airo-types", "Dual-mode B1 and B2 sets (ALC-42E diesel plus a cab car with a pantograph) for the Northeast Regional, Keystone, Vermonter, Downeaster, Pennsylvanian and Carolinian; 58 of the 75 eastern sets in the game (Amtrak's published counts by type do not add up to its 83-set order), from late 2027"],
-  "airoBattery": ["airo-types", "Diesel-battery C sets for the Empire Service, Adirondack, Ethan Allen and Maple Leaf (the battery runs them through the third-rail Empire tunnel into Penn Station); 17 sets, first units 2028, service 2030"],
+  "airoDual": ["airo-types", "32 eight-car dual-mode sets (B2: ALC-42E diesel plus a cab car with a pantograph) for the Northeast Regional, from late 2027. With the 26 six-car sets, 58 of the 75 eastern sets in the game (Amtrak's published counts by type do not add up to its 83-set order). $34M a set is a game estimate, from the six-car price and two more cars"],
+  "airoDual6": ["airo-types", "airo-delay", "26 six-car dual-mode sets (B1) for the Keystone, Vermonter, Downeaster, Pennsylvanian, Carolinian and Palmetto, from February 2029"],
+  "airoBattery": ["airo-types", "Diesel-battery C sets for the Empire Service, Adirondack, Ethan Allen and Maple Leaf (the battery runs them through the third-rail Empire tunnel into Penn Station); 17 sets, in service from October 2030"],
   "airoElec": ["airo-types", "Eight 10-car electric sets with an ACS-64 at each end, for Boston to Washington Regionals, ordered November 2026 for 2031; $45M a set is a game estimate"],
   "state": ["est", "250 state-owned cars and locomotives in all, split among the Midwest, California and North Carolina by what each one's timetable needs; states fund it"]
 };
@@ -157,31 +160,36 @@ RW.data.workforceSrc = {
   "costPerHeadQ": ["est", "Fully loaded cost per head per quarter, $ thousands"]
 };
 
-// NEC megaprojects ($M). Figures are estimates until each is sourced in the data pass.
+// NEC megaprojects ($M). "budget", "spent" and "quarterNeed" are Amtrak's own share, the only part the game charges; "fed" and
+// "others" are what federal grants and the named partners pay. A project with "share" finishes on its published date
+// ("phase2": the first quarter it is in full service) as long as Amtrak pays: its quarterly need is what is left spread over
+// the time left (megaQ in sim.js). Sawtooth, Gunpowder and Bush have money for early work only and no published opening, so
+// they finish when Amtrak's estimated share is spent.
 RW.data.megaprojects = [
-  {"id": "portal", "name": "Portal North Bridge", "budget": 2300, "spent": 2150, "quarterNeed": 40, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 1}},
-  {"id": "ert", "name": "East River Tunnel rehabilitation", "budget": 1600, "spent": 1050, "quarterNeed": 60, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
-  {"id": "ctriver", "name": "Connecticut River Bridge", "budget": 1300, "spent": 750, "quarterNeed": 50, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
-  {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 1000, "spent": 250, "quarterNeed": 45, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
-  {"id": "susquehanna", "name": "Susquehanna River Bridge", "budget": 2700, "spent": 350, "quarterNeed": 110, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
-  {"id": "fdt", "name": "Frederick Douglass Tunnel", "budget": 6000, "spent": 1200, "quarterNeed": 170, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}},
-  {"id": "dock", "name": "Dock Bridge rehabilitation (Newark)", "budget": 300, "spent": 30, "quarterNeed": 20, "benefit": {"sogr": 1, "necDelay": 0.01}},
-  {"id": "gunpowder", "name": "Gunpowder River Bridge", "budget": 900, "spent": 40, "quarterNeed": 25, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.003, "necSlots": 1}},
-  {"id": "bush", "name": "Bush River Bridge", "budget": 900, "spent": 40, "quarterNeed": 25, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.004, "necSlots": 1}},
-  // Gateway Hudson Tunnel Project: about $16B, paid mostly by federal grants, New York and New Jersey; the budget here
-  // is Amtrak's own share. It finishes on a schedule (new tunnel, then the rebuilt North River Tunnel), not when
-  // Amtrak's share is spent: each quarter Amtrak funds less than half its share, or a federal pause hits, the dates slip.
-  {"id": "hudson", "name": "Hudson Tunnel Project (Gateway)", "partner": true, "budget": 1500, "spent": 400, "quarterNeed": 25,
+  {"id": "ert", "name": "East River Tunnel rehabilitation", "partner": true, "share": true, "budget": 55.5, "spent": 23, "fed": 1262, "others": 260, "by": "the MTA and NJ TRANSIT", "phase2": 4, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
+  {"id": "ctriver", "name": "Connecticut River Bridge", "partner": true, "share": true, "budget": 148.4, "spent": 60, "fed": 827, "others": 58, "by": "Connecticut", "phase2": 20, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
+  {"id": "sawtooth", "name": "Sawtooth Bridge", "budget": 200, "spent": 50, "quarterNeed": 9, "fed": 800, "others": 0, "early": true, "benefit": {"sogr": 2, "necDelay": 0.02, "necSlots": 1}},
+  {"id": "susquehanna", "name": "Susquehanna River Bridge", "partner": true, "share": true, "budget": 411, "spent": 53, "fed": 2081, "others": 109, "by": "Maryland", "phase2": 20, "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 2}},
+  {"id": "fdt", "name": "Frederick Douglass Tunnel", "partner": true, "share": true, "budget": 930, "spent": 130, "fed": 4708, "others": 247, "by": "Maryland", "phase2": 36, "benefit": {"sogr": 4, "necDelay": 0.04, "necTripTime": -0.02, "necSlots": 2}},
+  {"id": "dock", "name": "Dock Bridge rehabilitation (Newark)", "partner": true, "share": true, "budget": 18, "spent": 2, "fed": 188, "others": 36, "by": "NJ TRANSIT and PATH", "phase2": 8, "benefit": {"sogr": 1, "necDelay": 0.01}},
+  {"id": "gunpowder", "name": "Gunpowder River Bridge", "budget": 142, "spent": 6, "quarterNeed": 4, "fed": 720, "others": 38, "by": "Maryland", "early": true, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.003, "necSlots": 1}},
+  {"id": "bush", "name": "Bush River Bridge", "budget": 142, "spent": 6, "quarterNeed": 4, "fed": 720, "others": 38, "by": "Maryland", "early": true, "benefit": {"sogr": 2, "necDelay": 0.01, "necTripTime": -0.004, "necSlots": 1}},
+  // Gateway Hudson Tunnel Project: about $16B. The new tunnel opens first, then the rebuilt North River Tunnel; a federal
+  // pause, or a quarter in which Amtrak funds less than half its share, slips the dates.
+  {"id": "hudson", "name": "Hudson Tunnel Project (Gateway)", "partner": true, "share": true, "budget": 667, "spent": 267, "fed": 9969, "others": 3940, "by": "New York, New Jersey and the Port Authority",
    "phase1": 32, "phase2": 44, "benefit1": {"necDelay": 0.02}, "benefit": {"sogr": 5, "necDelay": 0.02, "necSlots": 6}},
+  // in full service since November 2026: its round trip is already in the starting ceiling and its repair gain in the starting
+  // index, and "given" keeps it out of the political capital that projects finished in the game earn
+  {"id": "portal", "name": "Portal North Bridge", "done": true, "given": true, "budget": 97, "spent": 97, "quarterNeed": 1, "fed": 824, "others": 812, "by": "NJ TRANSIT", "benefit": {"sogr": 3, "necDelay": 0.03, "necSlots": 1}},
   // Dec 17: proposed megaprojects. They draw no money until you start one (Proposed megaprojects, Infrastructure and
   // capital tab). Budgets are Amtrak's estimated share of the sources' total costs; buildQ is quarters at full funding.
   {"id": "wus", "name": "Washington Union Station expansion", "proposed": true, "pc": 6, "total": 11600, "budget": 4640, "buildQ": 40, "benefit": {"sogr": 2, "necDelay": 0.01, "necSlots": 4}},
   {"id": "portalSouth", "name": "Portal South Bridge", "proposed": true, "pc": 4, "total": 2500, "budget": 1250, "buildQ": 24, "benefit": {"sogr": 2, "necDelay": 0.01, "necSlots": 4}},
   {"id": "pelhamBay", "name": "Pelham Bay Bridge replacement", "proposed": true, "pc": 3, "total": 1000, "budget": 1000, "buildQ": 20, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
-  {"id": "devon", "name": "Devon Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 1075, "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
-  {"id": "saugatuck", "name": "Saugatuck River Bridge replacement", "proposed": true, "pc": 2, "total": 800, "budget": 200, "buildQ": 20, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
-  {"id": "walk", "name": "Walk Bridge replacement (Norwalk)", "proposed": true, "pc": 2, "total": 600, "budget": 150, "buildQ": 16, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
-  {"id": "cosCob", "name": "Cos Cob Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 1075, "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
+  {"id": "devon", "name": "Devon Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 215, "fed": 3440, "others": 645, "by": "Connecticut", "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
+  {"id": "saugatuck", "name": "Saugatuck River Bridge replacement", "proposed": true, "pc": 2, "total": 800, "budget": 40, "fed": 640, "others": 120, "by": "Connecticut", "buildQ": 20, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
+  {"id": "walk", "name": "Walk Bridge replacement (Norwalk)", "proposed": true, "pc": 2, "total": 600, "budget": 30, "fed": 465, "others": 105, "by": "Connecticut", "buildQ": 16, "benefit": {"sogr": 1, "necDelay": 0.005, "necSlots": 1}},
+  {"id": "cosCob", "name": "Cos Cob Bridge replacement", "proposed": true, "pc": 3, "total": 4300, "budget": 215, "fed": 3440, "others": 645, "by": "Connecticut", "buildQ": 28, "benefit": {"sogr": 1, "necDelay": 0.01, "necSlots": 1}},
   {"id": "kingstonNH", "name": "Kingston–New Haven bypass", "proposed": true, "pc": 8, "total": 5000, "budget": 2500, "buildQ": 40, "benefit": {"sogr": 1, "necDelay": 0.01, "necTripTime": -0.04, "necSlots": 6}},
   {"id": "sharonHP", "name": "Sharon–Hyde Park new segment", "proposed": true, "pc": 5, "total": 3000, "budget": 1500, "buildQ": 32, "benefit": {"sogr": 1, "necTripTime": -0.01, "necSlots": 4}},
   {"id": "nrGreens", "name": "New Rochelle–Greens Farms new segment", "proposed": true, "pc": 10, "total": 15000, "budget": 6000, "buildQ": 48, "benefit": {"sogr": 1, "necDelay": 0.01, "necTripTime": -0.03, "necSlots": 8}},
@@ -190,19 +198,22 @@ RW.data.megaprojects = [
   {"id": "phlBridesburg", "name": "30th Street–Bridesburg new segment and curve change", "proposed": true, "pc": 5, "total": 4000, "budget": 2000, "buildQ": 32, "benefit": {"sogr": 1, "necTripTime": -0.01, "necSlots": 3}},
   {"id": "deAirport", "name": "Delaware and Philadelphia Airport new segments", "proposed": true, "pc": 6, "total": 6000, "budget": 3000, "buildQ": 36, "benefit": {"sogr": 1, "necTripTime": -0.015, "necSlots": 4}}
 ];
-RW.data.megaprojects.forEach(function (m) { if (m.proposed) { m.spent = 0; m.quarterNeed = Math.round(m.budget / m.buildQ); } });
+RW.data.megaprojects.forEach(function (m) {
+  if (m.proposed) { m.spent = 0; m.quarterNeed = Math.max(1, Math.round(m.budget / m.buildQ)); }
+  if (m.share) m.quarterNeed = Math.round(100 * (m.budget - m.spent) / m.phase2) / 100;
+});
 RW.data.megaprojectsSrc = {
-  "gunpowder": ["amtrak-md-bridges", "est", "Built 1913. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 145 mph and adds track capacity. Budget and spend to date are estimates."],
-  "bush": ["amtrak-md-bridges", "est", "113 years old. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 160 mph and adds track capacity. Budget and spend to date are estimates."],
-  "dock": ["amtrak-md-bridges", "est", "Nearly a century old; Amtrak awarded construction contracts in summer 2026. Budget is an estimate."],
-  "hudson": ["hudson-overview", "hudson-2026", "est", "Gateway Development Commission: a $16B project; the new tunnel enters service in 2035 and the rebuilt North River Tunnel in 2038. With one old tube closed, trans-Hudson service would fall from 24 to 6 trains an hour. Amtrak's share and the six added round trips are game estimates (the full doubling also needs Penn Station expansion, which is unfunded)."],
+  "gunpowder": ["amtrak-md-bridges", "est", "Built 1913. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 145 mph and adds track capacity. A $37.5M grant pays for early work, with Amtrak covering $5.9M and Maryland $1.6M; construction is not funded. Shares of a full replacement are estimates at 80% federal."],
+  "bush": ["amtrak-md-bridges", "est", "113 years old. Preliminary engineering runs to 2029; replacement raises the limit from 125 to 160 mph and adds track capacity. A $23.5M grant pays for early work, with Amtrak covering $3.7M and Maryland $1M; construction is not funded. Shares of a full replacement are estimates at 80% federal."],
+  "dock": ["dock-njbiz", "amtrak-md-bridges", "est", "Nearly a century old; $242M in all, $188M of it federal, with work through 2028. Amtrak's third of the rest is an estimate."],
+  "hudson": ["hudson-fta", "hudson-overview", "hudson-2026", "est", "Gateway Development Commission: a $16B project. FTA's FY25 profile lists $9,969M in federal grants, $667M from Amtrak and $3,940M from the Port Authority, New York and New Jersey; the new tunnel enters service in 2035 and the rebuilt North River Tunnel in 2038. With one old tube closed, trans-Hudson service would fall from 24 to 6 trains an hour. The six added round trips are a game estimate (the full doubling also needs Penn Station expansion, which is unfunded)."],
   "wus": ["c37", "est", "CONNECT NEC 2037: about $11.6B for the long-term expansion of Washington Union Station. Amtrak's share (40%) is an estimate."],
   "portalSouth": ["c37", "est", "CONNECT NEC 2037: about $2.5B; a second bridge over the Hackensack River that completes Gateway's four tracks. Amtrak's share (half) is an estimate."],
   "pelhamBay": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate; Amtrak owns this bridge on the Hell Gate Line."],
-  "devon": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Connecticut owns the New Haven Line; Amtrak's quarter share is an estimate."],
-  "saugatuck": ["c37", "est", "CONNECT NEC 2037: about $0.8B. Amtrak's quarter share is an estimate."],
-  "walk": ["c37", "est", "CONNECT NEC 2037: about $0.6B, under construction by Connecticut. Amtrak's quarter share is an estimate."],
-  "cosCob": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Amtrak's quarter share is an estimate."],
+  "devon": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Connecticut owns the New Haven Line. In FRA's 2023 award for early work Amtrak pays about 5%; the same share of the whole is an estimate."],
+  "saugatuck": ["c37", "est", "CONNECT NEC 2037: about $0.8B. Amtrak pays about 5% of FRA's 2023 award for early work; the same share of the whole is an estimate."],
+  "walk": ["c37", "est", "CONNECT NEC 2037: about $0.6B, under construction by Connecticut. FRA's 2023 award: $465M federal, $29M from Amtrak and $87M from Connecticut."],
+  "cosCob": ["c37", "est", "CONNECT NEC 2037: about $4.3B. Amtrak's 5% share is an estimate, from its share of the other Connecticut bridges."],
   "kingstonNH": ["transitcosts", "est", "Transit Costs Project (2024 prices): about $5.0B, saving about 32 minutes on express New York–Boston trips. Amtrak's 2026 New Haven–Providence study is looking at new alignments here."],
   "sharonHP": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate."],
   "nrGreens": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative. Cost is an estimate."],
@@ -211,7 +222,13 @@ RW.data.megaprojectsSrc = {
   "phlBridesburg": ["necfuture", "est", "Named in the NEC FUTURE Selected Alternative, with a curve change near Bridesburg and Holmesburg. Cost is an estimate."],
   "deAirport": ["necfuture", "est", "NEC FUTURE: new segments between Newport and Edgemoor (Delaware) and between Baldwin and 30th Street by Philadelphia International Airport. Cost is an estimate."],
   "necSlots": ["est", "Round trips added to the NEC ceiling when a project finishes: more for projects that add tracks or restore tunnel capacity (East River Tunnel, Susquehanna, Frederick Douglass Tunnel), one for single bridge replacements."],
-  "all": ["est", "Project names from the design doc (NEC Commission, board deck). Budgets, spend to date and pace are rough estimates and are the top item to source next"]
+  "portal": ["portal-2026", "portal-fta", "est", "In full service in November 2026. FTA's profile lists $824M federal, $97M from Amtrak and the rest from New Jersey."],
+  "ert": ["fra-nec-2023", "ert-2026", "FRA's 2023 award: $1,262M federal, $55.5M from Amtrak, $175M from the MTA and $85M from NJ TRANSIT. Work is due to finish at the end of 2027."],
+  "ctriver": ["fra-nec-2023", "ctriver-page", "FRA's 2023 award: $827M federal, $148.4M from Amtrak and $58M from Connecticut, toward a $1.3B project due in 2031."],
+  "susquehanna": ["fra-nec-2023", "susq-2026", "est", "FRA's 2023 award: $2,081M federal and a $520M match shared by Amtrak and Maryland. Amtrak's 79% of the match is an estimate, from the split on Maryland's other bridges. Due by the end of 2031."],
+  "fdt": ["fra-nec-2023", "fdt-2026", "est", "FRA's 2023 award: $4,708M federal and a $1,177M match shared by Amtrak and Maryland. Amtrak's 79% of the match is an estimate, from the split on Maryland's other bridges. Due to open in 2036."],
+  "sawtooth": ["fra-nec-2023", "est", "FRA's 2023 award pays for early work only ($133M federal, $33M Amtrak). Shares of the full replacement are estimates at 80% federal."],
+  "all": ["est", "Amtrak's spending to date on each project, and the pace of the projects with no published opening, are game estimates"]
 };
 
 RW.data.infrastructure = {

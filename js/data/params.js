@@ -108,11 +108,14 @@ RW.data.params = {
 
 // Difficulty. Standard is the game as calibrated. Relaxed starts with a friendlier board, an easier plan
 // and a lower bar for renewal; Hard the reverse. All values are game balance, not data.
+// resultStep ($M a year the plan's operating result rises) went up by 15 on Dec 31, 2026, when Amtrak's real, smaller shares of the
+// megaprojects freed grant money for repairs; games begun before that keep the old step (resultStepWas less).
+RW.data.resultStepWas = 15;
 RW.data.difficulty = {
   relaxed:  { name: 'Relaxed',  describe: 'Board confidence starts at 62; renewal at 58 or more; the board\'s plan starts lower and rises more gently.',
-              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.015, resultStep: 30, otpFloor: 74 },
+              bcStart: 62, renew: 58, reversionTo: 55, plan0: { riders: 0.98, result: -40, otp: -1 }, riderGrowth: 1.015, resultStep: 45, otpFloor: 74 },
   standard: { name: 'Standard', describe: 'The game as calibrated: board confidence starts at 60; renewal at 60 or more.',
-              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.025, resultStep: 60, otpFloor: 76 },
+              bcStart: 60, renew: 60, reversionTo: 55, plan0: { riders: 1, result: 0, otp: 0 }, riderGrowth: 1.025, resultStep: 75, otpFloor: 76 },
   hard:     { name: 'Hard',     describe: 'Board confidence starts at 57; renewal at 63 or more; the plan starts higher and climbs faster.',
-              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.03, resultStep: 75, otpFloor: 77 }
+              bcStart: 57, renew: 63, reversionTo: 53, plan0: { riders: 1.005, result: 15, otp: 1 }, riderGrowth: 1.03, resultStep: 90, otpFloor: 77 }
 };

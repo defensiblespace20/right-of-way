@@ -170,7 +170,7 @@ RW.data.orderRules = {"depositShare": 0.1, "pc": 4, "meters": {"usdot": 3, "boar
   "followOnQ": 4,
   // paying a builder to add a production line: deliveries on that line run faster from lagQ quarters on (est)
   "lines": {
-    "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "airoBatteryOption", "airoDieselOption", "airoElecOption", "cascadesOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoDual", "airoBattery", "airoElec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
+    "siemensCorridor": {"name": "Siemens Sacramento plant (Airo, Venture, ACS-64 and Charger)", "kinds": ["airoOption", "airoBatteryOption", "airoDieselOption", "airoElecOption", "cascadesOption", "stateCars", "acs64Option", "alc42Option"], "parts": ["airoNec", "airoDual", "airoDual6", "airoBattery", "airoElec", "airoCascades", "alc42"], "cost": 250, "pc": 3, "lagQ": 4, "mult": 1.5},
     "alstom": {"name": "Alstom Hornell line (NextGen Acela)", "kinds": ["acelaOption"], "parts": ["nextgen"], "cost": 150, "pc": 3, "lagQ": 4, "mult": 1.5},
     "ldCars": {"name": "Long-distance car line (new design and Viewliner)", "kinds": ["ldFleet", "viaFleet", "ldSupport", "ldSleeper"], "parts": [], "cost": 160, "pc": 3, "lagQ": 4, "mult": 1.5}
   },
@@ -266,4 +266,19 @@ RW.data.tips = {
   "history": "Every quarter's results, and the decisions you have made.",
   "about": "Where the numbers come from, and what the model leaves out.",
   "guide": "A short overview, a guided tour of your first quarter, and answers to common questions."
+};
+
+// How Amtrak links Chicago and Florida: which of three trains run. "split" is Amtrak's plan from March 2027. The list is the
+// menu of the chiFla initiative (events.js), so another way to link them can be added as one more entry. slot: routes that each
+// give one of their negotiated slots to the train added beside them; meters: game estimates.
+RW.data.chicagoFlorida = {
+  pc: 3, lagQ: 2, trains: ["floridian", "capitol-limited", "silver-star"],
+  modes: {
+    split:     { name: "Capitol Limited and Silver Star, no Chicago to Florida train", routes: ["capitol-limited", "silver-star"], meters: { riders: 2 },
+                 what: "Chicago to Florida riders change at Washington, unless you start through cars between the two trains on the National timetable tab. The Silver Star uses a Philadelphia to New York slot." },
+    floridian: { name: "Floridian in place of both", routes: ["floridian"], meters: { riders: -3, authorizers: -2 },
+                 what: "One train from Chicago to Miami by Washington. It never runs north of Washington, so it frees the Silver Star's Northeast Corridor slots, and it runs on single-level cars, so it frees the Capitol Limited's Superliners too. New York loses its train to Raleigh, Columbia and Tampa." },
+    both:      { name: "Floridian alongside the Capitol Limited and Silver Star", routes: ["floridian", "capitol-limited", "silver-star"], slot: ["capitol-limited", "silver-star"], meters: { riders: 4, authorizers: 3 },
+                 what: "All three run. The Floridian takes the second slot of the other two, and the three share some of the same riders." }
+  }
 };

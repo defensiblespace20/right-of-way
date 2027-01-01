@@ -5,15 +5,20 @@
   var E = RW.engine, D = RW.data;
   var LIST = [
     { id: 'yield', name: 'Auto yield management', short: 'yield', describe: 'Sets each route\'s fare (and long-distance sleeper fares) from next quarter\'s forecast load: up where trains sell out, down where seats go empty.' },
-    { id: 'inventory', name: 'Auto inventory management', short: 'inventory', describe: 'Lengthens trains that will sell out and shortens trains that will run empty, within the cars each fleet pool has spare. It never takes cars from another route.' },
+    { id: 'inventory', name: 'Auto inventory management', short: 'inventory', describe: 'Lengthens trains that will sell out and shortens trains that will run empty, within the cars each fleet pool has spare. It fills trains to about 90% before leaving riders behind, and never takes cars from another route.' },
     { id: 'crews', name: 'Auto crew hiring', short: 'crews', describe: 'Hires each craft enough to replace attrition and close any gap with what the timetable needs, allowing for the qualification lag.' },
     { id: 'maint', name: 'Auto maintenance', short: 'maintenance', describe: 'Sets fleet overhauls by condition: high where a pool is wearing out (condition below 90), normal otherwise.' }
   ];
 
-  var INV = { add: 0.75, shed: 0.75, parts: null };   // loads above which a longer train is tried, below which a shorter one
+  // add and shed: loads above which a longer train is tried, below which a shorter one. Above "full", a car is added even
+  // if it loses a little, up to "loss" $M a quarter on that route, so riders aren't left behind. cars, coaches, sleepers:
+  // how long trains may grow (the longest platforms and yards commonly used; est), or a few cars over the starting length
+  var INV = { add: 0.75, shed: 0.75, full: 0.9, loss: 0.25, cars: 10, coaches: 8, sleepers: 5, parts: null };
   // lv.mine holds the fields the player has set by hand this quarter ('fare:ner', 'cars:ner', 'hiring:engineers',
   // 'overhaul:amfleet1' ...); assists leave those alone
-  function mine(lv, k) { return !!(lv.mine && lv.mine[k]); }
+  function mine(lv, k) { return !!(lv.mine && lv.mine[k]) || carLocked(lv, k); }
+  // lv.carLock holds the routes whose cars the player has locked; it carries over from quarter to quarter
+  function carLocked(lv, k) { var i = k.indexOf(':'), L = lv.carLock; return !!L && /^(cars|coaches|sleepers|extra)$/.test(k.slice(0, i)) && !!L[k.slice(i + 1)]; }
   function on(s, id) { return !!(s.assists && s.assists[id]); }
   function any(s) { return LIST.some(function (a) { return on(s, a.id); }); }
   function fixedCars(r) { return r.pools[0] === 'acela' || r.pools[0] === 'airo'; }
@@ -45,28 +50,29 @@
       if (!live(r)) return;
       var x = lv.routes[r.id], b = base.routes[r.id] || x;
       if (r.line === 'LD') { if (!mine(lv, 'coaches:' + r.id)) x.coaches = b.coaches; if (!mine(lv, 'sleepers:' + r.id)) x.sleepers = b.sleepers; }
-      else if (D.corridorOptions[r.id]) { if (!mine(lv, 'extra:' + r.id)) x.extra = b.extra || 0; }
+      else if (RW.engine.corrOpts(r)) { if (!mine(lv, 'extra:' + r.id)) x.extra = b.extra || 0; }
       else if (!fixedCars(r) && !mine(lv, 'cars:' + r.id)) x.cars = b.cars;
     });
     var fc = E.forecast(s, lv);
     s.routes.forEach(function (r) {
       if (!live(r)) return;
       var x = lv.routes[r.id], f = fc[r.id]; if (!f || !f.cap) return;
-      if (INV.parts && INV.parts.indexOf(r.line === 'LD' ? 'ld' : D.corridorOptions[r.id] ? 'extra' : 'cars') < 0) return;
+      if (INV.parts && INV.parts.indexOf(r.line === 'LD' ? 'ld' : RW.engine.corrOpts(r) ? 'extra' : 'cars') < 0) return;
       if (r.line === 'LD') {
         var lc = load(f.seg.coach), ls = load(f.seg.sleeper);
-        if (lc !== null) moves.push({ r: r, l: lc, k: 'coaches', lo: Math.max(1, r.coaches0 - 2), hi: Math.min(12, r.coaches0 + 2) });
-        if (ls !== null && r.sleepers0 > 0) moves.push({ r: r, l: ls, k: 'sleepers', lo: Math.max(1, r.sleepers0 - 1), hi: Math.min(10, r.sleepers0 + 2) });
-      } else if (D.corridorOptions[r.id]) {
+        if (lc !== null) moves.push({ r: r, l: lc, k: 'coaches', lo: Math.max(1, r.coaches0 - 2), hi: Math.min(12, Math.max(INV.coaches, r.coaches0 + 2)) });
+        if (ls !== null && r.sleepers0 > 0) moves.push({ r: r, l: ls, k: 'sleepers', lo: Math.max(1, r.sleepers0 - 1), hi: Math.min(10, Math.max(INV.sleepers, r.sleepers0 + 2)) });
+      } else if (RW.engine.corrOpts(r)) {
         var le = f.demand / f.cap;
         moves.push({ r: r, l: le, k: 'extra', lo: 0, hi: D.corridorEquip.max });
       } else if (!fixedCars(r)) {
         var l = f.demand / f.cap;
-        moves.push({ r: r, l: l, k: 'cars', lo: Math.max(2, r.cars0 - 2), hi: Math.min(20, r.cars0 + 3) });
+        moves.push({ r: r, l: l, k: 'cars', lo: Math.max(2, r.cars0 - 2), hi: Math.min(20, Math.max(INV.cars, r.cars0 + 3)) });
       }
     });
     // each move is a one-car step, kept only if the forecast says the route's result improves:
-    // shorten trains first, so the cars are free for the busiest ones, then lengthen the fullest trains
+    // shorten trains first, so the cars are free for the busiest ones, then lengthen the fullest trains. A train that is
+    // nearly full gets its car even at a small loss
     function net(id) { var f = E.forecast(s, lv)[id]; return f ? f.net : 0; }
     moves = moves.filter(function (m) { return !mine(lv, m.k + ':' + m.r.id); });
     function step(m, d) {
@@ -74,7 +80,8 @@
       if (v + d < m.lo || v + d > m.hi) return;
       var before = net(m.r.id);
       var ok = d > 0 ? tryAdd(s, lv, m.r.id, function () { x[m.k] = v + d; }, function () { x[m.k] = v; }) : (x[m.k] = v + d, true);
-      if (ok && net(m.r.id) <= before + 0.05) x[m.k] = v;
+      var least = d > 0 && m.l > Math.max(INV.full, addAt(m)) ? -INV.loss : 0.05;
+      if (ok && net(m.r.id) <= before + least) x[m.k] = v;
     }
     var custom = !!lv.loadTarget;
     function addAt(m) { return custom ? target(lv, m.k) : INV.add; }
@@ -143,7 +150,7 @@
         add('yield', 'slFare:' + r.id, r.name + ' sleeper fare', (b.slFare || 0) + '%', (x.slFare || 0) + '%');
         add('inventory', 'coaches:' + r.id, r.name + ' coaches', b.coaches, x.coaches);
         add('inventory', 'sleepers:' + r.id, r.name + ' sleepers', b.sleepers, x.sleepers);
-      } else if (D.corridorOptions[r.id]) add('inventory', 'extra:' + r.id, r.name + ' added Amtrak cars', b.extra || 0, x.extra || 0);
+      } else if (RW.engine.corrOpts(r)) add('inventory', 'extra:' + r.id, r.name + ' added Amtrak cars', b.extra || 0, x.extra || 0);
       else if (!fixedCars(r)) add('inventory', 'cars:' + r.id, r.name + ' cars', b.cars, x.cars);
     });
     Object.keys(s.crafts).forEach(function (id) { add('crews', 'hiring:' + id, s.crafts[id].name + ' hires', base.hiring[id], lv.hiring[id], true); });
@@ -153,5 +160,5 @@
 
   function difficulty(s) { return E.difficultyOf(s); }
 
-  RW.assists = { INV: INV, changes: changes, mine: mine, list: LIST, apply: apply, on: on, any: any, difficulty: difficulty };
+  RW.assists = { INV: INV, changes: changes, mine: mine, carLocked: carLocked, list: LIST, apply: apply, on: on, any: any, difficulty: difficulty };
 })(RW);

@@ -4,7 +4,7 @@ var vm = require('vm'), fs = require('fs'), path = require('path');
 var root = path.join(__dirname, '..');
 var ctx = { console: console, Math: Math, JSON: JSON };
 vm.createContext(ctx);
-['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js', 'js/ui/map.js'].forEach(function (f) {
+['js/data/sources.js', 'js/data/routes.js', 'js/data/newroutes.js', 'js/data/nec.js', 'js/data/baseline.js', 'js/data/params.js', 'js/data/commercial.js', 'js/data/descriptions.js', 'js/data/operations.js', 'js/data/specials.js', 'js/data/buses.js', 'js/data/map.js', 'js/data/politics.js', 'js/data/travel.js', 'js/data/network-rules.js', 'js/data/network.js', 'js/data/through.js', 'js/data/map.js', 'js/engine/sim.js', 'js/engine/events.js', 'js/engine/buses.js', 'js/engine/assists.js', 'js/engine/politics.js', 'js/engine/network.js', 'js/engine/through.js', 'js/ui/map.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 });
 var RW = ctx.RW, E = RW.engine;
@@ -207,14 +207,15 @@ for (var k2 = 0; k2 < 12 && !necDeal; k2++) {
   if (gd.s.slotCap['nec-pn'] > g0.slotCap['nec-pn']) necDeal = gd.s.slotCap['nec-pn'];
 }
 check('A segment capacity deal raises that segment\'s ceiling', necDeal === g0.slotCap['nec-pn'] + 2, g0.slotCap['nec-pn'] + ' -> ' + necDeal);
-var mp = E.newGame('mega'); mp.megaprojects.forEach(function (m) { if (m.id === 'portal') m.spent = m.budget - 1; }); mp.inbox.forEach(function (e) { e.choice = 0; });
+var mp = E.newGame('mega'); mp.megaprojects.forEach(function (m) { if (m.id === 'susquehanna') { m.phase2 = 1; m.spent = m.budget - 1; } }); mp.inbox.forEach(function (e) { e.choice = 0; });
 var mp1 = E.resolveTurn(mp, E.clone(mp.levers));
-check('Portal North adds a round trip to Philadelphia–New York', mp1.slotCap['nec-pn'] === mp.slotCap['nec-pn'] + 1 && mp1.slotCap['nec-wp'] === mp.slotCap['nec-wp']);
+check('The Susquehanna bridge adds two round trips to Washington–Philadelphia', mp1.slotCap['nec-wp'] === mp.slotCap['nec-wp'] + 2 && mp1.slotCap['nec-pn'] === mp.slotCap['nec-pn']);
+check('Portal North starts finished, with nothing left to add', mp.megaprojects.some(function (m) { return m.id === 'portal' && m.done; }) && E.projectPc(mp) === 0);
 var ks = E.newGame('ks'); ks.inbox.forEach(function (e) { e.choice = 0; });
 var lvK = E.clone(ks.levers); E.setAlloc(ks, lvK, 'keystone', 'N', 4); var uK = E.necUse(ks, lvK), u0 = E.necUse(ks, ks.levers);
 var fK = E.forecast(ks, lvK), f0 = E.forecast(ks, ks.levers), ks1 = E.resolveTurn(ks, lvK), ks0 = E.resolveTurn(ks, E.clone(ks.levers));
-check('Cutting Keystones back to Philadelphia frees slots, loses riders, helps the Regional a little and costs with the states',
-  Math.abs(uK['nec-pn'].total - (u0['nec-pn'].total - 5)) < 1e-6 && fK.keystone.riders < f0.keystone.riders * 0.8 && fK.ner.riders > f0.ner.riders && ks1.meters.states < ks0.meters.states,
+check('Cutting Keystones back to Philadelphia frees slots, loses riders, barely moves the Regional and costs with the states',
+  Math.abs(uK['nec-pn'].total - (u0['nec-pn'].total - 5)) < 1e-6 && fK.keystone.riders < f0.keystone.riders * 0.8 && Math.abs(fK.ner.riders / f0.ner.riders - 1) < 0.002 && ks1.meters.states < ks0.meters.states,
   'Keystone ' + Math.round(f0.keystone.riders / 1000) + 'k -> ' + Math.round(fK.keystone.riders / 1000) + 'k, NER ' + Math.round(f0.ner.riders / 1000) + 'k -> ' + Math.round(fK.ner.riders / 1000) + 'k');
 var lvC = E.clone(ks.levers); E.setAlloc(ks, lvC, 'crescent', 'B', 1); var uC = E.necUse(ks, lvC), fC = E.forecast(ks, lvC), ksC = E.resolveTurn(ks, lvC);
 check('Extending the Crescent to Boston uses New York–Boston slots and adds riders and miles',
@@ -226,14 +227,14 @@ var os = E.newGame('oldnec'); delete os.necSeg; delete os.necBase; ['nec-wp', 'n
 os.inbox.forEach(function (e) { e.choice = 0; }); var os1 = E.resolveTurn(os, E.clone(os.levers));
 check('Old saves split the shared NEC ceiling into segments', os1.slotCap['nec-wp'] === 62 && os1.slotCap.nec === undefined && os1.levers.nec && os1.levers.routes.acela.rt === 16);
 var lvN = E.clone(ks.levers); E.setAlloc(ks, lvN, 'va-norfolk', 'N', 1); E.setAlloc(ks, lvN, 'va-norfolk', 'W', 1); var uN = E.necUse(ks, lvN);
-check('A route\'s trains can be split among NEC ends', JSON.stringify(lvN.nec.alloc['va-norfolk']) === JSON.stringify({ B: 1, N: 1, W: 1 }) && Math.abs(uN['nec-hb'].state - u0['nec-hb'].state + 2) < 1e-6 && Math.abs(uN['nec-wp'].state - u0['nec-wp'].state + 1) < 1e-6, JSON.stringify(lvN.nec.alloc['va-norfolk']));
+check('A route\'s trains can be split among NEC ends', JSON.stringify(lvN.nec.alloc['va-norfolk']) === JSON.stringify({ B: 0, N: 1, W: 1 }) && Math.abs(uN['nec-hb'].state - u0['nec-hb'].state + 2) < 1e-6 && Math.abs(uN['nec-wp'].state - u0['nec-wp'].state + 1) < 1e-6, JSON.stringify(lvN.nec.alloc['va-norfolk']));
 var lvR = E.clone(ks.levers); lvR.routes.keystone.rt = 16; E.necLevers(ks, lvR); var lvR2 = E.clone(ks.levers); lvR2.routes.keystone.rt = 10; E.necLevers(ks, lvR2);
 check('Added Keystones end at Philadelphia; cut ones come from Philadelphia first', lvR.nec.alloc.keystone.N === 9 && lvR.nec.alloc.keystone.P === 7 && lvR2.nec.alloc.keystone.N === 9 && lvR2.nec.alloc.keystone.P === 1, JSON.stringify([lvR.nec.alloc.keystone, lvR2.nec.alloc.keystone]));
 var ol = E.clone(ks.levers); ol.nec.split = { keystone: 9 }; ol.nec.ends = { crescent: 'W' }; delete ol.nec.alloc; E.necLevers(ks, ol);
 check('Older saves keep their NEC ends', ol.nec.alloc.keystone.N === 9 && ol.nec.alloc.keystone.P === 4 && ol.nec.alloc.crescent.W === 1 && !ol.nec.split);
 // Virginia after Long Bridge
-var vb = E.newGame('lb'); vb.inbox = [RW.events.make(vb, 'longBridge')]; vb.inbox[0].choice = 0; var vb1 = E.resolveTurn(vb, E.clone(vb.levers));
-check('Long Bridge adds Virginia trains without breaking the NEC ceilings', vb1.levers.routes['va-richmond'].rt === 6 && E.validateLevers(vb1, E.clone(vb1.levers)).filter(function (e) { return /NEC/.test(e); }).length === 0, 'Richmond ' + JSON.stringify(vb1.levers.nec.alloc['va-richmond']) + ', Newport News ' + vb1.levers.routes['va-newport-news'].rt);
+var vb = run(1, null, 'lb').s; vb.inbox = [RW.events.make(vb, 'longBridge')]; vb.inbox[0].choice = 0; var vb1 = E.resolveTurn(vb, E.clone(vb.levers));
+check('Long Bridge adds Virginia trains without breaking the NEC ceilings', vb1.levers.routes['va-richmond'].rt === 4 && vb1.levers.routes['va-newport-news'].rt === 3 && route(vb1, 'va-richmond').active && E.validateLevers(vb1, E.clone(vb1.levers)).filter(function (e) { return /NEC/.test(e); }).length === 0, 'Richmond ' + JSON.stringify(vb1.levers.nec.alloc['va-richmond']) + ', Newport News ' + vb1.levers.routes['va-newport-news'].rt);
 var bp = E.projectDef('va-bristol'), bs = E.newGame('br');
 check('The Bristol extension waits for Christiansburg', /Christiansburg|New River/.test(E.projectBlocked(bs, bp, 'plan')));
 
@@ -494,6 +495,28 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
     po = E.resolveTurn(po, lvp); po = step(po);
     check('Buying a failed operator\'s cars adds them to the state fleet', stAll() >= st0 + 40);
   }
+  // the player picks the state fleet: each fleet has an "all" and a "half" choice, then pass
+  ['stateCA', 'stateNC'].forEach(function (id) {
+    var v = E.newGame('pofleet'), e = RW.events.make(v, 'privateOp'), i = e.ctx.fleets.indexOf(id); if (i < 0) return;
+    e.choice = 2 * i + 1; v.inbox = [e]; v = E.resolveTurn(v, E.clone(v.levers));
+    check('Half a failed operator\'s cars go to the fleet picked (' + id + ')', v.pools[id].parts.some(function (p) { return p.id === 'ventureBought' && p.target === 20; }));
+  });
+  var vp = E.newGame('popass'), ep = RW.events.make(vp, 'privateOp'); ep.choice = ep.choices.length - 1; vp.inbox = [ep]; vp = E.resolveTurn(vp, E.clone(vp.levers));
+  check('Passing on the cars buys none', vp.flags.privateOpBought === undefined);
+  var vo = E.newGame('poold'), eo = RW.events.make(vo, 'privateOp'); eo.ctx = {}; eo.choices = eo.choices.slice(0, 2).concat(eo.choices.slice(-1)); eo.choice = 2; vo.inbox = [eo]; vo = E.resolveTurn(vo, E.clone(vo.levers));
+  check('A card waiting in an older save still passes on its third choice', vo.flags.privateOpBought === undefined);
+  // auto inventory: locks, long trains, and full trains
+  var A = RW.assists, full = E.newGame('fullcars', { assists: { inventory: 1 }, endless: true }); full.demandIndex *= 1.7; full.pools.amfleet1.parts.forEach(function (p) { p.units *= 2; });
+  var lk = E.clone(full.levers); lk.carLock = { 'keystone': 1 }; A.apply(full, lk);
+  check('A locked route keeps its cars, and others still change', lk.routes.keystone.cars === full.levers.routes.keystone.cars && A.changes(full, lk).some(function (c) { return c.assist === 'inventory'; }));
+  full.inbox.forEach(function (e) { e.choice = 0; }); full = E.resolveTurn(full, lk); check('A car lock carries over to the next quarter', full.levers.carLock && full.levers.carLock.keystone === 1);
+  var fl = E.newGame('fullcars', { assists: { inventory: 1 }, endless: true }), x = fl.levers.routes['empire-south'], r0 = fl.routes.filter(function (r) { return r.id === 'empire-south'; })[0]; fl.demandIndex *= 2.5; fl.pools.amfleet1.parts.forEach(function (p) { p.units *= 2; }); x.cars = r0.cars0 + 3;
+  fl.inbox.forEach(function (e) { e.choice = 0; }); fl = E.resolveTurn(fl, E.clone(fl.levers)); var lf = E.clone(fl.levers); A.apply(fl, lf);
+  check('Auto inventory can lengthen a full train past three added cars', lf.routes['empire-south'].cars === r0.cars0 + 4, 'cars ' + lf.routes['empire-south'].cars);
+  [false, true].forEach(function (m) {
+    var c = E.newGame('conn', { tripModel: m }); c.inbox.forEach(function (e) { e.choice = 0; }); c = E.resolveTurn(c, E.clone(c.levers));
+    check('Riders who change trains are counted' + (m ? ' (trip model)' : ''), c.last.connect.now > 3e5 && Math.abs(c.last.connect.now / c.last.connect.was - 1) < 0.35, JSON.stringify(c.last.connect));
+  });
   check('NEC megaprojects add NEC round trips when done', mp.length >= 5, mp.join(', '));
 })();
 
@@ -674,7 +697,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   function hud(s) { return s.megaprojects.filter(function (m) { return m.id === 'hudson'; })[0]; }
   var s = E.newGame('hud1'), m = hud(s);
   check('The Hudson tunnels start under way, due 2035 and 2038', m && !m.done && m.phase1 === 32 && m.phase2 === 44 && E.turnInfo(32).months.indexOf('2035') >= 0);
-  m.phase1 = 1; m.phase2 = 2; var cap0 = s.slotCap['nec-pn'];
+  m.phase1 = 1; m.phase2 = 2; m.spent = m.budget; var cap0 = s.slotCap['nec-pn'];
   s.inbox.forEach(function (e) { e.choice = 0; }); s = E.resolveTurn(s, E.clone(s.levers));
   check('The new tunnel opens first, adding no slots', hud(s).phase1Done && !hud(s).done && s.slotCap['nec-pn'] === cap0);
   s.inbox = s.inbox.filter(function (e) { return e.id !== 'gatewayPause'; });   // a random pause would hold the opening
@@ -814,11 +837,11 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   function step(s, lv) { s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
   function nd(errs) { return errs.filter(function (e) { return e.indexOf('Decide') !== 0; }); }
   var C = E.corrOf('vanc'), g = E.newGame('va'), lv = E.clone(g.levers), u = E.necUse(g, lv, C);
-  check('A new game fits today\'s trains south of Washington', nd(E.validateLevers(g, E.clone(lv))).length === 0 && u['va-xr'].total === 12 && u['va-gc'].total === 6 && g.slotCap['va-rg'] === undefined,
+  check('A new game fits today\'s trains south of Washington', nd(E.validateLevers(g, E.clone(lv))).length === 0 && u['va-xr'].total === 9 && u['va-gc'].total === 6 && g.slotCap['va-rg'] === undefined,
     'Alexandria–Richmond ' + u['va-xr'].total + ' of ' + g.slotCap['va-xr'] + ', Raleigh–Charlotte ' + u['va-gc'].total + ' of ' + g.slotCap['va-gc']);
-  var l1 = E.clone(lv); l1.routes['va-richmond'].rt = 3;
+  var l1 = E.clone(lv); l1.routes['va-newport-news'].rt = 3;
   var e1 = nd(E.validateLevers(g, l1));
-  check('A Virginia train needs room on Alexandria–Richmond, not a route ceiling of its own', e1.length === 1 && /Alexandria–Richmond/.test(e1[0]), e1.join(' | '));
+  check('A Virginia train needs room on Alexandria–Richmond, not a route ceiling of its own', e1.length > 0 && e1.some(function (e) { return /Alexandria–Richmond/.test(e); }) && !e1.some(function (e) { return e.indexOf('Northeast Regional to') === 0; }), e1.join(' | '));
   var l2 = E.clone(lv); l2.corr.vanc.alloc['carolinian'] = { A: 0, S: 1 };
   var l2b = E.clone(lv); E.setAlloc(g, l2b, 'carolinian', 'A', 0, C);
   check('Cutting the Carolinian\'s A-Line count does not push it onto an unopened S-Line', l2b.corr.vanc.alloc['carolinian'].A === 1 && l2b.corr.vanc.alloc['carolinian'].S === 0);
@@ -859,8 +882,8 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   for (var i = 0; i < P.buildQ + 1 && !p.necProjects.southStation.done; i++) p = step(p);
   check('A capacity project raises the limit and the ceiling', p.necProjects.southStation.done && E.necLimit(p, 'nec-hb') === lim + P.add && p.slotCap['nec-hb'] === lim + P.add,
     'limit ' + lim + ' -> ' + E.necLimit(p, 'nec-hb') + ', ceiling -> ' + p.slotCap['nec-hb']);
-  var mg = E.newGame('limm'); mg.megaprojects.forEach(function (m) { if (m.id === 'portal') m.done = true; });
-  check('A finished megaproject raises its segment\'s limit', E.necLimit(mg, 'nec-pn') === E.necLimit(E.newGame('limm'), 'nec-pn') + 1);
+  var mg = E.newGame('limm'); mg.megaprojects.forEach(function (m) { if (m.id === 'susquehanna') m.done = true; });
+  check('A finished megaproject raises its segment\'s limit', E.necLimit(mg, 'nec-wp') === E.necLimit(E.newGame('limm'), 'nec-wp') + 2);
 })();
 // the Florida corridor: an agreement for 16 round trips, and no upgrades a 125 mph double-track line does not need
 (function () {
@@ -987,8 +1010,8 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var a1 = go(a, la), b1 = go(b, lb);
   check('Extra NEC investment spends NEC money on repair', b1.sogr > a1.sogr + 0.2 && a1.money.nec - b1.money.nec > 390, 'SOGR ' + a1.sogr.toFixed(2) + ' -> ' + b1.sogr.toFixed(2) + ', NEC account ' + Math.round(a1.money.nec) + ' -> ' + Math.round(b1.money.nec));
   var c = rich('nx'), lc = E.clone(c.levers); lc.necExtra = { amt: 400, use: 'mega' };
-  var c1 = go(c, lc), mid = 'susquehanna', ma = a1.megaprojects.filter(function (m) { return m.id === mid; })[0], mc = c1.megaprojects.filter(function (m) { return m.id === mid; })[0];
-  check('Extra NEC money speeds NEC megaprojects', mc.spent > ma.spent + 10 && c1.last.capital.extra.mega > 0, mid + ' ' + Math.round(ma.spent) + ' -> ' + Math.round(mc.spent));
+  var c1 = go(c, lc), mid = 'sawtooth', ma = a1.megaprojects.filter(function (m) { return m.id === mid; })[0], mc = c1.megaprojects.filter(function (m) { return m.id === mid; })[0];
+  check('Extra NEC money speeds NEC megaprojects', mc.spent > ma.spent + 5 && c1.last.capital.extra.mega > 0, mid + ' ' + Math.round(ma.spent) + ' -> ' + Math.round(mc.spent));
   var d = rich('nx2'); d.necProjects = { southStation: { start: 0, end: 17, total: 1500, paidQ: 0, done: false } };
   var e = E.clone(d), ld = E.clone(d.levers), le = E.clone(e.levers); le.necExtra = { amt: 500, use: 'cap' };
   var d1 = go(d, ld), e1 = go(e, le);
@@ -1620,7 +1643,7 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var b = E.newGame('pcg'), c = mega(E.newGame('pcg'), 6), b1 = go(b), c1 = go(c);
   check('Six finished megaprojects earn 6 more in a quarter', Math.abs(c1.pc - b1.pc - 6) < 1e-6, b1.pc.toFixed(2) + ' -> ' + c1.pc.toFixed(2));
   check('They raise the level appropriators drift toward, not authorizers\'', RW.politics.rest(c, 'approps') === RW.politics.rest(b, 'approps') + 6 && RW.politics.rest(c, 'authorizers') === RW.politics.rest(b, 'authorizers'));
-  var d = E.newGame('pcg'); d.megaprojects[0].spent = d.megaprojects[0].budget - 1; var d1 = go(d);
+  var d = E.newGame('pcg'); d.megaprojects[0].spent = d.megaprojects[0].budget - 1; d.megaprojects[0].phase2 = 1; var d1 = go(d);
   check('A project that finishes this quarter pays from the next one', d1.megaprojects[0].done && Math.abs(d1.pc - b1.pc) < 1e-6 && E.projectPc(d1) === 1);
   // the cap
   function capAfter(cap, bc) { var s = E.newGame('cap2'); s.pcMax = cap; s.bc = bc; return E.pcCapNext(s); }
@@ -1716,6 +1739,74 @@ check('A full default game finishes', !!full.s.over, full.s.over && full.s.over.
   var missing = D.routes.concat((D.newRoutes || []).filter(function (q) { return q.kind === 'new'; })).filter(function (r) { return D.networkRules.skip.indexOf(r.id) < 0 && (!NW.linesOf(r.id).length || !(D.network.appeal[r.id] > 0)); });
   check('Every route is in the network model (rerun tools/build-network.js if not)', !missing.length, missing.map(function (r) { return r.id; }).join(' '));
   var old = E.newGame('oldsave'); delete old.tripModel; check('A save from before the network model plays on', go(old).last.riders > 0);
+})();
+
+// data corrections of December 31, 2026, and the three ways to run the Chicago to Florida trains
+(function () {
+  var D = RW.data;
+  function turn(s, its) { var lv = E.clone(s.levers); (its || []).forEach(function (i) { lv.initiatives.push(i); }); s.inbox.forEach(function (e) { e.choice = 0; }); return E.resolveTurn(s, lv); }
+  function full(u) { return D.nec.segments.every(function (g) { return E.necUse(u, u.levers, D.nec)[g.id].total <= u.slotCap[g.id] + 1e-6; }) && !E.validateLevers(u, E.clone(u.levers)).filter(function (e) { return /trains a day is above/.test(e); }).length; }
+  var s = E.newGame('chifla'), i;
+  check('The Floridian cannot be brought back before it has ended', E.chiFlaMode(s) === 'floridian' && !!E.chiFlaBlocked(s, 'floridian') && !!E.chiFlaBlocked(s, 'both'));
+  for (i = 0; i < 4; i++) s = turn(s);
+  check('The Capitol Limited and Silver Star replace the Floridian', E.chiFlaMode(s) === 'split' && !E.chiFlaBlocked(s, 'floridian') && /second daily slot/.test(E.chiFlaBlocked(s, 'both')));
+  function pn(u) { return E.necUse(u, u.levers, D.nec)['nec-pn'].total; }
+  var a = turn(E.clone(s), [{ type: 'chiFla', to: 'floridian' }]), wait = E.chiFlaMode(a), lead = E.returning(a, route(a, 'floridian')) && !!E.chiFlaBlocked(a, 'floridian'); a = turn(turn(a)); a = turn(a);
+  check('The Floridian returns in place of both after two quarters and frees a Philadelphia to New York slot', wait === 'split' && lead && E.chiFlaMode(a) === 'floridian' && route(a, 'floridian').q.riders > 90000 && a.levers.routes['silver-star'].rt === 0 && Math.abs(pn(s) - pn(a) - 1) < 1e-6);
+  a = turn(turn(turn(a, [{ type: 'chiFla', to: 'split' }]))); 
+  check('The two trains can come back again', E.chiFlaMode(a) === 'split' && route(a, 'capitol-limited').q.riders > 20000 && full(a));
+  var b = E.clone(s); b.slotCap['capitol-limited'] = 2;
+  check('One second slot is not enough to run all three', /Silver Star needs/.test(E.chiFlaBlocked(b, 'both')) && !/Capitol Limited needs/.test(E.chiFlaBlocked(b, 'both')));
+  b.slotCap['silver-star'] = 2; var ok = !E.chiFlaBlocked(b, 'both');
+  b = turn(turn(turn(b, [{ type: 'chiFla', to: 'both' }])));
+  check('With both second slots the Floridian runs alongside them, using those slots', ok && E.chiFlaMode(b) === 'both' && ['floridian', 'capitol-limited', 'silver-star'].every(function (id) { return route(b, id).q.riders > 20000; }) && b.slotCap['capitol-limited'] === 1 && b.slotCap['silver-star'] === 1 && full(b));
+  b = turn(turn(turn(b, [{ type: 'chiFla', to: 'split' }])));
+  check('Ending it gives the slots back', E.chiFlaMode(b) === 'split' && b.slotCap['capitol-limited'] === 2 && b.slotCap['silver-star'] === 2);
+  // the network model follows whichever trains run
+  var z = E.newGame('chifla'); for (i = 0; i < 4; i++) z = turn(z); var f0 = E.forecast(z, E.clone(z.levers)); var y = E.clone(z); y.levers.routes['pennsylvanian'].rt = +y.levers.routes['pennsylvanian'].rt + 1;
+  check('An added Pennsylvanian brings the Capitol Limited connecting riders', E.forecast(y, y.levers)['capitol-limited'].riders > f0['capitol-limited'].riders);
+  // a full game: buses, Virginia trains, the Palmetto and the Airo orders
+  var g = E.newGame('fixes'), bus0 = !!g.bus && ['valb', 'vahr'].every(function (k) { return g.bus.routes[k]; }), vr0 = route(g, 'va-richmond').active, seen = {};
+  for (i = 0; i < 18 && !g.over; i++) { g.meters.board = 80; g = turn(g); g.over = null; seen[g.turn] = { bus: ['valb', 'vahr'].some(function (k) { return g.bus.routes[k]; }), vr: route(g, 'va-richmond').active, pal: route(g, 'palmetto').family }; }
+  check('Temporary Virginia buses run until the Richmond trains return in 2030', bus0 && !vr0 && seen[12].bus && !seen[12].vr && !seen[15].bus && seen[15].vr, JSON.stringify([seen[12], seen[15]]));
+  check('The Palmetto moves to Airo in 2031', seen[15].pal === 'single' && seen[17].pal === 'airo', seen[15].pal + ' ' + seen[17].pal);
+  check('Megaproject budgets are Amtrak\'s share, and partners pay the rest', D.megaprojects.filter(function (m) { return m.share; }).every(function (m) { return m.others > 0; }));
+  var DFs = D.difficulty.standard, h = E.newGame('oldplan'); delete h.planStep2; var h2 = E.newGame('oldplan'); for (i = 0; i < 4; i++) { h = turn(h); h2 = turn(h2); }
+  check('Games begun before the retuning keep the smaller yearly step', h2.plan.result > h.plan.result && DFs.resultStep === 75);
+})();
+
+// ---- through cars and trains that split ----
+(function () {
+  var T = RW.through, D = RW.data;
+  function go(s, f) { s = E.clone(s); s.inbox.forEach(function (e) { e.choice = 0; }); s.bc = 80; s.money.reserve = 3000; var lv = E.clone(s.levers); if (f) f(lv, s); return E.resolveTurn(s, lv); }
+  function set(id, c, z) { return function (lv) { lv.through[id] = { c: c, s: z }; }; }
+  function q(s, id) { return route(s, id).q; }
+  var s = E.newGame('thru', { endless: true }), a = go(s), F = E.forecast(s, s.levers);
+  check('Through cars: nothing changes until the player changes it', Object.keys(T.quarter(s)).every(function (id) { var x = T.quarter(s)[id]; return Math.abs(x.c) + Math.abs(x.s) + Math.abs(x.carC) + Math.abs(x.cost) + Math.abs(x.otp) < 1e-9 && !x.sect; }));
+  var y = go(s, function (lv) { lv.through['lsl-boston'] = { c: 1, s: 1 }; });
+  check('Setting a split to today\'s cars changes nothing', Math.abs(q(y, 'lake-shore').riders / q(a, 'lake-shore').riders - 1) < 1e-6);
+  ['eb-portland:empire-builder', 'lsl-boston:lake-shore'].forEach(function (k) {
+    k = k.split(':'); var b = go(s, set(k[0], 0, 0)), d = q(b, k[1]).riders / q(a, k[1]).riders - 1;
+    check('Ending the split loses riders on the ' + route(s, k[1]).name + ' and standing in Congress', d < -0.01 && d > -0.12 && b.meters.authorizers < a.meters.authorizers, (100 * d).toFixed(1) + '%');
+  });
+  var la = go(s, set('eagle-la', 0, 0));
+  check('Ending the Los Angeles cars costs both trains riders and saves money', q(la, 'texas-eagle').riders < q(a, 'texas-eagle').riders && q(la, 'sunset-limited').riders < q(a, 'sunset-limited').riders && q(la, 'texas-eagle').cost < q(a, 'texas-eagle').cost);
+  var bad = E.clone(s.levers); bad.through['eb-portland'] = { c: 9, s: 1 };
+  check('A split cannot take every coach', E.validateLevers(s, bad).some(function (e) { return /Portland section/.test(e); }));
+  // Chicago to New York and to Florida, with the Capitol Limited and Silver Star back
+  function run(c, id, on) { var r = route(c, id); r.active = !!on; r.rt = on ? 1 : 0; r.suspended = false; c.levers.routes[id].rt = r.rt; }
+  var c = E.clone(a); run(c, 'capitol-limited', true); run(c, 'silver-star', true); run(c, 'floridian', false); route(c, 'capitol-limited').family = c.levers.routes['capitol-limited'].family = 'single';
+  check('Capitol Limited through cars can start once it has single-level cars', !T.canStart(c, 'cap-ny') && !T.canStart(c, 'cap-star'), T.canStart(c, 'cap-ny') + T.canStart(c, 'cap-star'));
+  var f = E.clone(c); run(f, 'floridian', true);
+  check('The Floridian rules out Capitol Limited and Silver Star through cars, but not the New York cars', /Floridian/.test(T.canStart(f, 'cap-star')) && !T.canStart(f, 'cap-ny') && T.mainOf(f, T.def('cap-ny')).id === 'capitol-limited');
+  run(f, 'capitol-limited', false); check('The Floridian carries the New York cars when the Capitol Limited is gone', !T.canStart(f, 'cap-ny') && T.mainOf(f, T.def('cap-ny')).id === 'floridian');
+  var bi = E.clone(c); route(bi, 'capitol-limited').family = 'bilevel'; check('Superliners cannot run through to the Silver Star', /same kind of cars/.test(T.canStart(bi, 'cap-star')));
+  c.pc = 50; var st = go(c, function (lv) { lv.initiatives = [{ type: 'thru_start', pair: 'cap-star' }]; }), n1 = go(st), n0 = go(go(c));
+  check('Through cars start the next quarter and add riders to both trains', st.through['cap-star'].on && q(n1, 'capitol-limited').riders > q(n0, 'capitol-limited').riders * 1.02 && q(n1, 'silver-star').riders > q(n0, 'silver-star').riders * 1.01 && q(n1, 'capitol-limited').cost > q(n0, 'capitol-limited').cost);
+  check('Through cars use up long-distance cars', T.demand(n1, D.families.single.coach) > 0 && T.demand(n1, D.families.single.sleeper) > 0);
+  // a save from before this
+  var old = E.clone(a); delete old.through; delete old.levers.through; check('A save from before through cars plays on', Math.abs(go(old).last.riders / go(a).last.riders - 1) < 0.002);
+  check('Every through-car source is listed', D.through.src.every(function (k) { return k === 'est' || D.sources[k]; }));
 })();
 
 console.log(fails ? fails + ' checks failed' : 'all checks passed');

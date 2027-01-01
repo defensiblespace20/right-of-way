@@ -125,6 +125,11 @@ RW.data.buses = {
     // ---- other states
     { id: 'va47', name: 'Newport News–Norfolk–Virginia Beach', feeds: 'va-newport-news', at: 'Newport News', funder: 'VA', contract: 'contracted',
       rt: 8, miles: 35, riders: 40000, cost: 1.269094, farebox: 0.3, loss: 0.5, src: ['vpra-fy25', 'est'], note: 'Cost F (FY2024 "Connecting Motor Coach"); riders, miles and frequency E.' },
+    // temporary, while Long Bridge construction takes slots on the Potomac bridge (since January and March 2026)
+    { id: 'valb', name: 'Washington–Richmond express (Long Bridge work)', feeds: 'ner', at: 'Washington', funder: 'VA', contract: 'contracted', until: 'longBridge',
+      rt: 2, miles: 115, riders: 26000, farebox: 0.45, loss: 0.5, src: ['amtrak-dc-richmond-bus', 'est'], note: 'Temporary: Union Station, Staples Mill and Main Street, twice a day each way. It ends when Long Bridge opens and the Richmond trains can return. Stops and frequency F; riders, miles and cost E (18 riders a trip at the contract rate).' },
+    { id: 'vahr', name: 'Washington–Hampton Roads express (Long Bridge work)', feeds: 'ner', at: 'Washington', funder: 'VA', contract: 'contracted', until: 'longBridge',
+      rt: 2, miles: 215, riders: 36000, farebox: 0.45, loss: 0.5, src: ['trains-longbridge', 'est'], note: 'Temporary: Virginia Beach, Norfolk, Newport News and Washington, twice a day each way, in place of the third Norfolk train. It ends when Long Bridge opens. Stops and frequency F; riders, miles and cost E (25 riders a trip at the contract rate).' },
     { id: 'okhf', name: 'Oklahoma City–Wichita–Newton, KS', feeds: 'heartland-flyer', at: 'Oklahoma City', funder: 'OK', contract: 'contracted',
       rt: 1, miles: 190, riders: 12000, cost: 0.355, farebox: 0.4, loss: 0.7, rural: true, src: ['ok-hf-fy25', 'est'], note: 'Cost F (FY2025, paid by Oklahoma); riders E.' },
     { id: 'orpe', name: 'POINT: Portland–Eugene', feeds: 'cascades', at: 'Portland', funder: 'OR', contract: 'contracted',

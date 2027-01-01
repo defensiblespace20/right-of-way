@@ -195,11 +195,11 @@ RW.data.vanc = {
   nodes: ['W', 'X', 'R', 'F', 'P', 'O', 'G', 'C', 'Y'],
   nodeNames: { W: 'Washington', X: 'Alexandria', R: 'Richmond', F: 'Newport News', P: 'Petersburg', O: 'Norfolk', G: 'Raleigh', C: 'Charlotte', Y: 'Roanoke' },
   segments: [
-    { id: 'va-wx', a: 'W', b: 'X', name: 'Washington–Alexandria (Long Bridge)', short: 'WAS–ALX', owner: 'CSX', ownerName: 'CSX, then Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 8, cap0: 16, limit: 22, flagAdd: { longBridgeDone: 12 }, elec: true, noUpg: { sidings: 1, double: 1 }, noUpgWhy: 'The new Long Bridge (Virginia\'s project) and the Alexandria fourth track are this segment\'s added track.' },
-    { id: 'va-xr', a: 'X', b: 'R', name: 'Alexandria–Richmond', short: 'ALX–RVR', owner: 'CSX', ownerName: 'CSX and Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 105, cap0: 12, limit: 22, elec: true },
+    { id: 'va-wx', a: 'W', b: 'X', name: 'Washington–Alexandria (Long Bridge)', short: 'WAS–ALX', owner: 'CSX', ownerName: 'CSX, then Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 8, cap0: 13, limit: 22, flagAdd: { longBridgeDone: 12 }, elec: true, noUpg: { sidings: 1, double: 1 }, noUpgWhy: 'The new Long Bridge (Virginia\'s project) and the Alexandria fourth track are this segment\'s added track.' },
+    { id: 'va-xr', a: 'X', b: 'R', name: 'Alexandria–Richmond', short: 'ALX–RVR', owner: 'CSX', ownerName: 'CSX and Virginia', hosts: { CSX: 0.6, COMM: 0.4 }, miles: 105, cap0: 9, limit: 22, elec: true },
     { id: 'va-rf', a: 'R', b: 'F', name: 'Richmond–Newport News', short: 'RVR–NPN', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 75, cap0: 2, limit: 6 },
-    { id: 'va-rp', a: 'R', b: 'P', name: 'Richmond–Petersburg', short: 'RVR–PTB', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 25, cap0: 8, limit: 14 },
-    { id: 'va-po', a: 'P', b: 'O', name: 'Petersburg–Norfolk', short: 'PTB–NFK', owner: 'NS', ownerName: 'Norfolk Southern', hosts: { NS: 1 }, miles: 80, cap0: 3, limit: 6 },
+    { id: 'va-rp', a: 'R', b: 'P', name: 'Richmond–Petersburg', short: 'RVR–PTB', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 25, cap0: 7, limit: 14 },
+    { id: 'va-po', a: 'P', b: 'O', name: 'Petersburg–Norfolk', short: 'PTB–NFK', owner: 'NS', ownerName: 'Norfolk Southern', hosts: { NS: 1 }, miles: 80, cap0: 2, limit: 6 },
     { id: 'va-pg', a: 'P', b: 'G', name: 'Petersburg–Raleigh (A-Line, by Selma)', short: 'A-Line', owner: 'CSX', ownerName: 'CSX', hosts: { CSX: 1 }, miles: 150, cap0: 5, limit: 8 },
     { id: 'va-rg', a: 'R', b: 'G', name: 'Richmond–Raleigh (S-Line)', short: 'S-Line', owner: 'COMM', ownerName: 'North Carolina and Virginia', hosts: { COMM: 0.85, CSX: 0.15 }, miles: 162, cap0: 8, limit: 12, opensWith: 's-line', notYet: 'Opens with the S-Line (New routes tab).' },
     { id: 'va-gc', a: 'G', b: 'C', name: 'Raleigh–Charlotte', short: 'RGH–CLT', owner: 'COMM', ownerName: 'North Carolina Railroad', hosts: { COMM: 1 }, miles: 175, cap0: 7, limit: 14 },
@@ -251,6 +251,10 @@ RW.data.corridors = [RW.data.nec, RW.data.empire, RW.data.vanc];
 // four more Richmond round trips and the Newport News train. "apply" is called by the longBridge event.
 RW.data.virginia2030 = {
   add: { 'va-richmond': 4, 'va-newport-news': 1 },
+  openTurn: 13,                        // Jan to Mar 2030, when the longBridge event comes up and the temporary buses end
+  moved: 149791,                       // riders the Newport News trains carry for the Richmond trains until those return (see riders26)
+  // slots the construction work windows take away, given back when the bridge opens (games begun with the 2027 timetable)
+  back: { 'va-wx': 3, 'va-xr': 3, 'va-rp': 1, 'va-po': 1 },
   src: ['va-2030', 'Axios Richmond (December 3, 2026): Staples Mill to go from 4 to 11 daily state-supported round trips and Main Street from 2 to 8 once Long Bridge and the Richmond layover facility open in 2030; the third Newport News train waits for Long Bridge. The game adds the first four Richmond trains (est).'],
   // adds the trains; returns a note. Through trains need room on every NEC segment they use: if there is not
   // enough, the Richmond trains turn at Washington and the Newport News train waits for room.
@@ -261,7 +265,7 @@ RW.data.virginia2030 = {
       if (!r || !x || !r.active) return false;
       x.rt = +x.rt + n; s.slotCap[id] = Math.max(s.slotCap[id] || 0, x.rt); return true;
     }
-    function over() { var u = E.necUse(s, s.levers); return RW.data.nec.segments.some(function (g) { return u[g.id].total > s.slotCap[g.id] + 1e-6; }); }
+    function over() { if (s.levers.nec) E.necLevers(s, s.levers); var u = E.necUse(s, s.levers); return RW.data.nec.segments.some(function (g) { return u[g.id].total > s.slotCap[g.id] + 1e-6; }); }
     // the new Richmond trains turn at Washington; the ones already running keep their ends
     function atW() {
       if (!s.levers.nec) return;
@@ -269,11 +273,26 @@ RW.data.virginia2030 = {
       E.setAlloc(s, s.levers, 'va-richmond', 'W', (al.W || 0) + V.add['va-richmond']);
       if (s.necEnds) { s.necEnds.alloc = s.necEnds.alloc || {}; s.necEnds.alloc['va-richmond'] = E.clone(s.levers.nec.alloc['va-richmond']); }
     }
+    // the Richmond trains are off the timetable during construction (games begun before that was corrected still run them)
+    var rv = s.routes.filter(function (x) { return x.id === 'va-richmond'; })[0], np = s.routes.filter(function (x) { return x.id === 'va-newport-news'; })[0];
+    if (rv && !rv.active && rv.opensWith) {
+      rv.active = true; rv.openedTurn = s.turn; s.levers.routes['va-richmond'] = E.routeLever(rv); s.levers.routes['va-richmond'].rt = 0;
+      if (np) np.R0 = Math.max(0, np.R0 - V.moved * s.riderScale);
+      Object.keys(V.back).forEach(function (g) { if (s.slotCap[g] !== undefined) s.slotCap[g] += V.back[g]; });
+    }
     var start = {}; ['va-richmond', 'va-newport-news'].forEach(function (id) { start[id] = s.levers.routes[id] ? +s.levers.routes[id].rt : 0; });
     add('va-richmond', V.add['va-richmond']);
     if (turnAtWashington) atW();
     else if (over()) { atW(); notes.push('There was no room for more through trains, so the new Richmond trains turn at Washington. Change that on the NEC timetable once you have the slots.'); }
-    if (add('va-newport-news', V.add['va-newport-news']) && over()) {
+    var added = add('va-newport-news', V.add['va-newport-news']);
+    // short of room only for the Newport News train: one Richmond train makes way for it by turning at Washington
+    if (added && over() && s.levers.nec) {
+      var al0 = E.clone(s.levers.nec.alloc), rw = al0['va-richmond'] || {};
+      E.setAlloc(s, s.levers, 'va-richmond', 'W', (rw.W || 0) + V.add['va-newport-news']);
+      if (over()) s.levers.nec.alloc = al0;
+      else notes.push('One of the Richmond trains turns at Washington to leave room for the Newport News train.');
+    }
+    if (added && over()) {
       s.levers.routes['va-newport-news'].rt -= V.add['va-newport-news'];
       notes.push('The third Newport News train waits until there is room for it on the NEC; add it on the National timetable once there is.');
       s.slotCap['va-newport-news'] = Math.max(s.slotCap['va-newport-news'] || 0, +s.levers.routes['va-newport-news'].rt + V.add['va-newport-news']);

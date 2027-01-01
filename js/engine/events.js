@@ -100,7 +100,7 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
 
   // Virginia's Long Bridge (a second two-track Potomac crossing) and Richmond layover yard open about 2030;
   // Virginia then adds the Richmond trains and the third Newport News train it has planned (VA in RW.data.virginia2030)
-  sched({ id: 'longBridge', turns: [13], setup: function (s) { var u = E().necUse(s, s.levers), V = RW.data.virginia2030; return { roomWP: s.slotCap['nec-wp'] - u['nec-wp'].total, roomPN: s.slotCap['nec-pn'] - u['nec-pn'].total, add: V.add }; },
+  sched({ id: 'longBridge', turns: [RW.data.virginia2030.openTurn], setup: function (s) { var u = E().necUse(s, s.levers), V = RW.data.virginia2030; return { roomWP: s.slotCap['nec-wp'] - u['nec-wp'].total, roomPN: s.slotCap['nec-pn'] - u['nec-pn'].total, add: V.add }; },
     card: function (s, ctx) { var V = RW.data.virginia2030, n = V.add['va-richmond'] + V.add['va-newport-news']; return {
     title: 'Long Bridge opens: Virginia adds trains',
     body: 'Virginia\'s new Long Bridge over the Potomac and its Richmond layover yard are finished. Virginia will pay for ' + V.add['va-richmond'] + ' more Richmond round trips and a third Newport News train, ' + n + ' in all, and asks where they should run north of Washington. There is room for ' + E().fmtRt(Math.max(0, ctx.roomWP)) + ' more trains between Washington and Philadelphia and ' + E().fmtRt(Math.max(0, ctx.roomPN)) + ' between Philadelphia and New York.',
@@ -376,14 +376,14 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       var open = s.megaprojects.filter(function (m) { return !m.done && !E().megaIdle(m); }); var m = open[Math.floor(E().rand(s) * open.length)]; return { id: m.id, name: m.name }; },
     card: function (s, ctx) { return {
     title: 'Cost overrun on the ' + ctx.name,
-    body: 'The contractor reports unforeseen ground conditions. The estimate to finish is up 12%.',
+    body: 'The contractor reports unforeseen ground conditions. The estimate to finish, and Amtrak\'s share of it, is up 12%.',
     choices: [
       { label: 'Absorb it', detail: 'Remaining budget +12%.' },
-      { label: 'Re-scope and fight the claim', detail: 'Remaining budget +5%, but the project slips (deferral penalty) and oversight −3.' }
+      { label: 'Re-scope and fight the claim', detail: 'Remaining budget +5%, but the project slips and oversight −3.' }
     ] }; },
     effects: [
       function (s, ctx) { var m = s.megaprojects.filter(function (x) { return x.id === ctx.id; })[0]; m.budget += 0.12 * (m.budget - m.spent); return {}; },
-      function (s, ctx) { var m = s.megaprojects.filter(function (x) { return x.id === ctx.id; })[0]; m.budget += 0.05 * (m.budget - m.spent); m.quarterNeed *= 0.85; return { rel: { oversight: -3 } }; }
+      function (s, ctx) { var m = s.megaprojects.filter(function (x) { return x.id === ctx.id; })[0]; m.budget += 0.05 * (m.budget - m.spent); if (m.share) { m.phase2++; if (m.phase1 && !m.phase1Done) m.phase1++; } else m.quarterNeed *= 0.85; return { rel: { oversight: -3 } }; }
     ] });
 
   card({ id: 'stateBudget', weight: function () { return 0.12; }, setup: function (s) {
@@ -488,21 +488,30 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       { rel: { authorizers: -6 }, bc: -1 }
     ] });
 
-  card({ id: 'privateOp', once: true, weight: function (s) { var X = RW.data.privateOperator; return s.turn >= X.fromTurn ? X.weight : 0; }, card: function (s) {
+  // the state fleets a failed operator's cars could join, the one with the least room to spare first
+  function ventureFleets(s) {
+    var pc = E().poolCheck(s, s.levers), l = ['state', 'stateCA', 'stateNC'].filter(function (id) { return pc[id] && pc[id].needed > 0; }).sort(function (a, b) { return Math.min(0, pc[a].spare) - Math.min(0, pc[b].spare) || pc[b].needed - pc[a].needed; });
+    return l.length ? l : ['state'];
+  }
+  card({ id: 'privateOp', once: true, weight: function (s) { var X = RW.data.privateOperator; return s.turn >= X.fromTurn ? X.weight : 0; },
+    setup: function (s) { return { fleets: ventureFleets(s) }; }, card: function (s, ctx) {
     var X = RW.data.privateOperator, all = X.cars * X.pricePer * s.costIndex, half = X.cars / 2 * X.pricePer * X.halfPremium * s.costIndex;
+    var pc = E().poolCheck(s, s.levers), choices = [], room = function (id) { var n = pc[id] ? Math.floor(pc[id].spare + 1e-6) : 0; return n < 0 ? 'That fleet is ' + -n + ' cars short now.' : 'That fleet has ' + n + ' cars to spare now.'; };
+    ctx.fleets = ctx.fleets || ventureFleets(s);
+    ctx.fleets.forEach(function (id) {
+      choices.push({ label: 'Buy all ' + X.cars + ' for the ' + s.pools[id].name, detail: '$' + Math.round(all) + 'M from capital. ' + room(id) + ' States +4, USDOT +2, authorizers −1.' });
+      choices.push({ label: 'Buy half, ' + X.cars / 2 + ' cars, for the ' + s.pools[id].name, detail: '$' + Math.round(half) + 'M from capital. ' + room(id) + ' States +2.' });
+    });
+    choices.push({ label: 'Pass', detail: 'Another buyer takes them. No effect.' });
     return {
     title: 'A private rail operator goes bust',
-    body: 'A privately financed intercity rail company has defaulted on its bonds and stopped running trains. Its bondholders want to sell its ' + X.cars + ' nearly new Siemens Venture cars, the same design the Midwest and California states run, well below the price of new ones.',
-    choices: [
-      { label: 'Buy all ' + X.cars + ' cars', detail: '$' + Math.round(all) + 'M from capital. The cars join the state-owned corridor fleet next quarter. States +4, USDOT +2, authorizers −1.' },
-      { label: 'Buy half', detail: '$' + Math.round(half) + 'M from capital for ' + X.cars / 2 + ' cars, next quarter. States +2.' },
-      { label: 'Pass', detail: 'Another buyer takes them. No effect.' }
-    ] }; },
-    effects: [
-      function (s) { return buyVenture(s, 1); },
-      function (s) { return buyVenture(s, 0.5); },
-      { note: 'Amtrak passed on the private operator\'s cars.' }
-    ] });
+    body: 'A privately financed intercity rail company has defaulted on its bonds and stopped running trains. Its bondholders want to sell its ' + X.cars + ' nearly new Siemens Venture cars, the same design the Midwest and California states run, well below the price of new ones. Choose which state-owned fleet they join next quarter.',
+    choices: choices }; },
+    // two choices for each fleet (all, half), then pass. A card waiting in an older save has one pair and no fleets
+    effects: [0, 1, 2, 3, 4, 5, 6].map(function (i) { return function (s, ctx) {
+      var F = ctx.fleets || [null];
+      return i >= 2 * F.length ? { note: 'Amtrak passed on the private operator\'s cars.' } : buyVenture(s, i % 2 ? 0.5 : 1, F[Math.floor(i / 2)]);
+    }; }) });
   // follow-up: the failed operator's line itself
   card({ id: 'privateOpTrack', once: true, weight: function (s) { return s.flags.privateOpBought !== undefined && s.turn > s.flags.privateOpBought ? 0.5 : 0; }, card: function (s) {
     var X = RW.data.privateOperator.track;
@@ -543,12 +552,12 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
       function (s, ctx, R) { placeOrder(s, 'viaFleet', 1, R || { notes: [] }, 1, { authorizers: -1, usdot: 2 }, 'joining VIA Rail\'s order'); return {}; },
       { note: 'Amtrak declined to join VIA Rail\'s order.' }
     ] });
-  function buyVenture(s, share) {
+  function buyVenture(s, share, to) {
     var X = RW.data.privateOperator, n = Math.round(X.cars * share), cost = n * X.pricePer * (share < 1 ? X.halfPremium : 1) * s.costIndex;
     E().chargeCapital(s, cost);
     s.flags.privateOpBought = s.turn;
-    // they go to the states' fleet with the least room to spare (it was built for Florida, so any of them could use it)
-    var pc = E().poolCheck(s, s.levers), to = ['state', 'stateCA', 'stateNC'].filter(function (id) { return pc[id] && pc[id].needed > 0; }).sort(function (a, b) { return Math.min(0, pc[a].spare) - Math.min(0, pc[b].spare) || pc[b].needed - pc[a].needed; })[0] || 'state';
+    // the cars were built for Florida, so any state fleet could use them
+    to = to || ventureFleets(s)[0];
     s.pools[to].parts.push({ id: 'ventureBought', name: 'Venture cars bought from a failed private operator', units: 0, target: n, perQuarter: n, startTurn: s.turn + 1, age: X.age, avail: X.avail, avail0: X.avail });
     return { rel: share < 1 ? { states: 2 } : { states: 4, usdot: 2, authorizers: -1 }, note: 'Bought ' + n + ' Venture cars from the failed private operator for $' + Math.round(cost) + 'M. They join the ' + s.pools[to].name + ' next quarter.' };
   }
@@ -654,6 +663,15 @@ var RW = (typeof RW !== 'undefined') ? RW : {};
         s.restoreAt = s.turn + 2;
         s.meters.riders = E().clamp(s.meters.riders + 8, 0, 100); s.meters.authorizers = E().clamp(s.meters.authorizers + 4, 0, 100);
         R.notes.push('Announced the return of the Capitol Limited and Silver Star in two quarters.');
+      } },
+    // it = { type: 'chiFla', to }: which of the Floridian, Capitol Limited and Silver Star run (RW.data.chicagoFlorida)
+    chiFla: { name: 'Change the Chicago to Florida trains', pc: RW.data.chicagoFlorida.pc, group: 'Network',
+      describe: 'Bring back the Floridian in place of the Capitol Limited and the Silver Star, or, once you have negotiated a second slot for each of them, alongside them; or go back to the two trains alone. Takes two quarters.',
+      apply: function (s, it, R) {
+        var X = RW.data.chicagoFlorida, M = X.modes[it.to]; if (!M || E().chiFlaBlocked(s, it.to)) return;
+        s.chiFla = { to: it.to, at: s.turn + X.lagQ };
+        Object.keys(M.meters).forEach(function (k) { s.meters[k] = E().clamp(s.meters[k] + M.meters[k], 0, 100); });
+        R.notes.push('Announced a change for ' + E().turnInfo(s.chiFla.at).label + ': ' + M.name + '.');
       } },
     trackWindows: { name: 'Negotiate NEC track windows with commuter railroads', pc: 6, group: 'Hosts and partners',
       describe: 'Trade evening service concessions for longer weekend outage windows. For 4 quarters, outage work is 30% more productive and partners lose less goodwill.',
